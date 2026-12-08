@@ -9,6 +9,12 @@ Live at https://pocket-arena-game.netlify.app (Netlify project `pocket-arena-gam
 - **Pocket Arena** (`arena/`): top down arena brawler with bot teammates and opponents. Five modes (Skirmish, Zone Control, Vault Raid, Last Standing, Boss Fight), nine fighters with perks at level 4 and 7, six cups of 8 matches that each end in a boss.
 - **Pocket Towers** (`towers/`): tower defence. Five towers with three levels each, thirty waves, three maps. The run is saved after every wave.
 
+- **Arcade** (`arcade/`): twelve classics in one page.
+- **Bubble Arcade** (`bubble/`): quick timed games.
+- **Say It** (`sayit/`): phrase practice in German, Finnish and Korean with audio.
+
+The last three were built separately and dropped in. The only edits were a link back to the console, and Bubble Arcade's own service worker was removed because the console's one covers it.
+
 ## Play offline
 
 1. Open the link in Safari while online.
@@ -30,7 +36,8 @@ After an update is published, open the console on wifi, close it, and open it ag
 
 1. Put the game in its own folder with an `index.html`. Use relative paths only, keep its save data under its own localStorage key, and link back to the console with `../`.
 2. Add an entry to `games.js` listing every file the game needs.
-3. Bump `CACHE` in `sw.js` (and the same name in the launcher's check in `index.html`) so devices fetch the new game.
+3. Bump `CONSOLE_CACHE` in `games.js` so devices fetch the new game.
+4. Remove any service worker registration from the game itself. A second worker can delete the console's stored files.
 
 No build step. Serve the folder with any static server, for example `python3 -m http.server`.
 Tuning lives at the top of each `game.js`.

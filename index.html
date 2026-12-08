@@ -28,6 +28,7 @@
   a.tile:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
   .art { height: 92px; border-radius: 16px; display: flex; align-items: center; justify-content: center; }
   .art svg { height: 76px; }
+  .prog:empty { display: none; }
   .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: #9fb0e6; }
   h2 { margin: 0; font-size: 24px; font-weight: 900; }
   p { margin: 0; line-height: 1.4; color: #c9d3f0; font-size: 14px; }
@@ -48,6 +49,9 @@
 (() => {
   const ART = {
     arena: '<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="34" fill="#3fa7ff" stroke="#0e1424" stroke-width="6"/><circle cx="38" cy="46" r="9" fill="#fff"/><circle cx="62" cy="46" r="9" fill="#fff"/><circle cx="41" cy="46" r="4.5" fill="#0e1424"/><circle cx="65" cy="46" r="4.5" fill="#0e1424"/></svg>',
+    arcade: '<svg viewBox="0 0 100 100"><rect x="14" y="30" width="72" height="44" rx="22" fill="#ffcc33" stroke="#0e1424" stroke-width="6"/><path d="M30 52h16M38 44v16" stroke="#0e1424" stroke-width="6" stroke-linecap="round"/><circle cx="62" cy="47" r="5" fill="#0e1424"/><circle cx="72" cy="57" r="5" fill="#0e1424"/></svg>',
+    bubble: '<img src="bubble/icon-192.png" alt="" style="height:76px;border-radius:18px">',
+    sayit: '<svg viewBox="0 0 100 100"><path d="M16 24h68a8 8 0 0 1 8 8v30a8 8 0 0 1-8 8H50L32 86V70H16a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8z" fill="#b98cff" stroke="#0e1424" stroke-width="6" stroke-linejoin="round"/><circle cx="32" cy="47" r="5" fill="#0e1424"/><circle cx="50" cy="47" r="5" fill="#0e1424"/><circle cx="68" cy="47" r="5" fill="#0e1424"/></svg>',
     towers: '<svg viewBox="0 0 100 100"><rect x="30" y="38" width="40" height="50" rx="4" fill="#5c6b7d" stroke="#0e1424" stroke-width="6"/><path d="M24 40V20h12v8h8v-8h12v8h8v-8h12v20z" fill="#9fb2c8" stroke="#0e1424" stroke-width="6" stroke-linejoin="round"/><rect x="44" y="62" width="12" height="26" rx="6" fill="#0e1424"/></svg>',
   };
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -69,7 +73,7 @@
   const need = ['./index.html', './games.js'].concat(...GAMES.map(g => g.files.map(f => './' + g.id + '/' + f)));
   const check = async () => {
     try {
-      const store = (await caches.keys()).includes('pocket-console-v2');
+      const store = (await caches.keys()).includes(CONSOLE_CACHE);
       const hits = await Promise.all(need.map(n => caches.match(n, { ignoreSearch: true })));
       if (store && hits.every(Boolean) && navigator.serviceWorker.controller) {
         set('ok', standalone ? 'All ' + GAMES.length + ' games are stored on this device. Ready for flight mode.' : 'Stored in this browser. For flights, add to Home Screen and open it once from the icon.');
