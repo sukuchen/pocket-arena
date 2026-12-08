@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pocket Arena">
+<meta name="theme-color" content="#0e1424">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Pocket Arena</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; width: 100%; overflow: hidden; position: fixed; inset: 0;
+    background: #0e1424; color: #f2f5ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none;
+  }
+  canvas#cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .screen {
+    position: fixed; inset: 0; display: none; flex-direction: column; align-items: center;
+    padding: calc(20px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+    overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y;
+    background: radial-gradient(120% 90% at 50% 0%, #243565 0%, #121a33 55%, #0a0f1f 100%);
+    z-index: 5;
+  }
+  .screen.on { display: flex; }
+  .screen.glass { background: rgba(8, 12, 26, 0.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); justify-content: center; }
+  .inner { width: 100%; max-width: 760px; margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  h1 { font-size: clamp(44px, 9vw, 84px); line-height: 0.92; margin: 6px 0 0; font-weight: 900; letter-spacing: 1px; text-align: center;
+       color: #ffd23f; text-shadow: 0 5px 0 #c2571a, 0 10px 22px rgba(0,0,0,.5); }
+  h2 { font-size: 30px; margin: 0; font-weight: 900; text-align: center; }
+  h3 { font-size: 19px; margin: 0; font-weight: 800; }
+  p { margin: 0; line-height: 1.45; color: #c9d3f0; text-align: center; }
+  .muted { color: #8f9bc0; font-size: 14px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center; width: 100%; }
+  button {
+    font: inherit; font-weight: 800; color: #fff; border: 0; border-radius: 16px; padding: 14px 22px; font-size: 18px;
+    background: #33457e; box-shadow: 0 5px 0 #1d2850; cursor: pointer; touch-action: manipulation; min-height: 52px;
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 2px 0 #1d2850; }
+  button.big { font-size: 26px; padding: 20px 44px; background: #ffb21e; color: #3a2200; box-shadow: 0 7px 0 #b86a00; border-radius: 22px; min-width: 280px; }
+  button.big:active { box-shadow: 0 3px 0 #b86a00; transform: translateY(4px); }
+  button.go { background: #2fbf71; box-shadow: 0 5px 0 #177a44; }
+  button.warn { background: #d2495a; box-shadow: 0 5px 0 #8a2231; }
+  button.ghost { background: transparent; box-shadow: none; color: #9fb0e6; text-decoration: underline; font-weight: 600; font-size: 15px; min-height: 40px; }
+  button:disabled { opacity: .45; }
+  .card { width: 100%; background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.1); border-radius: 20px; padding: 16px 18px; }
+  .badge { font-size: 14px; font-weight: 700; padding: 7px 14px; border-radius: 999px; background: rgba(255,255,255,.1); color: #c9d3f0; text-align: center; }
+  .badge.ok { background: #14532d; color: #8ff0b4; }
+  .badge.bad { background: #5a2a12; color: #ffc48a; }
+  .coins { font-weight: 900; font-size: 20px; color: #ffd23f; background: rgba(0,0,0,.3); padding: 8px 16px; border-radius: 999px; }
+  .cupRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .cupRow .mid { flex: 1; text-align: center; }
+  .cupName { font-size: 26px; font-weight: 900; }
+  .arrow { min-width: 56px; padding: 10px 0; font-size: 24px; }
+  .dots { display: flex; gap: 6px; justify-content: center; margin-top: 10px; }
+  .dot { width: 26px; height: 10px; border-radius: 6px; background: rgba(255,255,255,.16); }
+  .dot.done { background: #2fbf71; } .dot.now { background: #ffd23f; }
+  .hearts { font-size: 20px; letter-spacing: 3px; color: #ff5d73; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; width: 100%; }
+  .fcard { display: flex; gap: 14px; align-items: flex-start; }
+  .fcard.sel { border-color: #ffd23f; background: rgba(255,210,63,.1); }
+  .fcard canvas { width: 84px; height: 84px; flex: none; border-radius: 16px; background: rgba(0,0,0,.28); }
+  .fcard .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .fcard p { text-align: left; font-size: 14px; }
+  .fcard .row { justify-content: flex-start; gap: 8px; margin-top: 4px; }
+  .fcard button { font-size: 15px; padding: 9px 14px; min-height: 42px; border-radius: 12px; }
+  .tag { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: #9fb0e6; }
+  .stat { font-size: 13px; color: #c9d3f0; }
+  .topbar { width: 100%; max-width: 980px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .title-win { color: #6ff0a0; font-size: clamp(40px, 8vw, 68px); font-weight: 900; text-shadow: 0 4px 0 #136b3b; margin: 0; }
+  .title-lose { color: #ff7d8f; font-size: clamp(40px, 8vw, 68px); font-weight: 900; text-shadow: 0 4px 0 #7a1c2b; margin: 0; }
+  #pauseBtn { position: fixed; z-index: 4; display: none; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left));
+    width: 48px; height: 48px; min-height: 0; padding: 0; border-radius: 14px; background: rgba(10,14,30,.55); box-shadow: none; font-size: 18px; letter-spacing: 2px; }
+  .help li { margin: 7px 0; line-height: 1.4; color: #c9d3f0; }
+  .help ul { margin: 0; padding-left: 20px; text-align: left; }
+  .opt { flex: 1; min-width: 130px; }
+  .opt.on { background: #ffb21e; color: #3a2200; box-shadow: 0 5px 0 #b86a00; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<button id="pauseBtn" aria-label="Pause">II</button>
+<div id="home" class="screen"></div>
+<div id="fighters" class="screen"></div>
+<div id="quick" class="screen"></div>
+<div id="help" class="screen"></div>
+<div id="pre" class="screen"></div>
+<div id="pause" class="screen glass"></div>
+<div id="result" class="screen glass"></div>
+<script src="game.js"></script>
+</body>
+</html>
