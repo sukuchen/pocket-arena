@@ -573,6 +573,8 @@ const input = {
   reset() { this.move = this.atk = this.sp = this.fireQ = this.supQ = null; this.keys = {}; },
 };
 const STICK = () => 62 * UI;
+const AIM_DEAD = 0.2; // drags shorter than this count as a tap
+const aimMag = m => clamp((m - AIM_DEAD) / (1 - AIM_DEAD) * 0.8 + 0.2, 0, 1);
 const atkBtn = () => ({ x: VW - safe.r - 118 * UI, y: VH - safe.b - 128 * UI, r: 60 * UI });
 const supBtn = () => ({ x: VW - safe.r - 262 * UI, y: VH - safe.b - 88 * UI, r: 46 * UI });
 function inMatch() { return G && !paused && !G.shown; }
@@ -590,7 +592,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   e.preventDefault();
   if (e.pointerType === 'mouse') { input.mouse = { x: e.clientX, y: e.clientY }; return; }
-  for (const k of ['move', 'atk', 'sp']) { const s = input[k]; if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; } }
+  for (const k of ['move', 'atk', 'sp']) { const s = input[k]; if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; if (k !== 'move') { (s.h = s.h || []).push([e.timeStamp, s.x, s.y]); if (s.h.length > 16) s.h.shift(); } } }
   const m = input.move; if (m) { const d = hyp(m.x - m.ox, m.y - m.oy), R = STICK(); if (d > R * 1.6) { const k = (d - R * 1.6) / d; m.ox += (m.x - m.ox) * k; m.oy += (m.y - m.oy) * k; } }
 });
 function stickVec(s) { const dx = s.x - s.ox, dy = s.y - s.oy, d = hyp(dx, dy), R = STICK(); return { ang: Math.atan2(dy, dx), mag: clamp(d / R, 0, 1), d }; }
@@ -599,7 +601,11 @@ function endPointer(e, cancel) {
   for (const k of ['move', 'atk', 'sp']) {
     const s = input[k]; if (!s || s.id !== e.pointerId) continue; input[k] = null;
     if (k === 'move' || cancel || !inMatch()) continue;
-    const v = stickVec(s), q = v.mag < 0.32 ? { auto: true } : { ang: v.ang, mag: clamp((v.mag - 0.32) / 0.68 * 0.8 + 0.2, 0, 1) };
+    // a finger rolls a little as it lifts: aim from where it rested just before, unless that was still inside the dead zone
+    if (s.h) for (let i = s.h.length - 1; i >= 0; i--) if (s.h[i][0] <= e.timeStamp - 70) {
+      const o = { ox: s.ox, oy: s.oy, x: s.h[i][1], y: s.h[i][2] }; if (stickVec(o).mag >= AIM_DEAD) { s.x = o.x; s.y = o.y; } break;
+    }
+    const v = stickVec(s), q = v.mag < AIM_DEAD ? { auto: true } : { ang: v.ang, mag: aimMag(v.mag) };
     if (k === 'atk') input.fireQ = q; else input.supQ = q;
   }
 }
@@ -621,9 +627,14 @@ function mouseAim() {
   return { ang: Math.atan2(wy - p.y, wx - p.x), mag: clamp(hyp(wx - p.x, wy - p.y) / (p.def.atk.range * T), 0, 1) };
 }
 function autoAim(p, range, speed, air) {
-  let best = null, bd = 1e9;
-  for (const e of G.fighters) { if (!e.alive || e.team === p.team || !teamSees(p, e)) continue; const d = hyp(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
-  if (!best || bd > range * 1.25) return { ang: p.aim, mag: 1 };
+  let best = null, bs = 1e9, bd = 1e9;
+  for (const e of G.fighters) {
+    if (!e.alive || e.team === p.team || !teamSees(p, e)) continue; const d = hyp(e.x - p.x, e.y - p.y);
+    const sc = d + (air || los(p.x, p.y, e.x, e.y) ? 0 : T * 4) - (e === p.lastTap ? T * 1.5 : 0);
+    if (sc < bs) { bs = sc; bd = d; best = e; }
+  }
+  if (!best || bd > Math.max(range * 1.6, T * 9)) { p.lastTap = null; return { ang: p.aim, mag: 1 }; }
+  p.lastTap = best;
   const tt = air || (speed ? bd / speed : 0), px = best.x + best.vx * tt * 0.7, py = best.y + best.vy * tt * 0.7;
   return { ang: Math.atan2(py - p.y, px - p.x), mag: clamp(hyp(px - p.x, py - p.y) / range, 0, 1) };
 }
@@ -671,7 +682,7 @@ function updFighter(f, dt) {
   } else {
     const sp = f.def.speed * (f.invisT > 0 ? 1.3 : 1); vx = f.mvx * sp; vy = f.mvy * sp;
     if (f.lunge) { vx += Math.cos(f.lunge.ang) * 420; vy += Math.sin(f.lunge.ang) * 420; f.lunge.t -= dt; if (f.lunge.t <= 0) f.lunge = null; }
-    if ((f.mvx || f.mvy) && G.time - f.actT > 0.35) f.aim = Math.atan2(f.mvy, f.mvx);
+    if ((f.mvx || f.mvy) && G.time - f.actT > (f.isPlayer ? 1.2 : 0.35)) f.aim = Math.atan2(f.mvy, f.mvx);
   }
   vx += f.kx; vy += f.ky; const kd = Math.pow(0.002, dt); f.kx *= kd; f.ky *= kd;
   f.x += vx * dt; resolve(f); f.y += vy * dt; resolve(f);
@@ -788,7 +799,7 @@ function drawBody(c, key, r, aim, ring) {
 function teamCol(f) { return f === G.player ? ME : (G.mode !== 'survival' && f.team === G.player.team) ? BLUE : RED; }
 function drawAimPreview(p, kind, def, v) {
   const R = (def.range || 0) * T, c = ctx; c.save(); c.translate(p.x, p.y); c.fillStyle = 'rgba(255,255,255,.22)'; c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 2;
-  const mag = clamp((v.mag - 0.32) / 0.68 * 0.8 + 0.2, 0, 1);
+  const mag = aimMag(v.mag);
   if (kind === 'lob' || kind === 'carpet') {
     const d = clamp(mag, kind === 'lob' ? 0.2 : 0.25, 1) * R, x = Math.cos(v.ang) * d, y = Math.sin(v.ang) * d;
     c.setLineDash([8, 8]); c.beginPath(); c.moveTo(0, 0); c.lineTo(x, y); c.stroke(); c.setLineDash([]);
@@ -814,8 +825,8 @@ function render() {
   }
   // aim preview
   if (p.alive && !G.over && !G.auto) {
-    if (input.atk) { const v = stickVec(input.atk); if (v.mag >= 0.32) drawAimPreview(p, p.def.atk.kind, p.def.atk, v); }
-    if (input.sp && p.sup >= 1) { const v = stickVec(input.sp); if (v.mag >= 0.32) drawAimPreview(p, p.def.sup.kind, p.def.sup, v); }
+    if (input.atk) { const v = stickVec(input.atk); if (v.mag >= AIM_DEAD) drawAimPreview(p, p.def.atk.kind, p.def.atk, v); }
+    if (input.sp && p.sup >= 1) { const v = stickVec(input.sp); if (v.mag >= AIM_DEAD) drawAimPreview(p, p.def.sup.kind, p.def.sup, v); }
   }
   for (const l of G.lobs) { if (l.t < 0) continue; const k = l.t / l.dur; c.globalAlpha = 0.18 + 0.3 * k; c.fillStyle = l.team === p.team ? '#9fd0ff' : '#ff6a6a'; c.beginPath(); c.arc(l.tx, l.ty, l.splash, 0, TAU); c.fill(); c.globalAlpha = 0.9; c.strokeStyle = c.fillStyle; c.lineWidth = 3; c.beginPath(); c.arc(l.tx, l.ty, l.splash * k, 0, TAU); c.stroke(); c.globalAlpha = 1; }
   for (const f of G.fighters) {
