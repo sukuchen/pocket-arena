@@ -929,7 +929,7 @@ function frame(ts) {
 
 // ---------------------------------------------------------------- menus
 const SCREENS = ['home', 'fighters', 'quick', 'help', 'pre', 'pause', 'result'];
-function showScreen(id) { for (const s of SCREENS) $(s).classList.toggle('on', s === id); if (id && id !== 'pause' && id !== 'result') $('pauseBtn').style.display = 'none'; }
+function showScreen(id) { for (const s of SCREENS) $(s).classList.toggle('on', s === id); document.body.classList.toggle('playing', !id); if (id && id !== 'pause' && id !== 'result') $('pauseBtn').style.display = 'none'; }
 const coinStr = n => '<span class="coins">&#9679; ' + n + '</span>';
 function cupSkill(cup, i) { return clamp(0.1 + cup * 0.15 + i * 0.025 + (i === CUP_LEN - 1 ? 0.04 : 0), 0, 1); }
 let offlineState = { cls: '', text: 'Checking offline storage' };

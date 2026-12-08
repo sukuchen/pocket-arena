@@ -81,6 +81,8 @@
   .help li { margin: 7px 0; line-height: 1.4; color: #c9d3f0; }
   .help ul { margin: 0; padding-left: 20px; text-align: left; }
   .opt { flex: 1; min-width: 130px; }
+  /* the host adds a badge in the corner where the attack button sits; keep it off the arena, it stays on the menus */
+  body.playing #nl-badge-frame { visibility: hidden !important; pointer-events: none !important; }
   .opt.on { background: #ffb21e; color: #3a2200; box-shadow: 0 5px 0 #b86a00; }
 </style>
 </head>
