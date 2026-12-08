@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pocket Kingdom">
+<meta name="theme-color" content="#0e1424">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" href="../icon-192.png">
+<title>Pocket Kingdom</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; width: 100%; overflow: hidden; position: fixed; inset: 0;
+    background: #0b0f1a; color: #f2f5ff;
+    font-family: -apple-system, BlinkMacSystemFont, "Avenir Next", "Segoe UI", Roboto, sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none;
+  }
+  canvas#cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .screen {
+    position: fixed; inset: 0; display: none; flex-direction: column; align-items: center;
+    padding: calc(20px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+    overflow-y: auto; -webkit-overflow-scrolling: touch;
+    background: radial-gradient(120% 90% at 50% 0%, #2c4a2f 0%, #14241c 55%, #0a0f1f 100%); z-index: 20;
+  }
+  .screen.on { display: flex; }
+  h1 { font-size: 40px; margin: 18px 0 4px; letter-spacing: .5px; }
+  .sub { opacity: .75; margin-bottom: 18px; text-align: center; max-width: 520px; line-height: 1.4; }
+  .card { background: rgba(255,255,255,.07); border-radius: 16px; padding: 16px; width: 100%; max-width: 520px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 10px; font-size: 15px; opacity: .8; font-weight: 600; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button, a.btn {
+    font: inherit; color: #fff; background: #2f6fed; border: 0; border-radius: 12px; padding: 12px 16px;
+    font-weight: 600; text-decoration: none; display: inline-block; text-align: center;
+  }
+  button:disabled { opacity: .38; }
+  button.alt, a.btn.alt { background: rgba(255,255,255,.14); }
+  button.pick { background: rgba(255,255,255,.12); flex: 1; min-width: 90px; }
+  button.pick.on { background: #2f6fed; }
+  button.big { width: 100%; max-width: 520px; padding: 16px; font-size: 18px; margin-bottom: 10px; }
+  .help p, .help li { line-height: 1.5; opacity: .92; }
+  .help ul { padding-left: 20px; margin: 6px 0; }
+  #top {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: none; align-items: center; gap: 8px;
+    padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left));
+    background: rgba(10,15,31,.86); font-size: 14px;
+  }
+  #top .stat { background: rgba(255,255,255,.1); border-radius: 10px; padding: 7px 10px; white-space: nowrap; }
+  #top .sp { flex: 1; }
+  #top button { padding: 9px 12px; border-radius: 10px; font-size: 14px; }
+  #endBtn { background: #2a9d4b; }
+  #panel {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: none;
+    padding: 10px calc(12px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+    background: rgba(10,15,31,.9); font-size: 14px; max-height: 42vh; overflow-y: auto;
+  }
+  #panel .ttl { font-weight: 700; font-size: 16px; margin-bottom: 2px; }
+  #panel .dim { opacity: .7; line-height: 1.4; }
+  #panel .acts { display: flex; gap: 8px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
+  #panel .acts button { white-space: nowrap; padding: 10px 12px; font-size: 14px; flex: 0 0 auto; }
+  #panel .acts button small { display: block; font-weight: 400; opacity: .8; font-size: 12px; }
+  #panel .ev { display: block; width: 100%; text-align: left; background: rgba(255,255,255,.08); margin-top: 6px; font-weight: 500; padding: 8px 10px; }
+  #mini { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(58px + env(safe-area-inset-top)); z-index: 9; display: none; border: 2px solid rgba(255,255,255,.35); border-radius: 6px; background: #0b0f1a; touch-action: none; }
+  #zoom { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: calc(58px + env(safe-area-inset-top)); z-index: 9; display: none; flex-direction: column; gap: 6px; }
+  #zoom button { width: 42px; height: 42px; padding: 0; font-size: 22px; background: rgba(10,15,31,.8); }
+  body.play #top, body.play #mini, body.play #zoom { display: flex; }
+  body.play #mini, body.play #panel { display: block; }
+  body.play #nl-badge-frame { visibility: hidden !important; pointer-events: none !important; }
+  #toast { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 15; background: rgba(10,15,31,.92); border: 1px solid rgba(255,255,255,.25); padding: 12px 18px; border-radius: 14px; font-weight: 600; display: none; max-width: 84vw; text-align: center; }
+  #over { position: fixed; inset: 0; z-index: 18; display: none; align-items: center; justify-content: center; background: rgba(5,8,16,.72); }
+  #over .box { background: #16203a; border-radius: 18px; padding: 26px; text-align: center; max-width: 420px; margin: 20px; }
+  #over h2 { font-size: 30px; margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="top">
+  <button class="alt" id="menuBtn">Menu</button>
+  <span class="stat" id="sGold"></span>
+  <span class="stat" id="sSup"></span>
+  <span class="stat" id="sTurn"></span>
+  <span class="sp"></span>
+  <button class="alt" id="nextBtn">Next unit</button>
+  <button id="endBtn">End turn</button>
+</div>
+<div id="zoom"><button id="zIn">+</button><button id="zOut">&minus;</button></div>
+<canvas id="mini"></canvas>
+<div id="panel"></div>
+<div id="toast"></div>
+<div id="over"><div class="box"><h2 id="ovT"></h2><p id="ovP" class="dim"></p><div class="row" style="justify-content:center;margin-top:14px"><button id="ovView" class="alt">View map</button><button id="ovMenu">Menu</button></div></div></div>
+
+<div class="screen on" id="menu">
+  <h1>Pocket Kingdom</h1>
+  <div class="sub">Explore the map, build up your land, raise an army and capture every rival king. Take your time. The game saves itself after every move.</div>
+  <button class="big" id="contBtn" style="display:none">Continue campaign</button>
+  <div class="card">
+    <h3>Map size</h3>
+    <div class="row" id="szRow">
+      <button class="pick" data-v="s">Small<br><small>1 rival</small></button>
+      <button class="pick on" data-v="m">Medium<br><small>2 rivals</small></button>
+      <button class="pick" data-v="l">Large<br><small>3 rivals</small></button>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Rivals</h3>
+    <div class="row" id="dfRow">
+      <button class="pick" data-v="0">Gentle</button>
+      <button class="pick on" data-v="1">Steady</button>
+      <button class="pick" data-v="2">Fierce</button>
+    </div>
+  </div>
+  <button class="big" id="newBtn">New campaign</button>
+  <div class="row">
+    <button class="alt" id="helpBtn">How to play</button>
+    <a class="btn alt" href="../">All games</a>
+  </div>
+  <div class="sub" id="offl" style="margin-top:16px;font-size:13px"></div>
+</div>
+
+<div class="screen" id="help">
+  <h1 style="font-size:30px">How to play</h1>
+  <div class="card help">
+    <p><b>Goal.</b> Capture every rival king. Protect your own. If your king falls, the campaign is lost.</p>
+    <p><b>Moving.</b> Tap one of your units. Blue tiles show where it can go. Red rings show what it can attack. Each unit can move once and attack once per turn. Drag to pan, pinch to zoom, tap the small map to jump.</p>
+    <p><b>Building.</b> Tap an empty tile inside your border to build. Tap a building to train troops.</p>
+    <ul>
+      <li>Castle, mines, markets and villages bring in gold each turn.</li>
+      <li>Farms raise your supply, which is how many troops you can keep.</li>
+      <li>Outposts push your border out. Walls block enemies. Towers shoot at enemies nearby.</li>
+      <li>Walk onto a village to claim it. Walk onto ruins to search them.</li>
+    </ul>
+    <p><b>Troops.</b> Soldiers beat knights. Knights ride down archers, medics, scouts and catapults. Archers beat soldiers. Catapults break buildings. Medics heal neighbours at the start of your turn. Forest and hills protect whoever stands on them.</p>
+    <p><b>Capturing a king.</b> A king inside his castle takes half damage, so bring enough troops. When he falls, his land, buildings and gold become yours.</p>
+  </div>
+  <button class="big" id="helpBack">Back</button>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
