@@ -7,7 +7,6 @@ Live at https://pocket-arena-game.netlify.app (Netlify project `pocket-arena-gam
 ## Games
 
 - **Pocket Arena** (`arena/`): top down arena brawler with bot teammates and opponents. Five modes (Skirmish, Zone Control, Vault Raid, Last Standing, Boss Fight), nine fighters with perks at level 4 and 7, six cups of 8 matches that each end in a boss.
-- **Pocket Towers** (`towers/`): tower defence. Five towers with three levels each, thirty waves, three maps. The run is saved after every wave.
 
 - **Arcade** (`arcade/`): twelve classics in one page.
 - **Bubble Arcade** (`bubble/`): quick timed games.
@@ -29,7 +28,7 @@ After an update is published, open the console on wifi, close it, and open it ag
 - `index.html` the console launcher
 - `games.js` the list of games, read by the launcher and by `sw.js`
 - `sw.js` stores every game on the device for offline play
-- `arena/`, `towers/` one folder per game, each with `index.html` and `game.js`
+- `arena/`, `arcade/`, `bubble/`, `sayit/` one folder per game
 - `manifest.webmanifest`, `icon-*.png`, `_headers` Home Screen and hosting details
 
 ## Adding a game
