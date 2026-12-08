@@ -1,6 +1,8 @@
-// Offline support. Everything the game needs is stored on the device at first open.
-const CACHE = 'pocket-arena-v1';
-const ASSETS = ['./', './index.html', './game.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+// Offline support for the whole console. Every game is stored on the device at first open.
+importScripts('games.js');
+const CACHE = 'pocket-console-v2';
+const ASSETS = ['./', './index.html', './games.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png']
+  .concat(...self.GAMES.map(g => ['./' + g.id + '/'].concat(g.files.map(f => './' + g.id + '/' + f))));
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -29,7 +31,10 @@ self.addEventListener('fetch', e => {
     if (cached) { e.waitUntil(fresh); return cached; }
     const res = await fresh;
     if (res) return res;
-    if (req.mode === 'navigate') return (await cache.match('./index.html')) || Response.error();
+    if (req.mode === 'navigate') {
+      const u = new URL(req.url), dir = u.pathname.endsWith('/') ? u.pathname : u.pathname + '/';
+      return (await cache.match(dir + 'index.html')) || (await cache.match('./index.html')) || Response.error();
+    }
     return Response.error();
   })());
 });

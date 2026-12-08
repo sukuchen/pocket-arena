@@ -1,7 +1,7 @@
 {
-  "name": "Pocket Arena",
-  "short_name": "Pocket Arena",
-  "description": "Offline arena brawler with bot teammates and opponents.",
+  "name": "Pocket Console",
+  "short_name": "Pocket Console",
+  "description": "A handful of offline games in one place.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

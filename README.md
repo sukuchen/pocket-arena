@@ -1,27 +1,36 @@
-# Pocket Arena
+# Pocket Console
 
-An original top down arena brawler for iPad and iPhone that runs with no connection. Teammates and opponents are bots.
+A small console of original offline games for iPad and iPhone. One Home Screen icon, every game works with no connection.
+
+Live at https://pocket-arena-game.netlify.app (Netlify project `pocket-arena-game`).
+
+## Games
+
+- **Pocket Arena** (`arena/`): top down arena brawler with bot teammates and opponents. Five modes (Skirmish, Zone Control, Vault Raid, Last Standing, Boss Fight), nine fighters with perks at level 4 and 7, six cups of 8 matches that each end in a boss.
+- **Pocket Towers** (`towers/`): tower defence. Five towers with three levels each, thirty waves, three maps. The run is saved after every wave.
 
 ## Play offline
 
-1. Open the game link in Safari while online.
+1. Open the link in Safari while online.
 2. Share, then Add to Home Screen.
-3. Open the game once from the new icon while still online. Wait for the green "Ready for flight mode" message on the home screen of the game.
-4. From then on it runs in flight mode. Progress is saved on the device.
+3. Open it once from the new icon while still online. Wait for the green message on the console page.
+4. From then on everything runs in flight mode. Progress is saved on the device.
 
-## What is in it
+After an update is published, open the console on wifi, close it, and open it again. The new version shows on the second open.
 
-- Three modes: Skirmish (3 v 3 takedowns), Zone Control (3 v 3 hold the centre), Last Standing (8 fighters, shrinking ring)
-- Six fighters with different attacks and supers, unlocked and upgraded with coins
-- Six cups of 8 matches each, rising in difficulty. One cup is about 20 to 30 minutes
-- Maps are generated fresh for every match
+## Layout
 
-## Files
+- `index.html` the console launcher
+- `games.js` the list of games, read by the launcher and by `sw.js`
+- `sw.js` stores every game on the device for offline play
+- `arena/`, `towers/` one folder per game, each with `index.html` and `game.js`
+- `manifest.webmanifest`, `icon-*.png`, `_headers` Home Screen and hosting details
 
-- `index.html` page, menus and styles
-- `game.js` the whole game: fighters, maps, bot AI, controls, rendering, menus
-- `sw.js` stores the game on the device for offline play. Bump `CACHE` when file names change
-- `manifest.webmanifest` and `icon-*.png` Home Screen app details
+## Adding a game
+
+1. Put the game in its own folder with an `index.html`. Use relative paths only, keep its save data under its own localStorage key, and link back to the console with `../`.
+2. Add an entry to `games.js` listing every file the game needs.
+3. Bump `CACHE` in `sw.js` (and the same name in the launcher's check in `index.html`) so devices fetch the new game.
 
 No build step. Serve the folder with any static server, for example `python3 -m http.server`.
-Tuning lives at the top of `game.js` (fighter stats in `F`, cup length and difficulty in `CUP_ORDER` and `cupSkill`).
+Tuning lives at the top of each `game.js`.
