@@ -658,9 +658,29 @@ function roof(x, y, w, h, rh, col) { const d = w / 2; w += 2; poly(shade(col, 0.
 function flag(x, y, h, col) { line('#4a3a2a', 1.6, x, y, x, y - h); const w1 = Math.sin(TM * 4 + x * 0.13) * 1.6, w2 = Math.sin(TM * 4 + x * 0.13 - 1.2) * 2; poly(col, [x, y - h, x + 6, y - h + 1 + w1, x + 12, y - h + 4 + w2, x + 6, y - h + 7 + w1, x, y - h + 8]); }
 function house(x, y, w, h, m, col) { box(x, y, w, h, m); roof(x, y, w, h, w * 0.8, col); }
 function tree(x, y, s) { const w = Math.sin(TM * 1.3 + x * 0.05 + y * 0.03) * 1.3 * s; shadow(x, y, 7 * s); line('#6b4a2a', 2.4 * s, x, y, x, y - 6 * s); poly('#2f7a3a', [x - 8 * s, y - 5 * s, x + 8 * s, y - 5 * s, x + w * 0.6, y - 18 * s]); poly('#3f9448', [x - 6 * s + w * 0.5, y - 12 * s, x + 6 * s + w * 0.5, y - 12 * s, x + w, y - 25 * s]); poly('#2a6d33', [x, y - 5 * s, x + 8 * s, y - 5 * s, x + w * 0.6, y - 18 * s]); poly('rgba(255,255,255,.12)', [x - 6 * s + w * 0.5, y - 12 * s, x - 1 * s + w * 0.6, y - 12 * s, x + w, y - 25 * s]); }
+// 3D lit pictures for ground tiles and buildings, made a few per frame so nothing stalls
+const TSP = new Map(), BSP = new Map(), TBOX = [-44, 44, -66, 44], TS = 2.5, BBOX = [-50, 50, -100, 26], BS = 3;
+let spBudget = 0, spPending = false;
+function darken(c) { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; const g = d.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(8,12,30,.5)'; g.fillRect(0, 0, d.width, d.height); return d; }
+function tileSprite(tr, x, y, bare, lit) {
+  if (!S3) return null;
+  const vn = tr === 4 ? 0 : (((x * 7 + y * 13) % 4) + 4) % 4, bb = bare && tr !== 3 && tr !== 4, key = tr + ':' + vn + (bb ? 'b' : '');
+  let e = TSP.get(key);
+  if (!e) { if (spBudget <= 0) { spPending = true; return null; } spBudget--;
+    try { e = { lit: S3.tile(tr, vn, bb, 9 + ELEV[tr], TBOX, TS), dark: null }; } catch (err) { S3 = null; return null; } TSP.set(key, e); }
+  if (lit) return e.lit; if (!e.dark) e.dark = darken(e.lit); return e.dark;
+}
+function bldSprite(t, col, x, y) {
+  if (!S3) return false;
+  const key = t + col; let c = BSP.get(key);
+  if (!c) { if (spBudget <= 0) { spPending = true; return false; } spBudget--;
+    try { c = S3.bld(t, col, BBOX, BS); } catch (err) { S3 = null; return false; } BSP.set(key, c); }
+  ctx.drawImage(c, x + BBOX[0], y + BBOX[2], BBOX[1] - BBOX[0], BBOX[3] - BBOX[2]); return true;
+}
 function drawBld(b, x, y) {
   const col = S.kingdoms[b.o].color, t = b.t;
   shadow(x + 4, y + 4, 28);
+  if (bldSprite(t, col, x, y)) return;
   if (t === 'castle') { box(x, y, 28, 14, STONE); house(x, y - 6, 12, 30, STONE, col); box(x - 19, y + 2, 7, 26, STONE); roof(x - 19, y + 2, 7, 26, 10, col); box(x + 19, y + 2, 7, 26, STONE); roof(x + 19, y + 2, 7, 26, 10, col); poly('#3a2f25', [x - 7, y + 10, x - 7, y - 1, x - 1, y + 2, x - 1, y + 13]); flag(x, y - 46, 16, col); }
   else if (t === 'farm') { poly('#e6c95a', [x, y - 15, x + 30, y, x, y + 15, x - 30, y]); for (let i = -2; i <= 2; i++) line('#c9a53c', 1.5, x - 14 + i * 7, y - 6 - i * 3.5 + 7, x + 6 + i * 7, y - 16 - i * 3.5 + 7 + 20); house(x + 12, y - 6, 8, 8, WOOD, col); }
   else if (t === 'mine') { poly('#7d8390', [x - 24, y + 4, x - 8, y - 24, x + 6, y - 16, x + 22, y + 4, x, y + 13]); poly('#666b77', [x + 6, y - 16, x + 22, y + 4, x, y + 13, x + 2, y - 4]); ell('#1d1a18', x - 4, y + 3, 7, 8); line('#c59460', 2, x - 12, y + 10, x + 4, y + 14); flag(x + 12, y - 4, 16, col); }
@@ -672,8 +692,8 @@ function drawBld(b, x, y) {
   else if (t === 'tower') { box(x, y, 10, 32, STONE); box(x, y - 32, 13, 6, STONE); roof(x, y - 38, 13, 0, 14, col); poly('#3a2f25', [x + 3, y - 18, x + 7, y - 20, x + 7, y - 13, x + 3, y - 11]); }
   else if (t === 'outpost') { house(x - 4, y, 13, 10, WOOD, col); flag(x + 14, y + 2, 34, col); }
 }
-function drawVillage(v, x, y) { const col = v.o >= 0 ? S.kingdoms[v.o].color : '#c96f4a'; shadow(x, y + 3, 24); house(x - 11, y - 3, 9, 9, ['#efe6d2', '#cbbfa5', '#a99d84'], col); house(x + 10, y + 3, 10, 10, ['#efe6d2', '#cbbfa5', '#a99d84'], col); if (v.o >= 0) flag(x + 1, y - 8, 26, col); }
-function drawRuins(x, y) { shadow(x, y + 2, 20); box(x, y + 2, 20, 3, STONE); box(x - 10, y - 2, 3, 20, STONE); box(x + 2, y - 5, 3, 12, STONE); box(x + 11, y + 2, 3, 16, STONE); }
+function drawVillage(v, x, y) { const col = v.o >= 0 ? S.kingdoms[v.o].color : '#c96f4a'; shadow(x, y + 3, 24); if (bldSprite('village', col, x, y)) return; house(x - 11, y - 3, 9, 9, ['#efe6d2', '#cbbfa5', '#a99d84'], col); house(x + 10, y + 3, 10, 10, ['#efe6d2', '#cbbfa5', '#a99d84'], col); if (v.o >= 0) flag(x + 1, y - 8, 26, col); }
+function drawRuins(x, y) { shadow(x, y + 2, 20); if (bldSprite('ruins', '#888', x, y)) return; box(x, y + 2, 20, 3, STONE); box(x - 10, y - 2, 3, 20, STONE); box(x + 2, y - 5, 3, 12, STONE); box(x + 11, y + 2, 3, 16, STONE); }
 // ---------- painted unit sprites (drawn once per type and colour, then reused) ----------
 let S3 = null;
 const SPR = new Map(), SPR_S = 4, SPR_X = 40, SPR_Y = 70, SPR_W = 80, SPR_H = 82;
@@ -872,7 +892,7 @@ function paintUnit(g, t, col) {
 function unitSprite(t, col) {
   const key = t + col; let c = SPR.get(key); if (c) return c;
   const w = SPR_W * SPR_S, h = SPR_H * SPR_S; let a = null;
-  if (S3) { try { a = S3(t, col); } catch (e) { S3 = null; a = null; } }
+  if (S3) { try { a = S3.unit(t, col, [-SPR_X, SPR_W - SPR_X, -SPR_Y, SPR_H - SPR_Y], SPR_S); } catch (e) { S3 = null; a = null; } }
   const lit = !!a;
   if (!a) { a = document.createElement('canvas'); a.width = w; a.height = h; const g = a.getContext('2d'); g.setTransform(SPR_S, 0, 0, SPR_S, SPR_X * SPR_S, SPR_Y * SPR_S); paintUnit(g, t, col); }
   const s = document.createElement('canvas'); s.width = w; s.height = h; const sg = s.getContext('2d');
@@ -894,6 +914,7 @@ function bar(x, y, f) { ctx.fillStyle = '#0e1424'; ctx.fillRect(x - 13, y, 26, 4
 function diamond(x, y) { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + HW, y + HH); ctx.lineTo(x, y + 2 * HH); ctx.lineTo(x - HW, y + HH); ctx.closePath(); }
 function draw() {
   pending = false; if (!S || !document.body.classList.contains('play')) return;
+  spBudget = 6; spPending = false;
   const r = window.devicePixelRatio || 1, z = cam.z * r, now = performance.now(); let again = false; TM = now / 1000;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const g = ctx.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#101a33'); g.addColorStop(1, '#070b16'); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -906,12 +927,14 @@ function draw() {
     for (let x = xa; x <= xb; x++) {
       const y = s - x, i = idx(x, y); if (!seen[i]) continue;
       const tr = S.terr[i], lit = vis[i], f = lit ? 1 : 0.5, px = (x - y) * HW, py = (x + y) * HH, ty = py - ELEV[tr], cy = ty + HH;
+      const tsp = tileSprite(tr, x, y, !!(bGrid[i] || vGrid[i] || rGrid[i]), lit);
+      if (tsp) ctx.drawImage(tsp, px + TBOX[0], ty + HH + TBOX[2], TBOX[1] - TBOX[0], TBOX[3] - TBOX[2]); else {
       poly(shade(SIDE[tr], 0.9 * f), [px - HW, ty + HH, px, ty + 2 * HH, px, py + 2 * HH + D, px - HW, py + HH + D]);
       poly(shade(SIDE[tr], 0.68 * f), [px + HW, ty + HH, px, ty + 2 * HH, px, py + 2 * HH + D, px + HW, py + HH + D]);
-      ctx.fillStyle = shade(TCOL[tr][(x * 7 + y * 13) % 3 ? 0 : 1], f); diamond(px, ty); ctx.fill();
+      ctx.fillStyle = shade(TCOL[tr][(x * 7 + y * 13) % 3 ? 0 : 1], f); diamond(px, ty); ctx.fill(); }
       if (tr === 4 && lit) { const o1 = Math.sin(TM * 1.4 + x * 0.9 + y * 0.6) * 5, o2 = Math.sin(TM * 1.1 + x * 0.5 - y) * 5; ctx.globalAlpha = 0.6 + 0.3 * Math.sin(TM * 2 + x + y); line('rgba(255,255,255,.4)', 1.4, px - 14 + o1, cy - 3, px - 4 + o1, cy - 3); line('rgba(255,255,255,.35)', 1.4, px + 4 + o2, cy + 5, px + 14 + o2, cy + 5); ctx.globalAlpha = 1; }
-      else if (tr === 0 && lit) { const hh = ((x * 73856093) ^ (y * 19349663)) >>> 0; if (hh % 3 === 0) { line('rgba(60,120,40,.55)', 1.2, px - 10 + hh % 9, cy + 2, px - 11 + hh % 9, cy - 3); line('rgba(60,120,40,.55)', 1.2, px - 7 + hh % 9, cy + 2, px - 6 + hh % 9, cy - 4); } if (hh % 7 === 1) { ell(['#fff7d6', '#ffd84a', '#ff9ec4'][hh % 3], px + 8 - hh % 11, cy + 4 - hh % 5, 1.8, 1.4); ell('#fff', px + 12 - hh % 11, cy + 1 - hh % 5, 1.5, 1.2); } }
-      if (!lit) { ctx.fillStyle = 'rgba(20,30,70,.18)'; diamond(px, ty); ctx.fill(); }
+      else if (tr === 0 && lit && !tsp) { const hh = ((x * 73856093) ^ (y * 19349663)) >>> 0; if (hh % 3 === 0) { line('rgba(60,120,40,.55)', 1.2, px - 10 + hh % 9, cy + 2, px - 11 + hh % 9, cy - 3); line('rgba(60,120,40,.55)', 1.2, px - 7 + hh % 9, cy + 2, px - 6 + hh % 9, cy - 4); } if (hh % 7 === 1) { ell(['#fff7d6', '#ffd84a', '#ff9ec4'][hh % 3], px + 8 - hh % 11, cy + 4 - hh % 5, 1.8, 1.4); ell('#fff', px + 12 - hh % 11, cy + 1 - hh % 5, 1.5, 1.2); } }
+      if (!lit && !tsp) { ctx.fillStyle = 'rgba(20,30,70,.18)'; diamond(px, ty); ctx.fill(); }
       const o = terrOwn[i];
       if (o >= 0) {
         const col = S.kingdoms[o].color; ctx.globalAlpha = lit ? 0.2 : 0.12; ctx.fillStyle = col; diamond(px, ty); ctx.fill(); ctx.globalAlpha = lit ? 1 : 0.6;
@@ -925,7 +948,7 @@ function draw() {
       if (sel && sel.k === 'tile' && sel.x === x && sel.y === y) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; diamond(px, ty); ctx.stroke(); }
       if (!lit) ctx.globalAlpha = 0.55;
       const b = bGrid[i], v = vGrid[i], ru = rGrid[i], u = uGrid[i];
-      if (tr === 1) { tree(px - 13, cy - 2, 0.95); tree(px + 12, cy + 3, 1.1); if ((x + y * 3) % 2) tree(px + 2, cy - 8, 0.8); }
+      if (tsp) { } else if (tr === 1) { tree(px - 13, cy - 2, 0.95); tree(px + 12, cy + 3, 1.1); if ((x + y * 3) % 2) tree(px + 2, cy - 8, 0.8); }
       else if (tr === 3) { poly('#a9aeb9', [px - 30, cy + 4, px - 6, cy - 44, px + 4, cy + 14]); poly('#7c818d', [px + 30, cy + 2, px - 6, cy - 44, px + 4, cy + 14]); poly('#f4f6fa', [px - 14, cy - 28, px - 6, cy - 44, px + 5, cy - 29, px - 2, cy - 24, px - 7, cy - 30]); }
       else if (tr === 2 && !b) { ell(shade('#c4c477', f), px - 8, cy - 2, 15, 7); ell(shade('#a3a358', f), px + 12, cy + 4, 11, 5); }
       if (S.ore[i] && !b) { poly('#7fe3f0', [px + 12, cy - 2, px + 16, cy - 14, px + 20, cy - 2]); poly('#4fb7c9', [px + 18, cy, px + 22, cy - 9, px + 25, cy]); poly('#b6f3fa', [px + 8, cy + 1, px + 11, cy - 7, px + 14, cy + 1]); }
@@ -978,7 +1001,7 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   { const g2 = ctx.createLinearGradient(0, 0, cv.width * 0.8, cv.height); g2.addColorStop(0, 'rgba(255,236,190,.10)'); g2.addColorStop(1, 'rgba(255,236,190,0)'); ctx.fillStyle = g2; ctx.fillRect(0, 0, cv.width, cv.height); }
   drawMini();
-  if (again) req();
+  if (again || spPending) req();
 }
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 let ambLast = 0;
@@ -1057,7 +1080,7 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 }
 // characters drawn from lit 3D models when the device can do 3D; painted ones until then
 try { const tc = document.createElement('canvas'); if (tc.getContext('webgl2') || tc.getContext('webgl'))
-  import('./sprites3d.js').then(m => { S3 = m.create(SPR_W * SPR_S, SPR_H * SPR_S, SPR_X * SPR_S, SPR_Y * SPR_S, 2 * HW * SPR_S); SPR.clear(); req(); }).catch(() => {}); } catch (e) {}
+  import('./sprites3d.js').then(m => { S3 = m.create(2 * HW); SPR.clear(); req(); }).catch(() => {}); } catch (e) {}
 openMenu();
 window.__pk = { get S() { return S; }, unitSprite, newGame, endTurn, load, save, tap, U, B, income, castleOf };
 })();
