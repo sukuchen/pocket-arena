@@ -2,7 +2,7 @@
 
 A small console of original offline games for iPad and iPhone. One Home Screen icon, every game works with no connection.
 
-Live at https://pocket-arena-game.netlify.app (Netlify project `pocket-arena-game`).
+Live at https://sukuchen.github.io/pocket-arena/ (GitHub Pages, published from `main`). The older Netlify copy at pocket-arena-game.netlify.app is no longer updated.
 
 ## Games
 
