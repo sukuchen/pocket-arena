@@ -7,6 +7,7 @@ Live at https://pocket-arena-game.netlify.app (Netlify project `pocket-arena-gam
 ## Games
 
 - **Pocket Dodgeball** (`dodge/`): open field three a side dodgeball. You control one player, the view follows you. Six sceneries, items to collect, teammates can be revived once. Six team cup, four captains, progress saved between matches (`pocketDodgeSave1`).
+- **Pocket Siege** (`siege/`): castle defence against a horde. Walk your hero, collect gold, spend it on build squares (archers, cannon, barracks, gold mine, walls), hold until the last wave. Twelve battles in four settings, crowns buy royal upgrades (`pocketSiegeSave1`).
 - **Pocket Kingdom** (`kingdom/`): turn based strategy. Explore a fogged map, build inside your border, train troops and capture every rival king. Three map sizes, three rival strengths, saves after every move (`pocketKingdomSave1`).
 - **Pocket Arena** (`arena/`): top down arena brawler with bot teammates and opponents. Five modes (Skirmish, Zone Control, Vault Raid, Last Standing, Boss Fight), nine fighters with perks at level 4 and 7, six cups of 8 matches that each end in a boss.
 
@@ -30,7 +31,7 @@ After an update is published, open the console on wifi, close it, and open it ag
 - `index.html` the console launcher
 - `games.js` the list of games, read by the launcher and by `sw.js`
 - `sw.js` stores every game on the device for offline play
-- `arena/`, `kingdom/`, `dodge/`, `arcade/`, `bubble/`, `sayit/` one folder per game
+- `arena/`, `kingdom/`, `siege/`, `dodge/`, `arcade/`, `bubble/`, `sayit/` one folder per game
 - `manifest.webmanifest`, `icon-*.png`, `_headers` Home Screen and hosting details
 
 ## Adding a game

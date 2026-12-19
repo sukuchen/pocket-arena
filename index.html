@@ -48,6 +48,7 @@
 <script>
 (() => {
   const ART = {
+    siege: '<svg viewBox="0 0 100 100"><rect x="22" y="44" width="56" height="34" fill="#c9c3b6" stroke="#0e1424" stroke-width="5"/><path d="M30 44L50 18L70 44Z" fill="#3d6fd0" stroke="#0e1424" stroke-width="5" stroke-linejoin="round"/><rect x="43" y="60" width="14" height="18" rx="6" fill="#4a2e1a"/><circle cx="18" cy="84" r="6" fill="#ea3b2c"/><circle cx="32" cy="88" r="6" fill="#ea3b2c"/><circle cx="82" cy="84" r="6" fill="#ea3b2c"/><circle cx="68" cy="88" r="6" fill="#ea3b2c"/></svg>',
     dodge: '<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="32" fill="#e83b3b" stroke="#0e1424" stroke-width="6"/><path d="M22 42c18 8 38 8 56 0M22 62c18-8 38-8 56 0" fill="none" stroke="#0e1424" stroke-width="4"/><ellipse cx="38" cy="36" rx="8" ry="4" fill="#fff" opacity=".7" transform="rotate(-30 38 36)"/></svg>',
     kingdom: '<svg viewBox="0 0 100 100"><path d="M22 84V40h10v10h10V30h16v20h10V40h10v44z" fill="#4caf6a" stroke="#0e1424" stroke-width="6" stroke-linejoin="round"/><rect x="43" y="62" width="14" height="22" rx="7" fill="#0e1424"/><path d="M50 30V12l14 6-14 6" fill="#ffcc33" stroke="#0e1424" stroke-width="4" stroke-linejoin="round"/></svg>',
     arena: '<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="34" fill="#3fa7ff" stroke="#0e1424" stroke-width="6"/><circle cx="38" cy="46" r="9" fill="#fff"/><circle cx="62" cy="46" r="9" fill="#fff"/><circle cx="41" cy="46" r="4.5" fill="#0e1424"/><circle cx="65" cy="46" r="4.5" fill="#0e1424"/></svg>',
@@ -57,6 +58,7 @@
   };
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const progress = {
+    siege: () => { const m = read('pocketSiegeSave1'); if (!m || !(m.w + m.l)) return 'Not played yet'; return 'Battle ' + (Math.min(m.un, 11) + 1) + ' of 12  ·  Crowns ' + m.cr; },
     dodge: () => { const m = read('pocketDodgeSave1'); if (!m || !(m.w + m.l)) return 'Not played yet'; return 'Cup match ' + (m.stage + 1) + ' of 6  ·  Cups won ' + m.cups; },
     kingdom: () => { const m = read('pocketKingdomMeta1'); if (!m) return 'Not played yet'; return m.over === 'win' ? 'Campaign won in ' + m.turn + ' turns' : m.over ? 'Last campaign lost on turn ' + m.turn : 'Turn ' + m.turn + '  ·  Kings captured ' + m.cap + ' of ' + m.total; },
     arena: () => { const s = read('pocketArenaSave1'); if (!s) return 'Not played yet'; const cups = (s.cupsWon || []).filter(Boolean).length; return 'Coins ' + s.coins + '  ·  Cups won ' + cups + ' of 6' + (s.run ? '  ·  Cup run in progress' : ''); },
