@@ -64,6 +64,15 @@
   #panel .acts button { white-space: nowrap; padding: 10px 12px; font-size: 14px; flex: 0 0 auto; }
   #panel .acts button small { display: block; font-weight: 400; opacity: .8; font-size: 12px; }
   #panel .ev { display: block; width: 100%; text-align: left; background: rgba(255,255,255,.08); margin-top: 6px; font-weight: 500; padding: 8px 10px; }
+  #panel .evh { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #panel .evx { padding: 6px 14px; font-size: 14px; background: rgba(255,255,255,.16); }
+  @media (max-width: 620px) {
+    #top { flex-wrap: wrap; row-gap: 6px; font-size: 13px; }
+    #top .stat { padding: 6px 8px; }
+    #top .sp { display: none; }
+    #nextBtn, #endBtn { flex: 1 1 40%; padding: 10px 8px !important; font-size: 15px !important; }
+    #mini, #zoom { top: calc(108px + env(safe-area-inset-top)) !important; }
+  }
   #mini { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(58px + env(safe-area-inset-top)); z-index: 9; display: none; border: 2px solid rgba(255,255,255,.35); border-radius: 6px; background: #0b0f1a; touch-action: none; }
   #zoom { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: calc(58px + env(safe-area-inset-top)); z-index: 9; display: none; flex-direction: column; gap: 6px; }
   #zoom button { width: 42px; height: 42px; padding: 0; font-size: 22px; background: rgba(10,15,31,.8); }
