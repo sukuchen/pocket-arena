@@ -675,6 +675,7 @@ function drawBld(b, x, y) {
 function drawVillage(v, x, y) { const col = v.o >= 0 ? S.kingdoms[v.o].color : '#c96f4a'; shadow(x, y + 3, 24); house(x - 11, y - 3, 9, 9, ['#efe6d2', '#cbbfa5', '#a99d84'], col); house(x + 10, y + 3, 10, 10, ['#efe6d2', '#cbbfa5', '#a99d84'], col); if (v.o >= 0) flag(x + 1, y - 8, 26, col); }
 function drawRuins(x, y) { shadow(x, y + 2, 20); box(x, y + 2, 20, 3, STONE); box(x - 10, y - 2, 3, 20, STONE); box(x + 2, y - 5, 3, 12, STONE); box(x + 11, y + 2, 3, 16, STONE); }
 // ---------- painted unit sprites (drawn once per type and colour, then reused) ----------
+let S3 = null;
 const SPR = new Map(), SPR_S = 4, SPR_X = 40, SPR_Y = 70, SPR_W = 80, SPR_H = 82;
 const STEEL = '#aab3bf', GOLD = '#e7b43c', LEATHER = '#7a5634', BOOT = '#2e2219', SKIN = '#e9b993';
 function sGrad(g, x1, y1, x2, y2, st) { const r = g.createLinearGradient(x1, y1, x2, y2); for (const s of st) r.addColorStop(s[0], s[1]); return r; }
@@ -870,13 +871,16 @@ function paintUnit(g, t, col) {
 }
 function unitSprite(t, col) {
   const key = t + col; let c = SPR.get(key); if (c) return c;
-  const w = SPR_W * SPR_S, h = SPR_H * SPR_S, a = document.createElement('canvas'); a.width = w; a.height = h;
-  const g = a.getContext('2d'); g.setTransform(SPR_S, 0, 0, SPR_S, SPR_X * SPR_S, SPR_Y * SPR_S); paintUnit(g, t, col);
+  const w = SPR_W * SPR_S, h = SPR_H * SPR_S; let a = null;
+  if (S3) { try { a = S3(t, col); } catch (e) { S3 = null; a = null; } }
+  const lit = !!a;
+  if (!a) { a = document.createElement('canvas'); a.width = w; a.height = h; const g = a.getContext('2d'); g.setTransform(SPR_S, 0, 0, SPR_S, SPR_X * SPR_S, SPR_Y * SPR_S); paintUnit(g, t, col); }
   const s = document.createElement('canvas'); s.width = w; s.height = h; const sg = s.getContext('2d');
   sg.drawImage(a, 0, 0); sg.globalCompositeOperation = 'source-in'; sg.fillStyle = '#121622'; sg.fillRect(0, 0, w, h);
   c = document.createElement('canvas'); c.width = w; c.height = h; const cg = c.getContext('2d');
-  for (let k = 0; k < 8; k++) cg.drawImage(s, Math.round(Math.cos(k * 0.785) * 3), Math.round(Math.sin(k * 0.785) * 3));
+  const ow = lit ? 2 : 3; for (let k = 0; k < 8; k++) cg.drawImage(s, Math.round(Math.cos(k * 0.785) * ow), Math.round(Math.sin(k * 0.785) * ow));
   cg.drawImage(a, 0, 0);
+  if (lit) { SPR.set(key, c); return c; }
   cg.globalCompositeOperation = 'source-atop'; const rim = cg.createLinearGradient(0, 0, w, h * 0.6); rim.addColorStop(0, 'rgba(255,240,210,.16)'); rim.addColorStop(0.5, 'rgba(255,240,210,0)'); rim.addColorStop(1, 'rgba(20,30,60,.18)'); cg.fillStyle = rim; cg.fillRect(0, 0, w, h);
   SPR.set(key, c); return c;
 }
@@ -1051,6 +1055,9 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S &
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   navigator.serviceWorker.register('../sw.js', { scope: '../' }).then(() => navigator.serviceWorker.ready).then(() => { $('offl').textContent = 'Ready to play offline'; }).catch(() => {});
 }
+// characters drawn from lit 3D models when the device can do 3D; painted ones until then
+try { const tc = document.createElement('canvas'); if (tc.getContext('webgl2') || tc.getContext('webgl'))
+  import('./sprites3d.js').then(m => { S3 = m.create(SPR_W * SPR_S, SPR_H * SPR_S, SPR_X * SPR_S, SPR_Y * SPR_S, 2 * HW * SPR_S); SPR.clear(); req(); }).catch(() => {}); } catch (e) {}
 openMenu();
 window.__pk = { get S() { return S; }, unitSprite, newGame, endTurn, load, save, tap, U, B, income, castleOf };
 })();
