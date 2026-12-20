@@ -17,23 +17,47 @@ const U = {
   medic:    { n: 'Medic',    g: '➕', hp: 8,  atk: 0, rng: 0, mv: 2, sight: 2, cost: 40, from: 'barracks' },
   knight:   { n: 'Knight',   g: '🐴', hp: 16, atk: 6, rng: 1, mv: 4, sight: 3, cost: 70, from: 'stable' },
   catapult: { n: 'Catapult', g: '💣', hp: 8,  atk: 3, rng: 3, mv: 1, sight: 2, cost: 90, from: 'workshop', siege: 4 },
+  spear:    { n: 'Spearman', g: '🔱', hp: 12, atk: 4, rng: 1, mv: 2, sight: 2, cost: 35, from: 'barracks' },
+  crossbow: { n: 'Crossbowman', g: '🎯', hp: 9, atk: 6, rng: 2, mv: 2, sight: 3, cost: 60, from: 'forge' },
+  ballista: { n: 'Ballista', g: '🏹', hp: 9,  atk: 6, rng: 3, mv: 1, sight: 3, cost: 100, from: 'workshop' },
   king:     { n: 'King',     g: '👑', hp: 30, atk: 5, rng: 1, mv: 1, sight: 3 },
   bandit:   { n: 'Bandit',   g: '💀', hp: 10, atk: 3, rng: 1, mv: 2, sight: 2 },
 };
-const BON = { knight: ['archer', 'catapult', 'medic', 'scout'], soldier: ['knight'], archer: ['soldier'] };
+const BON = { knight: ['archer', 'catapult', 'medic', 'scout', 'crossbow', 'ballista'], soldier: ['knight'], archer: ['soldier', 'spear'], spear: ['knight', 'catapult', 'ballista'], crossbow: ['soldier', 'spear', 'knight'], ballista: ['knight', 'soldier', 'spear'] };
+const RES = {
+  blades: { n: 'Sharper blades', d: 'Close combat troops hit 1 harder', cost: 80 },
+  bows:   { n: 'Longbows', d: 'Archers, crossbows and ballistas hit 1 harder', cost: 80 },
+  armour: { n: 'Plate armour', d: 'All your troops take a fifth less damage', cost: 120 },
+  shoes:  { n: 'Iron horseshoes', d: 'Knights and scouts move 1 further', cost: 90 },
+};
+const CUP = [0, 0, 150, 250]; // castle upgrade cost to reach level 2 and 3
 const B = {
   castle:   { n: 'Castle',   g: '🏰', hp: 99, sight: 4, r: 4, inc: 5, sup: 5 },
   farm:     { n: 'Farm',     g: '🌾', hp: 15, cost: 40, sup: 3, grow: 1, d: 'Supply +3' },
   mine:     { n: 'Mine',     g: '⛏️', hp: 20, cost: 60, inc: 6, d: 'Gold +6, needs ore' },
   market:   { n: 'Market',   g: '💰', hp: 15, cost: 80, inc: 3, grow: 1, d: 'Gold +3' },
-  barracks: { n: 'Barracks', g: '⚔️', hp: 30, cost: 80, d: 'Soldier, archer, medic' },
+  barracks: { n: 'Barracks', g: '⚔️', hp: 30, cost: 80, d: 'Soldier, spearman, archer, medic' },
   stable:   { n: 'Stable',   g: '🐎', hp: 30, cost: 120, d: 'Knights' },
-  workshop: { n: 'Workshop', g: '🔨', hp: 30, cost: 140, d: 'Catapults' },
+  workshop: { n: 'Workshop', g: '🔨', hp: 30, cost: 140, d: 'Catapults and ballistas' },
+  forge:    { n: 'Forge',    g: '⚒️', hp: 30, cost: 100, d: 'Weapon upgrades, crossbows' },
   wall:     { n: 'Wall',     g: '🧱', hp: 30, cost: 15, d: 'Blocks enemies' },
   tower:    { n: 'Tower',    g: '🗼', hp: 30, cost: 70, sight: 4, r: 1, d: 'Shoots nearby enemies' },
   outpost:  { n: 'Outpost',  g: '🚩', hp: 25, cost: 90, sight: 3, r: 3, grow: 1, d: 'Extends your border' },
 };
-const BUILD_ORDER = ['farm', 'mine', 'market', 'barracks', 'stable', 'workshop', 'outpost', 'tower', 'wall'];
+const BUILD_ORDER = ['farm', 'mine', 'market', 'barracks', 'forge', 'stable', 'workshop', 'outpost', 'tower', 'wall'];
+// castle levels and forge upgrades
+const lvOf = b => b.lv || 1;
+const bR = b => (B[b.t].r || 0) + (b.t === 'castle' ? lvOf(b) - 1 : 0);
+const bInc = b => (B[b.t].inc || 0) + (b.t === 'castle' ? 4 * (lvOf(b) - 1) : 0);
+const bSup = b => (B[b.t].sup || 0) + (b.t === 'castle' ? 3 * (lvOf(b) - 1) : 0);
+const bSight = b => (B[b.t].sight || 2) + (b.t === 'castle' ? lvOf(b) - 1 : 0);
+const upOf = k => (k >= 0 && S.kingdoms[k] && S.kingdoms[k].up) || {};
+function atkOf(u) { const d = U[u.t]; if (!d.atk) return 0; const up = upOf(u.o); return d.atk + (up.blades && d.rng === 1 && u.t !== 'king' ? 1 : 0) + (up.bows && d.rng > 1 && u.t !== 'catapult' ? 1 : 0); }
+const mvOf = u => U[u.t].mv + (upOf(u.o).shoes && (u.t === 'knight' || u.t === 'scout') ? 1 : 0);
+// online games: who is a person, and who is this device
+let ME = 0, NET = null;
+const isHuman = k => S.mp ? !!(S.mp.seats[k] && S.mp.seats[k].human) : k === 0;
+const PACE = () => S.mp ? 2 : 1;
 
 let S = null, W = 0, H = 0;
 let uGrid = [], bGrid = [], vGrid = [], rGrid = [], terrOwn = [], vis = [];
@@ -63,7 +87,7 @@ function calcTerritory() {
   terrOwn = new Array(W * H).fill(-1);
   const best = new Array(W * H).fill(1e9);
   const src = [];
-  for (const b of S.blds) if (B[b.t].r) src.push([b.o, b.x, b.y, B[b.t].r]);
+  for (const b of S.blds) if (bR(b)) src.push([b.o, b.x, b.y, bR(b)]);
   for (const v of S.villages) if (v.o >= 0) src.push([v.o, v.x, v.y, 2]);
   for (const [o, sx, sy, r] of src)
     for (let y = sy - r; y <= sy + r; y++) for (let x = sx - r; x <= sx + r; x++) {
@@ -80,13 +104,14 @@ function seeInto(v, k, sx, sy, r) {
 function visFor(k) {
   const v = new Uint8Array(W * H), seen = S.seen[k];
   for (const u of S.units) if (u.o === k) seeInto(v, k, u.x, u.y, sightOf(u));
-  for (const b of S.blds) if (b.o === k) seeInto(v, k, b.x, b.y, B[b.t].sight || 2);
+  for (const b of S.blds) if (b.o === k) seeInto(v, k, b.x, b.y, bSight(b));
   for (const q of S.villages) if (q.o === k) seeInto(v, k, q.x, q.y, 2);
   for (let i = 0; i < W * H; i++) if (terrOwn[i] === k) { v[i] = 1; seen[i] = 1; }
   return v;
 }
-function calcVis() { vis = visFor(0); }
-let okMask = null, aiVis = null, aiK = -9;
+function calcVis() { vis = S.kingdoms[ME] ? visFor(ME) : new Uint8Array(W * H).fill(1); }
+let okMask = null, aiVis = null, aiK = -9, scr = null;
+const SCRATCH = () => (scr && scr.length === W * H ? scr : (scr = new Uint8Array(W * H)));
 function initMask() {
   okMask = new Uint8Array(W * H); const c = S.blds.find(b => b.t === 'castle') || S.blds[0]; if (!c) return;
   const q = [idx(c.x, c.y)]; okMask[q[0]] = 1;
@@ -102,11 +127,11 @@ const castleOf = k => S.blds.find(b => b.o === k && b.t === 'castle');
 const kingOf = k => S.units.find(u => u.o === k && u.t === 'king');
 function income(k) {
   let g = 0;
-  for (const b of S.blds) if (b.o === k) g += B[b.t].inc || 0;
+  for (const b of S.blds) if (b.o === k) g += bInc(b);
   for (const v of S.villages) if (v.o === k) g += 3;
   return g;
 }
-function supplyCap(k) { let s = 0; for (const b of S.blds) if (b.o === k) s += B[b.t].sup || 0; return s; }
+function supplyCap(k) { let s = 0; for (const b of S.blds) if (b.o === k) s += bSup(b); return s; }
 const supplyUsed = k => S.units.filter(u => u.o === k && u.t !== 'king').length;
 function cost(k, t) {
   const d = B[t]; if (!d.grow) return d.cost;
@@ -122,7 +147,7 @@ function canBuildAt(k, t, x, y) {
   return true;
 }
 function addUnit(o, t, x, y) { const u = { id: S.nid++, o, t, x, y, hp: U[t].hp, moved: false, acted: false }; S.units.push(u); uGrid[idx(x, y)] = u; return u; }
-function addBld(o, t, x, y) { const b = { id: S.nid++, o, t, x, y, hp: B[t].hp }; S.blds.push(b); bGrid[idx(x, y)] = b; return b; }
+function addBld(o, t, x, y) { const b = { id: S.nid++, o, t, x, y, hp: B[t].hp }; if (t === 'castle') b.lv = 1; S.blds.push(b); bGrid[idx(x, y)] = b; return b; }
 function freeNear(x, y, o, maxR) {
   for (let r = 0; r <= maxR; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
@@ -133,7 +158,7 @@ function freeNear(x, y, o, maxR) {
   }
   return null;
 }
-function ev(x, y, msg) { events.push({ x, y, msg }); }
+function ev(x, y, msg) { events.push({ x, y, msg }); if (events.length > 30) events.shift(); }
 function pop(x, y, txt, col) { fx.push({ x, y, txt, col, t0: performance.now() }); req(); }
 
 // ---------- map generation ----------
@@ -214,7 +239,7 @@ function newGame(size, diff, seed, nk) {
 
 // ---------- movement and combat ----------
 function reach(u) {
-  const mv = U[u.t].mv, res = new Map(); res.set(idx(u.x, u.y), { c: 0, p: -1 });
+  const mv = mvOf(u), res = new Map(); res.set(idx(u.x, u.y), { c: 0, p: -1 });
   let fr = [idx(u.x, u.y)];
   while (fr.length) {
     const nf = [];
@@ -234,22 +259,23 @@ function reach(u) {
 }
 const hpf = u => 0.5 + 0.5 * u.hp / U[u.t].hp;
 function calcDmg(a, d, rand) {
-  let v = U[a.t].atk * hpf(a);
+  let v = atkOf(a) * hpf(a);
   if (BON[a.t] && BON[a.t].includes(d.t)) v *= 1.5;
   const i = idx(d.x, d.y), tr = S.terr[i]; if (tr === 1 || tr === 2) v *= 0.75;
   const b = bGrid[i]; if (b && b.o === d.o) v *= b.t === 'castle' ? 0.5 : (b.t === 'tower' || b.t === 'outpost') ? 0.75 : 1;
+  if (upOf(d.o).armour) v *= 0.8;
   if (rand) v *= 0.85 + rnd() * 0.3;
   return Math.max(1, Math.round(v));
 }
-const calcBDmg = a => Math.max(1, Math.round(U[a.t].atk * hpf(a) * (U[a.t].siege || 1)));
+const calcBDmg = a => Math.max(1, Math.round(atkOf(a) * hpf(a) * (U[a.t].siege || 1)));
 function removeUnit(u) { S.units.splice(S.units.indexOf(u), 1); if (uGrid[idx(u.x, u.y)] === u) uGrid[idx(u.x, u.y)] = null; }
 function hurtUnit(d, dmg, by) {
   d.hp -= dmg;
   if (vis[idx(d.x, d.y)]) pop(d.x, d.y, '-' + dmg, '#ff6b6b');
-  if (d.hp > 0) { if (d.o === 0 && by !== 0) ev(d.x, d.y, 'Your ' + U[d.t].n.toLowerCase() + ' was attacked'); return false; }
+  if (d.hp > 0) { if (d.o === ME && by !== ME) ev(d.x, d.y, 'Your ' + U[d.t].n.toLowerCase() + ' was attacked'); return false; }
   removeUnit(d);
   DEATHS.push({ t: d.t, o: d.o, x: d.x, y: d.y, id: d.id, t0: performance.now() + 200, face: (ANIM.get(d.id) || {}).face || 1 }); ANIM.delete(d.id);
-  if (d.o === 0 && by !== 0 && d.t !== 'king') ev(d.x, d.y, 'Your ' + U[d.t].n.toLowerCase() + ' was lost');
+  if (d.o === ME && by !== ME && d.t !== 'king') ev(d.x, d.y, 'Your ' + U[d.t].n.toLowerCase() + ' was lost');
   if (d.t === 'king') fall(d.o, by, d);
   return true;
 }
@@ -260,10 +286,15 @@ function fall(k, by, at) {
     for (const b of S.blds) if (b.o === k) { b.o = by; if (b.t === 'castle') { b.t = 'outpost'; b.hp = B.outpost.hp; } }
     for (const v of S.villages) if (v.o === k) v.o = by;
     S.kingdoms[by].gold += K.gold;
-    if (by === 0) S.captured++;
+    if (by === ME) S.captured++;
   } else { S.blds = S.blds.filter(b => b.o !== k); for (const v of S.villages) if (v.o === k) v.o = -1; }
   K.gold = 0;
-  if (k === 0) S.over = 'lose';
+  if (S.mp) {
+    ev(at.x, at.y, k === ME ? 'Your king has fallen' : by === ME ? 'You captured the king of ' + K.name : K.name + ' has fallen to ' + (by >= 0 ? S.kingdoms[by].name : 'bandits'));
+    if (k === ME) toast('Your king has fallen. You can keep watching.');
+    const alive = S.kingdoms.filter(q => q.alive);
+    if (alive.length <= 1) { S.over = 'end'; S.winner = alive.length ? alive[0].id : -1; }
+  } else if (k === 0) S.over = 'lose';
   else {
     ev(at.x, at.y, by === 0 ? 'You captured the king of ' + K.name : K.name + ' has fallen to ' + (by >= 0 ? S.kingdoms[by].name : 'bandits'));
     if (!S.kingdoms.some(q => q.id !== 0 && q.alive)) S.over = 'win';
@@ -287,9 +318,9 @@ function attack(a, tx, ty) {
     if (b.hp <= 0) {
       S.blds.splice(S.blds.indexOf(b), 1);
       if (a.o >= 0) S.kingdoms[a.o].gold += 10;
-      if (b.o === 0) ev(tx, ty, 'Your ' + B[b.t].n.toLowerCase() + ' was destroyed');
+      if (b.o === ME) ev(tx, ty, 'Your ' + B[b.t].n.toLowerCase() + ' was destroyed');
       refresh();
-    } else if (b.o === 0) ev(tx, ty, 'Your ' + B[b.t].n.toLowerCase() + ' is under attack');
+    } else if (b.o === ME) ev(tx, ty, 'Your ' + B[b.t].n.toLowerCase() + ' is under attack');
   }
 }
 function moveUnit(u, x, y) {
@@ -300,50 +331,64 @@ function moveUnit(u, x, y) {
   uGrid[idx(u.x, u.y)] = null; u.x = x; u.y = y; uGrid[idx(x, y)] = u; u.moved = true;
   const i = idx(x, y), v = vGrid[i], r = rGrid[i];
   if (u.o >= 0 && v && v.o !== u.o) {
-    if (v.o === 0) ev(x, y, 'A village was taken from you');
-    v.o = u.o; if (u.o === 0) toast('Village claimed. Gold +3 each turn');
+    if (v.o === ME) ev(x, y, 'A village was taken from you');
+    v.o = u.o; if (u.o === ME) toast('Village claimed. Gold +3 each turn');
     calcTerritory();
   }
   if (u.o >= 0 && r) {
     S.ruins.splice(S.ruins.indexOf(r), 1); rGrid[i] = null;
     const roll = rnd(), K = S.kingdoms[u.o];
-    if (u.o !== 0 || roll < 0.55) { const g = 30 + ri(40); K.gold += g; if (u.o === 0) toast('The ruins held ' + g + ' gold'); }
-    else if (roll < 0.8) { for (let yy = y - 8; yy <= y + 8; yy++) for (let xx = x - 8; xx <= x + 8; xx++) if (inb(xx, yy) && Math.hypot(xx - x, yy - y) <= 8) S.seen[0][idx(xx, yy)] = 1; toast('An old map shows the land around you'); }
-    else { const p = freeNear(x, y, 0, 2); if (p) { addUnit(0, 'soldier', p[0], p[1]).moved = true; toast('A wandering soldier joins you'); } else { K.gold += 40; toast('The ruins held 40 gold'); } }
+    const me = u.o === ME, say = m => { if (me) toast(m); };
+    if (!isHuman(u.o) || roll < 0.55) { const g = 30 + ri(40); K.gold += g; say('The ruins held ' + g + ' gold'); }
+    else if (roll < 0.8) { for (let yy = y - 8; yy <= y + 8; yy++) for (let xx = x - 8; xx <= x + 8; xx++) if (inb(xx, yy) && Math.hypot(xx - x, yy - y) <= 8) S.seen[u.o][idx(xx, yy)] = 1; say('An old map shows the land around you'); }
+    else { const p = freeNear(x, y, u.o, 2); if (p) { addUnit(u.o, 'soldier', p[0], p[1]).moved = true; say('A wandering soldier joins you'); } else { K.gold += 40; say('The ruins held 40 gold'); } }
   }
-  if (u.o === 0) calcVis();
+  if (u.o === ME) calcVis(); else if (S.mp && u.o >= 0) seeInto(SCRATCH(), u.o, x, y, sightOf(u));
   if (aiVis && u.o === aiK) seeInto(aiVis, aiK, x, y, sightOf(u));
 }
 function build(k, t, x, y) {
   const c = cost(k, t), K = S.kingdoms[k];
   if (K.gold < c || !canBuildAt(k, t, x, y)) return false;
-  K.gold -= c; addBld(k, t, x, y); if (B[t].r) calcTerritory(); if (k === 0) calcVis();
+  K.gold -= c; addBld(k, t, x, y); if (B[t].r) calcTerritory(); if (k === ME) calcVis();
   return true;
 }
 function train(k, t, b) {
   const K = S.kingdoms[k], d = U[t];
   if (K.gold < d.cost || supplyUsed(k) >= supplyCap(k)) return null;
   const p = freeNear(b.x, b.y, k, 2); if (!p) return null;
-  K.gold -= d.cost; const u = addUnit(k, t, p[0], p[1]); u.moved = u.acted = true;
-  if (k === 0) calcVis();
+  K.gold -= d.cost; const u = addUnit(k, t, p[0], p[1]); u.moved = u.acted = !S.mp;
+  if (k === ME) calcVis();
   return u;
+}
+function research(k, r) {
+  const K = S.kingdoms[k], R = RES[r];
+  if (!R || (K.up && K.up[r]) || K.gold < R.cost || !S.blds.some(b => b.o === k && b.t === 'forge')) return false;
+  K.gold -= R.cost; K.up = K.up || {}; K.up[r] = 1; if (k === ME) toast(R.n + ' ready'); return true;
+}
+function upCastle(k) {
+  const c = castleOf(k), K = S.kingdoms[k]; if (!c) return false; const lv = lvOf(c);
+  if (lv >= 3 || K.gold < CUP[lv + 1]) return false;
+  K.gold -= CUP[lv + 1]; c.lv = lv + 1; calcTerritory(); if (k === ME) { calcVis(); toast('Castle raised to level ' + c.lv); }
+  if (vis[idx(c.x, c.y)]) IMPACTS.push({ x: c.x, y: c.y, t0: performance.now(), big: true });
+  return true;
 }
 function startTurn(k) {
   const K = S.kingdoms[k]; if (!K.alive) return;
-  K.gold += Math.round(income(k) * (k === 0 ? 1 : DIFFS[S.diff].inc));
+  K.gold += Math.round(income(k) * PACE() * (isHuman(k) ? 1 : DIFFS[S.diff].inc));
   const mine = S.units.filter(u => u.o === k);
   for (const u of mine) {
     u.moved = u.acted = false;
     if (terrOwn[idx(u.x, u.y)] === k) u.hp = Math.min(U[u.t].hp, u.hp + (u.t === 'king' ? 3 : 2));
   }
   for (const m of mine) if (m.t === 'medic') for (const u of mine) if (u !== m && cheb(u, m) <= 1 && u.hp < U[u.t].hp) {
-    u.hp = Math.min(U[u.t].hp, u.hp + 4); if (k === 0) pop(u.x, u.y, '+4', '#6bff8f');
+    u.hp = Math.min(U[u.t].hp, u.hp + 4); if (k === ME) pop(u.x, u.y, '+4', '#6bff8f');
   }
 }
 function towers(k) {
-  for (const b of S.blds.filter(q => q.o === k && q.t === 'tower')) {
+  const shooters = []; for (const q of S.blds) if (q.o === k) { if (q.t === 'tower') shooters.push(q); else if (q.t === 'castle') for (let n = 1; n < lvOf(q); n++) shooters.push(q); }
+  for (const b of shooters) {
     let best = null;
-    for (const u of S.units) if (u.o !== k && cheb(u, b) <= 2 && (!best || u.hp < best.hp)) best = u;
+    for (const u of S.units) if (u.o !== k && cheb(u, b) <= 2 && u.hp > 0 && (!best || u.hp < best.hp)) best = u;
     if (best) { const now = performance.now(); SHOTS.push({ fx: b.x, fy: b.y, tx: best.x, ty: best.y, t0: now, k: 'tower' }); anim(best).hit = now + 380; IMPACTS.push({ x: best.x, y: best.y, t0: now + 380 }); hurtUnit(best, 4, k); }
     if (S.over) return;
   }
@@ -407,6 +452,7 @@ function aiBuild(k) {
   let want = null;
   if (supplyUsed(k) >= supplyCap(k) - 1) want = 'farm';
   else if (!n('barracks')) want = 'barracks';
+  else if (S.turn > 16 / PACE() && !n('forge')) want = 'forge';
   else if (tiles('mine').length) want = 'mine';
   else if (n('market') < 1 + Math.floor(S.turn / 14)) want = 'market';
   else if (S.turn > 10 && !n('stable')) want = 'stable';
@@ -414,6 +460,8 @@ function aiBuild(k) {
   else if (S.turn > 12 && n('tower') < 1 + Math.floor(S.turn / 30)) want = 'tower';
   else if (S.turn > 24 && !n('workshop')) want = 'workshop';
   else if (n('farm') < 8) want = 'farm';
+  if (c && lvOf(c) < 3 && S.turn > 12 && K.gold >= CUP[lvOf(c) + 1] + 60) upCastle(k);
+  if (n('forge')) for (const r of Object.keys(RES)) if (K.gold >= RES[r].cost + 70) research(k, r);
   if (!want || K.gold < cost(k, want)) return;
   const ts = tiles(want); if (!ts.length) return;
   let pick;
@@ -426,12 +474,12 @@ function aiTrain(k) {
   for (let n = 0; n < 4; n++) {
     if (supplyUsed(k) >= supplyCap(k)) return;
     const cnt = t => S.units.filter(u => u.o === k && u.t === t).length;
-    const mil = cnt('soldier') + cnt('archer') + cnt('knight');
+    const mil = cnt('soldier') + cnt('archer') + cnt('knight') + cnt('spear') + cnt('crossbow');
     let t = null;
     const knows = S.blds.some(b => b.t === 'castle' && b.o !== k && S.seen[k][idx(b.x, b.y)]);
     if (!cnt('scout') && (S.turn < 40 || !knows)) t = 'scout';
     else if (has('barracks')) {
-      const w = { soldier: 3, archer: 2 }; if (has('stable')) w.knight = 3; if (has('workshop') && mil >= 4) w.catapult = 1;
+      const w = { soldier: 3, archer: 2, spear: 1 }; if (has('stable')) w.knight = 3; if (has('workshop') && mil >= 4) { w.catapult = 1; w.ballista = 1; } if (has('forge')) w.crossbow = 2;
       if (mil >= 4 && cnt('medic') < Math.floor(mil / 5)) t = 'medic';
       else t = Object.keys(w).reduce((a, q) => (!a || cnt(q) / w[q] < cnt(a) / w[a]) ? q : a, null);
     }
@@ -446,13 +494,14 @@ function aiTurn(k) {
 }
 function aiMoves(k, K, c) {
   const seen = S.seen[k], sees = e => aiVis[idx(e.x, e.y)], known = e => seen[idx(e.x, e.y)];
+  if (lvOf(c) < 3 && S.turn > 10 && K.gold >= CUP[lvOf(c) + 1] + 30) upCastle(k);
   if (S.turn % 2) { aiBuild(k); aiTrain(k); } else { aiTrain(k); aiBuild(k); }
   const mine = S.units.filter(u => u.o === k);
   const threats = () => S.units.filter(e => e.o !== k && sees(e) && (cheb(e, c) <= 5 || (e.o !== -1 && terrOwn[idx(e.x, e.y)] === k)));
-  const mil = mine.filter(u => ['soldier', 'archer', 'knight', 'catapult'].includes(u.t));
-  const defenders = mil.filter(u => u.t !== 'catapult').slice(0, 2), army = mil.filter(u => !defenders.includes(u));
+  const mil = mine.filter(u => ['soldier', 'archer', 'knight', 'catapult', 'spear', 'crossbow', 'ballista'].includes(u.t));
+  const defenders = mil.filter(u => U[u.t].mv > 1).slice(0, 2), army = mil.filter(u => !defenders.includes(u));
   const need = Math.min(3 + Math.floor(S.turn / 15), 7);
-  if (!K.ai.war && S.turn >= DIFFS[S.diff].aggro && army.length >= need) K.ai.war = true;
+  if (!K.ai.war && S.turn >= DIFFS[S.diff].aggro / PACE() && army.length >= need) K.ai.war = true;
   if (K.ai.war && army.length < 2) K.ai.war = false;
   const order = [...army.filter(u => U[u.t].rng === 1), ...army.filter(u => U[u.t].rng > 1)];
   for (const u of mine.filter(q => q.t === 'scout')) {
@@ -497,7 +546,61 @@ function endTurn(auto) {
   refresh(); save();
   if (!auto) { hud(); panel(); req(); if (S.over) showOver(); }
 }
+// ---------- online rounds: every kingdom acts in the same 45 second round ----------
+const ROUND_MS = 45000;
+function endRound() {
+  events = [];
+  for (let k = 0; k < S.kingdoms.length; k++) if (S.kingdoms[k].alive) visFor(k);
+  const away = k => isHuman(k) && NET && NET.away(k);
+  for (let k = 0; k < S.kingdoms.length && !S.over; k++) if (S.kingdoms[k].alive && (!isHuman(k) || away(k))) aiTurn(k);
+  for (let k = 0; k < S.kingdoms.length && !S.over; k++) if (S.kingdoms[k].alive) towers(k);
+  if (!S.over) banditTurn();
+  if (!S.over) { S.turn++; for (let k = 0; k < S.kingdoms.length; k++) startTurn(k); }
+  refresh();
+}
+// one action by kingdom k; the same list of actions gives the same game on every device
+function applyAct(k, a) {
+  const K = S.kingdoms[k]; if (!K || !K.alive || S.over) return false;
+  const t = a[0], U_ = id => S.units.find(q => q.id === id);
+  if (t === 'mv') {
+    const u = U_(a[1]), x = a[2], y = a[3]; if (!u || u.o !== k || u.moved || !inb(x, y)) return false;
+    const i = idx(x, y); if (uGrid[i] || !reach(u).has(i)) return false; moveUnit(u, x, y); return true;
+  }
+  if (t === 'atk') {
+    const u = U_(a[1]), x = a[2], y = a[3], px = a[4], py = a[5]; if (!u || u.o !== k || u.acted || !atkOf(u) || !inb(x, y)) return false;
+    const i = idx(x, y), d = uGrid[i], b = bGrid[i], step = px !== u.x || py !== u.y;
+    if (!(d && d.o !== k) && !(b && b.o !== k && b.t !== 'castle')) return false;
+    if (!inb(px, py) || Math.max(Math.abs(px - x), Math.abs(py - y)) > U[u.t].rng) return false;
+    if (step) { if (u.moved) return false; const j = idx(px, py); if (uGrid[j] || !reach(u).has(j)) return false; moveUnit(u, px, py); }
+    attack(u, x, y); return true;
+  }
+  if (t === 'bld') return build(k, a[1], a[2], a[3]);
+  if (t === 'trn') { const b = S.blds.find(q => q.id === a[2]), d = U[a[1]]; if (!b || b.o !== k || !d || !d.from || (d.from !== b.t && !(d.from === 'castle' && b.t === 'castle'))) return false; return !!train(k, a[1], b); }
+  if (t === 'rest') { const u = U_(a[1]); if (!u || u.o !== k) return false; u.moved = u.acted = true; return true; }
+  if (t === 'res') return research(k, a[1]);
+  if (t === 'cup') return upCastle(k);
+  return false;
+}
+// what the player sees after their own action lands
+function afterAct(k, a, ok) {
+  if (k !== ME) { if (ok) { hud(); if (sel) { if (sel.k === 'unit' && !S.units.some(q => q.id === sel.id)) select(null); else select(sel); } req(); } return; }
+  if (!ok) { if (a[0] === 'trn') toast('No room next to the building'); select(sel); return; }
+  save(); hud();
+  if (S.over) { select(null); showOver(); return; }
+  const t = a[0];
+  if (t === 'mv') { const u = S.units.find(q => q.id === a[1]); if (u && calcSel(u).targets.size) select({ k: 'unit', id: u.id }); else select(null); }
+  else if (t === 'atk') select(null);
+  else if (t === 'bld') { const nb = bGrid[idx(a[2], a[3])]; if (nb) select({ k: 'bld', id: nb.id }); }
+  else if (t === 'rest') nextUnit();
+  else { panel(); req(); }
+}
+function act(a) {
+  if (S.over) return;
+  if (!NET) { const ok = applyAct(ME, a); afterAct(ME, a, ok); return; }
+  NET.send(a);
+}
 function save() {
+  if (S && S.mp) { if (NET && NET.host) NET.store(); return; }
   try {
     localStorage.setItem(SAVE, JSON.stringify(S, (key, v) => key[0] === '_' ? undefined : v));
     localStorage.setItem(META, JSON.stringify({ turn: S.turn, cap: S.captured, total: S.kingdoms.length - 1, over: S.over }));
@@ -510,76 +613,70 @@ function load() {
 // ---------- player interface ----------
 function calcSel(u) {
   const d = U[u.t], cur = idx(u.x, u.y), R = u.moved ? null : reach(u), tg = new Map();
-  if (!u.acted && d.atk > 0) {
+  if (!u.acted && atkOf(u) > 0) {
     let pos = [cur];
     if (d.rng === 1 && R) pos = [...R.keys()].filter(i => i === cur || !uGrid[i]).sort((a, b) => R.get(a).c - R.get(b).c);
     const foes = [];
-    for (const e of S.units) if (e.o !== 0 && vis[idx(e.x, e.y)]) foes.push(e);
-    for (const b of S.blds) if (b.o !== 0 && b.t !== 'castle' && S.seen[0][idx(b.x, b.y)] && !uGrid[idx(b.x, b.y)]) foes.push(b);
+    for (const e of S.units) if (e.o !== ME && vis[idx(e.x, e.y)]) foes.push(e);
+    for (const b of S.blds) if (b.o !== ME && b.t !== 'castle' && S.seen[ME][idx(b.x, b.y)] && !uGrid[idx(b.x, b.y)]) foes.push(b);
     for (const e of foes) for (const p of pos) if (Math.max(Math.abs(p % W - e.x), Math.abs(((p / W) | 0) - e.y)) <= d.rng) { tg.set(idx(e.x, e.y), p); break; }
   }
   return { reach: R, targets: tg };
 }
 function select(s) {
   sel = s; selInfo = null;
-  if (s && s.k === 'unit') { const u = S.units.find(q => q.id === s.id); if (u && u.o === 0) selInfo = calcSel(u); }
+  if (s && s.k === 'unit') { const u = S.units.find(q => q.id === s.id); if (u && u.o === ME && !paused()) selInfo = calcSel(u); }
   panel(); req();
 }
-const idle = () => S.units.filter(u => u.o === 0 && u.t !== 'king' && !u.moved && !u.acted);
+const idle = () => S.units.filter(u => u.o === ME && u.t !== 'king' && !u.moved && !u.acted);
+const paused = () => !!(S && S.mp && NET && NET.paused());
 function tap(x, y) {
   if (!inb(x, y) || S.over) return;
   const i = idx(x, y), su = sel && sel.k === 'unit' ? S.units.find(q => q.id === sel.id) : null;
-  if (su && su.o === 0 && selInfo) {
-    if (selInfo.targets.has(i)) {
-      const p = selInfo.targets.get(i);
-      if (p !== idx(su.x, su.y)) moveUnit(su, p % W, (p / W) | 0);
-      attack(su, x, y); calcVis(); save(); hud();
-      if (S.over) { select(null); showOver(); return; }
-      select(null); return;
-    }
-    if (selInfo.reach && selInfo.reach.has(i) && !uGrid[i]) {
-      moveUnit(su, x, y); save(); hud();
-      const info = calcSel(su);
-      if (info.targets.size) select({ k: 'unit', id: su.id }); else select(null);
-      return;
-    }
+  if (su && su.o === ME && selInfo) {
+    if (selInfo.targets.has(i)) { const p = selInfo.targets.get(i); act(['atk', su.id, x, y, p % W, (p / W) | 0]); return; }
+    if (selInfo.reach && selInfo.reach.has(i) && !uGrid[i]) { act(['mv', su.id, x, y]); return; }
   }
   const u = uGrid[i], b = bGrid[i];
-  if (u && (u.o === 0 || vis[i])) { if (su === u && b && b.o === 0) return select({ k: 'bld', id: b.id }); return select({ k: 'unit', id: u.id }); }
-  if (b && S.seen[0][i]) return select({ k: 'bld', id: b.id });
-  if (S.seen[0][i]) return select({ k: 'tile', x, y });
+  if (u && (u.o === ME || vis[i])) { if (su === u && b && b.o === ME) return select({ k: 'bld', id: b.id }); return select({ k: 'unit', id: u.id }); }
+  if (b && S.seen[ME][i]) return select({ k: 'bld', id: b.id });
+  if (S.seen[ME][i]) return select({ k: 'tile', x, y });
   select(null);
 }
 function btn(act, label, small, dis) { return '<button data-act="' + act + '"' + (dis ? ' disabled' : '') + '>' + label + (small ? '<small>' + small + '</small>' : '') + '</button>'; }
 function panel() {
   const P = $('panel'); let h = '';
-  const K = S.kingdoms[0];
-  if (sel && sel.k === 'unit') {
+  const K = S.kingdoms[ME];
+  if (sel && sel.k === 'army') h = armyHTML();
+  else if (sel && sel.k === 'unit') {
     const u = S.units.find(q => q.id === sel.id);
     if (u) {
-      const d = U[u.t], own = u.o === 0, who = u.o < 0 ? 'Bandit' : own ? 'Your' : S.kingdoms[u.o].name;
+      const d = U[u.t], own = u.o === ME, who = u.o < 0 ? 'Bandit' : own ? 'Your' : S.kingdoms[u.o].name;
       h += '<div class="ttl">' + d.g + ' ' + (u.t === 'bandit' ? 'Bandit' : who + ' ' + d.n.toLowerCase()) + '</div>';
-      h += '<div class="dim">Health ' + u.hp + ' of ' + d.hp + '  ·  Attack ' + d.atk + (d.rng > 1 ? '  ·  Range ' + d.rng : '') + '  ·  Move ' + d.mv + '</div>';
+ h += '<div class="dim">Health ' + u.hp + ' of ' + d.hp + '  ·  Attack ' + atkOf(u) + (d.rng > 1 ? '  ·  Range ' + d.rng : '') + '  ·  Move ' + mvOf(u) + '</div>';
       if (BON[u.t]) h += '<div class="dim">Strong against ' + BON[u.t].join(', ') + '</div>';
       if (u.t === 'medic') h += '<div class="dim">Heals neighbours by 4 at the start of your turn</div>';
       if (u.t === 'catapult') h += '<div class="dim">Four times damage to buildings</div>';
+      if (u.t === 'ballista') h += '<div class="dim">Long range bolts that pierce armour on horseback</div>';
       if (own) {
-        h += '<div class="dim">' + (u.acted ? 'Finished for this turn' : u.moved ? (selInfo && selInfo.targets.size ? 'Can still attack' : 'Has moved') : 'Tap a blue tile to move or a red ring to attack') + '</div><div class="acts">';
-        if (!u.acted) h += btn('skip', 'Rest this turn');
-        const b = bGrid[idx(u.x, u.y)]; if (b && b.o === 0) h += btn('bld', 'Open ' + B[b.t].n.toLowerCase());
+        h += '<div class="dim">' + (u.acted ? 'Finished for this ' + (S.mp ? 'round' : 'turn') : u.moved ? (selInfo && selInfo.targets.size ? 'Can still attack' : 'Has moved') : 'Tap a blue tile to move or a red ring to attack') + '</div><div class="acts">';
+        if (!u.acted) h += btn('skip', S.mp ? 'Rest this round' : 'Rest this turn');
+        const b = bGrid[idx(u.x, u.y)]; if (b && b.o === ME) h += btn('bld', 'Open ' + B[b.t].n.toLowerCase());
         h += '</div>';
       }
     }
   } else if (sel && sel.k === 'bld') {
     const b = S.blds.find(q => q.id === sel.id);
     if (b) {
-      const d = B[b.t], own = b.o === 0;
-      h += '<div class="ttl">' + d.g + ' ' + (own ? 'Your ' + d.n.toLowerCase() : S.kingdoms[b.o].name + ' ' + d.n.toLowerCase()) + '</div>';
-      h += '<div class="dim">' + (b.t === 'castle' ? 'Home of the king. ' + (own ? 'Gold +5, supply +5' : 'Capture the king to take this kingdom') : 'Health ' + b.hp + ' of ' + d.hp + (d.d ? '  ·  ' + d.d : '')) + '</div>';
+      const d = B[b.t], own = b.o === ME, lv = lvOf(b);
+      h += '<div class="ttl">' + d.g + ' ' + (own ? 'Your ' + d.n.toLowerCase() : S.kingdoms[b.o].name + ' ' + d.n.toLowerCase()) + (b.t === 'castle' ? ' · level ' + lv : '') + '</div>';
+      h += '<div class="dim">' + (b.t === 'castle' ? 'Home of the king. ' + (own ? 'Gold +' + bInc(b) + ', supply +' + bSup(b) + ', border ' + bR(b) + (lv > 1 ? ', ' + (lv - 1) + ' tower shot' + (lv > 2 ? 's' : '') + ' each round' : '') : 'Capture the king to take this kingdom') : 'Health ' + b.hp + ' of ' + d.hp + (d.d ? '  ·  ' + d.d : '')) + '</div>';
       if (own) {
         const list = Object.keys(U).filter(t => U[t].from === b.t);
+        if (b.t === 'castle' && lv < 3) h += '<div class="acts">' + btn('cup', '🏰 Raise castle to level ' + (lv + 1), CUP[lv + 1] + ' gold. More gold, supply, border, and towers that shoot', K.gold < CUP[lv + 1]) + '</div>';
+        if (b.t === 'forge') { const up = K.up || {}; h += '<div class="acts">' + Object.keys(RES).map(r => btn('res:' + r, (up[r] ? '✓ ' : '') + RES[r].n, up[r] ? 'Done' : RES[r].cost + ' gold. ' + RES[r].d, up[r] || K.gold < RES[r].cost)).join('') + '</div>'; }
         if (list.length) {
-          const full = supplyUsed(0) >= supplyCap(0);
+          const full = supplyUsed(ME) >= supplyCap(ME);
           h += '<div class="acts">' + list.map(t => btn('train:' + t, U[t].g + ' ' + U[t].n, U[t].cost + ' gold', full || K.gold < U[t].cost)).join('') + '</div>';
           if (full) h += '<div class="dim" style="margin-top:6px">Supply is full. Build a farm to keep more troops.</div>';
         }
@@ -588,29 +685,36 @@ function panel() {
   } else if (sel && sel.k === 'tile') {
     const i = idx(sel.x, sel.y), v = vGrid[i], r = rGrid[i];
     h += '<div class="ttl">' + (v ? '🏠 Village' : r ? '🏛️ Ruins' : TNAME[S.terr[i]] + (S.ore[i] ? ' with ore' : '')) + '</div>';
-    if (v) h += '<div class="dim">' + (v.o === 0 ? 'Yours. Gold +3 each turn' : 'Move a unit here to claim it') + '</div>';
+    if (v) h += '<div class="dim">' + (v.o === ME ? 'Yours. Gold +3 each turn' : 'Move a unit here to claim it') + '</div>';
     else if (r) h += '<div class="dim">Move a unit here to search them</div>';
-    else if (terrOwn[i] === 0 && S.terr[i] <= 2) {
-      const opts = BUILD_ORDER.filter(t => canBuildAt(0, t, sel.x, sel.y));
-      h += '<div class="dim">Inside your border. Choose something to build.</div><div class="acts">' + opts.map(t => btn('build:' + t, B[t].g + ' ' + B[t].n + ' · ' + cost(0, t), B[t].d, K.gold < cost(0, t))).join('') + '</div>';
+    else if (terrOwn[i] === ME && S.terr[i] <= 2 && K.alive) {
+      const opts = BUILD_ORDER.filter(t => canBuildAt(ME, t, sel.x, sel.y));
+      h += '<div class="dim">Inside your border. Choose something to build.</div><div class="acts">' + opts.map(t => btn('build:' + t, B[t].g + ' ' + B[t].n + ' · ' + cost(ME, t), B[t].d, K.gold < cost(ME, t))).join('') + '</div>';
     } else h += '<div class="dim">' + (S.terr[i] > 2 ? 'Nothing can cross here' : S.terr[i] ? 'Slow to cross, good to defend' : 'Outside your border. Build an outpost or claim a village to extend it.') + '</div>';
   }
   if (!h) {
-    if (events.length) { h += '<div class="ttl evh">While the rivals moved<button class="evx" data-act="evx">OK</button></div>'; events.slice(0, 6).forEach((e, n) => { h += '<button class="ev" data-act="ev:' + n + '">' + e.msg + '</button>'; }); }
-    else { let land = 0; for (let i = 0; i < W * H; i++) if (terrOwn[i] === 0) land++; h += '<div class="dim">Your land covers ' + Math.round(land * 100 / (W * H)) + ' percent of the map. Tap a unit to move it, or an empty tile inside your border to build.</div>'; }
+    if (events.length) { h += '<div class="ttl evh">' + (S.mp ? 'Last round' : 'While the rivals moved') + '<button class="evx" data-act="evx">OK</button></div>'; events.slice(0, 6).forEach((e, n) => { h += '<button class="ev" data-act="ev:' + n + '">' + e.msg + '</button>'; }); }
+    else if (!K.alive) h += '<div class="dim">Your kingdom has fallen. You can keep watching the others.</div>';
+    else { let land = 0; for (let i = 0; i < W * H; i++) if (terrOwn[i] === ME) land++; h += '<div class="dim">Your land covers ' + Math.round(land * 100 / (W * H)) + ' percent of the map. Tap a unit to move it, or an empty tile inside your border to build.</div>'; }
   }
   P.innerHTML = h;
 }
 function hud() {
-  const K = S.kingdoms[0];
-  $('sGold').textContent = '💰 ' + K.gold + '  +' + income(0);
-  $('sSup').textContent = '🍞 ' + supplyUsed(0) + ' / ' + supplyCap(0);
-  $('sTurn').textContent = 'Turn ' + S.turn;
+  const K = S.kingdoms[ME];
+  $('sGold').textContent = '💰 ' + K.gold + '  +' + income(ME) * PACE();
+  $('sSup').textContent = '🍞 ' + supplyUsed(ME) + ' / ' + supplyCap(ME);
+  if (S.mp && NET) NET.hud(); else $('sTurn').textContent = 'Turn ' + S.turn;
   const n = idle().length; $('nextBtn').disabled = !n; $('nextBtn').textContent = n ? 'Next unit (' + n + ')' : 'Next unit';
 }
 let toastT = 0;
 function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = 'none'; }, 2600); }
 function showOver() {
+  if (S.mp) {
+    const w = S.kingdoms[S.winner];
+    $('ovT').textContent = S.winner === ME ? 'The realm is yours' : w ? w.name + ' wins' : 'The game is over';
+    $('ovP').textContent = S.winner === ME ? 'You outlasted every other kingdom in ' + S.turn + ' rounds.' : 'The game ended on round ' + S.turn + '. Well played.';
+    $('over').style.display = 'flex'; if (NET && NET.host) NET.finished(); return;
+  }
   $('ovT').textContent = S.over === 'win' ? 'The realm is yours' : 'Your king has fallen';
   $('ovP').textContent = S.over === 'win' ? 'Every rival king captured in ' + S.turn + ' turns.' : 'The campaign ended on turn ' + S.turn + '. A new one is a tap away.';
   $('over').style.display = 'flex';
@@ -620,7 +724,7 @@ function pick(wx, wy) {
   const at = e => [Math.floor((wx / HW + (wy + e) / HH) / 2), Math.floor(((wy + e) / HH - wx / HW) / 2)];
   const b = at(0);
   for (const [dx, dy] of [[1, 1], [1, 0], [0, 1], [0, 0]]) {
-    const tx = b[0] + dx, ty = b[1] + dy; if (!inb(tx, ty) || !S.seen[0][idx(tx, ty)]) continue;
+    const tx = b[0] + dx, ty = b[1] + dy; if (!inb(tx, ty) || !S.seen[ME][idx(tx, ty)]) continue;
     const p = at(ELEV[S.terr[idx(tx, ty)]]); if (p[0] === tx && p[1] === ty) return p;
   }
   return b;
@@ -670,17 +774,18 @@ function tileSprite(tr, x, y, bare, lit) {
     try { e = { lit: S3.tile(tr, vn, bb, 9 + ELEV[tr], TBOX, TS), dark: null }; } catch (err) { S3 = null; return null; } TSP.set(key, e); }
   if (lit) return e.lit; if (!e.dark) e.dark = darken(e.lit); return e.dark;
 }
-function bldSprite(t, col, x, y) {
+function bldSprite(t, col, x, y, lv) {
   if (!S3) return false;
-  const key = t + col; let c = BSP.get(key);
+  const key = t + col + (lv || ''); let c = BSP.get(key);
   if (!c) { if (spBudget <= 0) { spPending = true; return false; } spBudget--;
-    try { c = S3.bld(t, col, BBOX, BS); } catch (err) { S3 = null; return false; } BSP.set(key, c); }
+    try { c = S3.bld(t, col, BBOX, BS, lv || 1); } catch (err) { S3 = null; return false; } BSP.set(key, c); }
   ctx.drawImage(c, x + BBOX[0], y + BBOX[2], BBOX[1] - BBOX[0], BBOX[3] - BBOX[2]); return true;
 }
 function drawBld(b, x, y) {
   const col = S.kingdoms[b.o].color, t = b.t;
   shadow(x + 4, y + 4, 28);
-  if (bldSprite(t, col, x, y)) return;
+  if (bldSprite(t, col, x, y, t === 'castle' ? lvOf(b) : 0)) return;
+  if (t === 'forge') { house(x, y, 18, 12, STONE, col); box(x + 12, y - 4, 4, 22, ['#5a5550', '#4a4540', '#3b3632']); ell('#ff8a3a', x - 6, y + 6, 4, 2.5); return; }
   if (t === 'castle') { box(x, y, 28, 14, STONE); house(x, y - 6, 12, 30, STONE, col); box(x - 19, y + 2, 7, 26, STONE); roof(x - 19, y + 2, 7, 26, 10, col); box(x + 19, y + 2, 7, 26, STONE); roof(x + 19, y + 2, 7, 26, 10, col); poly('#3a2f25', [x - 7, y + 10, x - 7, y - 1, x - 1, y + 2, x - 1, y + 13]); flag(x, y - 46, 16, col); }
   else if (t === 'farm') { poly('#e6c95a', [x, y - 15, x + 30, y, x, y + 15, x - 30, y]); for (let i = -2; i <= 2; i++) line('#c9a53c', 1.5, x - 14 + i * 7, y - 6 - i * 3.5 + 7, x + 6 + i * 7, y - 16 - i * 3.5 + 7 + 20); house(x + 12, y - 6, 8, 8, WOOD, col); }
   else if (t === 'mine') { poly('#7d8390', [x - 24, y + 4, x - 8, y - 24, x + 6, y - 16, x + 22, y + 4, x, y + 13]); poly('#666b77', [x + 6, y - 16, x + 22, y + 4, x, y + 13, x + 2, y - 4]); ell('#1d1a18', x - 4, y + 3, 7, 8); line('#c59460', 2, x - 12, y + 10, x + 4, y + 14); flag(x + 12, y - 4, 16, col); }
@@ -759,6 +864,7 @@ function sShield(g, col, x, y) {
   g.fillStyle = 'rgba(255,255,255,.18)'; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(x, p[1]); g.lineTo(x - 1, y + 3); g.lineTo(p[8], p[9]); g.closePath(); g.fill();
 }
 function paintUnit(g, t, col) {
+  t = { spear: 'soldier', crossbow: 'archer', ballista: 'catapult' }[t] || t;
   const dk = shade(col, 0.6);
   if (t === 'catapult') {
     sBall(g, -8, -4.5, 4.6, 4.6, '#3b2b1d'); sBall(g, 11, -4.5, 4.6, 4.6, '#3b2b1d');
@@ -919,7 +1025,7 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const g = ctx.createLinearGradient(0, 0, 0, cv.height); g.addColorStop(0, '#101a33'); g.addColorStop(1, '#070b16'); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(z, 0, 0, z, -cam.x * z, -cam.y * z); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const vx0 = cam.x, vx1 = cam.x + cv.width / z, vy0 = cam.y, vy1 = cam.y + cv.height / z, seen = S.seen[0];
+  const vx0 = cam.x, vx1 = cam.x + cv.width / z, vy0 = cam.y, vy1 = cam.y + cv.height / z, seen = S.seen[ME];
   const s0 = Math.max(0, Math.floor(vy0 / HH) - 3), s1 = Math.min(W + H - 2, Math.ceil(vy1 / HH) + 3);
   const selU = sel && sel.k === 'unit' ? sel.id : -1, movers = [], D = 9;
   for (let s = s0; s <= s1; s++) {
@@ -953,9 +1059,9 @@ function draw() {
       else if (tr === 2 && !b) { ell(shade('#c4c477', f), px - 8, cy - 2, 15, 7); ell(shade('#a3a358', f), px + 12, cy + 4, 11, 5); }
       if (S.ore[i] && !b) { poly('#7fe3f0', [px + 12, cy - 2, px + 16, cy - 14, px + 20, cy - 2]); poly('#4fb7c9', [px + 18, cy, px + 22, cy - 9, px + 25, cy]); poly('#b6f3fa', [px + 8, cy + 1, px + 11, cy - 7, px + 14, cy + 1]); }
       if (v) drawVillage(v, px, cy); if (ru) drawRuins(px, cy);
-      if (b) { if (b.t === 'castle') { ctx.save(); ctx.translate(px, cy - 4); ctx.scale(1.4, 1.4); drawBld(b, 0, 0); ctx.restore(); } else drawBld(b, px, cy); if (sel && sel.k === 'bld' && sel.id === b.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; diamond(px, ty); ctx.stroke(); } if (b.hp < B[b.t].hp && b.t !== 'castle') bar(px, cy + 16, b.hp / B[b.t].hp); }
+      if (b) { if (b.t === 'castle') { const cs = 1.4 + 0.12 * (lvOf(b) - 1); ctx.save(); ctx.translate(px, cy - 4); ctx.scale(cs, cs); drawBld(b, 0, 0); ctx.restore(); } else drawBld(b, px, cy); if (sel && sel.k === 'bld' && sel.id === b.id) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; diamond(px, ty); ctx.stroke(); } if (b.hp < B[b.t].hp && b.t !== 'castle') bar(px, cy + 16, b.hp / B[b.t].hp); }
       ctx.globalAlpha = 1;
-      if (u && (u.o === 0 || lit)) { const A = ANIM.get(u.id); if (A && A.path && now - A.t0 < A.dur) movers.push(u); else { if (A) A.path = null; unitAt(u, px, cy + (b ? 13 : 0), u.x, u.y, selU === u.id, b ? 0.8 : 1); } }
+      if (u && (u.o === ME || lit)) { const A = ANIM.get(u.id); if (A && A.path && now - A.t0 < A.dur) movers.push(u); else { if (A) A.path = null; unitAt(u, px, cy + (b ? 13 : 0), u.x, u.y, selU === u.id, b ? 0.8 : 1); } }
     }
   }
   for (const u of movers) {
@@ -1016,21 +1122,21 @@ function unitAt(u, x, y, tx, ty, selected, k) {
   const hit = A.hit && now >= A.hit && now - A.hit < 260;
   if (hit) ox += Math.sin((now - A.hit) * 0.12) * 3;
   if ((A.atk && now - A.atk.t0 < 320) || hit || (A.hit && A.hit > now)) req();
-  ctx.globalAlpha = u.o === 0 && u.acted ? 0.62 : 1;
+  ctx.globalAlpha = u.o === ME && u.acted ? 0.62 : 1;
   ctx.save(); ctx.translate(x + ox, y + oy); const sc = (u.t === 'king' ? 1.32 : 1.2) * (k || 1); ctx.scale(sc * (A.face || 1) * (1 - breathe * 0.5), sc * (1 + breathe)); drawUnit(u, 0, 0, selected);
   if (hit) { ctx.globalAlpha = 0.55 * (1 - (now - A.hit) / 260); ell('#ff4040', 0, -16, 11, 16); }
   ctx.restore();
   ctx.globalAlpha = 1;
   if (u.hp < U[u.t].hp) bar(x, y - (u.t === 'knight' ? 66 : u.t === 'king' ? 60 : 54) * (k || 1), u.hp / U[u.t].hp);
-  if (u.o === 0 && !u.moved && !u.acted && u.t !== 'king') { const pu = 3.2 + Math.sin(TM * 4) * 0.6; ell('#0e1424', x + 15, y - 44, 4.8, 4.8); ell('#7dff9a', x + 15, y - 44, pu, pu); }
+  if (u.o === ME && !u.moved && !u.acted && u.t !== 'king') { const pu = 3.2 + Math.sin(TM * 4) * 0.6; ell('#0e1424', x + 15, y - 44, 4.8, 4.8); ell('#7dff9a', x + 15, y - 44, pu, pu); }
 }
 function drawMini() {
   const p = Math.max(2, Math.floor(120 / W)), n = W * p;
   if (mini.width !== n) { mini.width = mini.height = n; mini.style.width = mini.style.height = n + 'px'; }
   mctx.fillStyle = '#0b0f1a'; mctx.fillRect(0, 0, n, n);
-  const mc = ['#6dab50', '#4a8a40', '#a2a158', '#848994', '#3a78c8'], seen = S.seen[0];
+  const mc = ['#6dab50', '#4a8a40', '#a2a158', '#848994', '#3a78c8'], seen = S.seen[ME];
   for (let i = 0; i < W * H; i++) { if (!seen[i]) continue; const o = terrOwn[i]; mctx.fillStyle = o >= 0 ? S.kingdoms[o].color : mc[S.terr[i]]; mctx.fillRect((i % W) * p, ((i / W) | 0) * p, p, p); }
-  for (const u of S.units) if (u.o === 0 || vis[idx(u.x, u.y)]) { mctx.fillStyle = u.o === 0 ? '#fff' : '#000'; mctx.fillRect(u.x * p, u.y * p, p, p); }
+  for (const u of S.units) if (u.o === ME || vis[idx(u.x, u.y)]) { mctx.fillStyle = u.o === ME ? '#fff' : '#000'; mctx.fillRect(u.x * p, u.y * p, p, p); }
   const c = pick(cam.x + cv.clientWidth / 2 / cam.z, cam.y + cv.clientHeight / 2 / cam.z);
   mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5; mctx.strokeRect((c[0] - 4) * p, (c[1] - 4) * p, 9 * p, 9 * p);
 }
@@ -1051,28 +1157,268 @@ mini.addEventListener('pointerdown', e => { mini.setPointerCapture(e.pointerId);
 mini.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') miniGo(e); });
 $('zIn').onclick = () => zoomBy(1.25); $('zOut').onclick = () => zoomBy(0.8);
 $('panel').addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]'); if (!b || S.over) return; const [a, arg] = b.dataset.act.split(':');
-  if (a === 'build') { if (build(0, arg, sel.x, sel.y)) { save(); hud(); const nb = bGrid[idx(sel.x, sel.y)]; select({ k: 'bld', id: nb.id }); } }
-  else if (a === 'train') { const bl = S.blds.find(q => q.id === sel.id), u = train(0, arg, bl); if (u) { save(); hud(); panel(); req(); } else toast('No room next to the building'); }
-  else if (a === 'skip') { const u = S.units.find(q => q.id === sel.id); u.moved = u.acted = true; save(); hud(); nextUnit(); }
+  const b = e.target.closest('button[data-act]'); if (!b) return; const [a, arg] = b.dataset.act.split(':');
+  if (a === 'army') { const u = S.units.find(q => q.id === +arg); if (u) { centre(u.x, u.y); select({ k: 'unit', id: u.id }); } return; }
+  if (a === 'armyb') { const l = S.blds.filter(q => q.o === ME && q.t === arg); if (!l.length) return; const n = (armyCyc[arg] = ((armyCyc[arg] || 0) + 1) % l.length); centre(l[n].x, l[n].y); return; }
+  if (a === 'evx') { events = []; panel(); return; }
+  if (a === 'armyx') { select(null); return; }
+  if (a === 'ev') { const v = events[+arg]; centre(v.x, v.y); return; }
+  if (S.over) return;
+  if (paused()) { toast('The game is paused'); return; }
+  if (a === 'build') act(['bld', arg, sel.x, sel.y]);
+  else if (a === 'train') act(['trn', arg, sel.id]);
+  else if (a === 'res') act(['res', arg]);
+  else if (a === 'cup') act(['cup']);
+  else if (a === 'skip') act(['rest', sel.id]);
   else if (a === 'bld') { const u = S.units.find(q => q.id === sel.id), bl = bGrid[idx(u.x, u.y)]; select({ k: 'bld', id: bl.id }); }
-  else if (a === 'evx') { events = []; panel(); }
-  else if (a === 'ev') { const v = events[+arg]; centre(v.x, v.y); }
 });
 function nextUnit() { const l = idle(); if (!l.length) return select(null); let n = 0; if (sel && sel.k === 'unit') { const c = l.findIndex(u => u.id > sel.id); n = c < 0 ? 0 : c; } const u = l[n]; centre(u.x, u.y); select({ k: 'unit', id: u.id }); }
 $('nextBtn').onclick = nextUnit;
-$('endBtn').onclick = () => endTurn(false);
+$('endBtn').onclick = () => { if (S.mp && NET) NET.readyToggle(); else endTurn(false); };
+$('armyBtn').onclick = () => { if (sel && sel.k === 'army') select(null); else select({ k: 'army' }); };
+$('pauseBtn').onclick = () => { if (NET && NET.host) NET.togglePause(); };
+const armyCyc = {};
+const AORD = ['king', 'knight', 'soldier', 'spear', 'archer', 'crossbow', 'catapult', 'ballista', 'medic', 'scout'];
+function armyHTML() {
+  const mine = S.units.filter(u => u.o === ME).sort((a, b) => AORD.indexOf(a.t) - AORD.indexOf(b.t) || a.id - b.id), n = idle().length;
+  let h = '<div class="ttl evh">Your army · ' + mine.length + '<button class="evx" data-act="armyx">Close</button></div>';
+  h += '<div class="dim">' + (n ? n + ' still ' + (n === 1 ? 'has' : 'have') + ' orders this ' + (S.mp ? 'round' : 'turn') + '. Tap one to find it.' : 'Everyone has had their orders. Tap one to find it.') + '</div><div class="army">';
+  for (const u of mine) {
+    const d = U[u.t], f = u.hp / d.hp, st = u.t === 'king' ? '' : u.acted ? 'done' : u.moved ? 'half' : 'go';
+    h += '<button class="au ' + st + '" data-act="army:' + u.id + '"><span class="ag">' + d.g + '</span><span class="an">' + d.n + '</span><span class="ah"><i style="width:' + Math.round(f * 100) + '%;background:' + (f > 0.5 ? '#5fe07a' : f > 0.25 ? '#f5c542' : '#ff5a5a') + '"></i></span></button>';
+  }
+  h += '</div>';
+  const cnt = {}; for (const b of S.blds) if (b.o === ME) cnt[b.t] = (cnt[b.t] || 0) + 1;
+  h += '<div class="acts">' + ['castle', ...BUILD_ORDER].filter(t => cnt[t]).map(t => btn('armyb:' + t, B[t].g + ' ' + B[t].n + (t === 'castle' ? ' ' + lvOf(castleOf(ME) || {}) : ' × ' + cnt[t]))).join('') + '</div>';
+  return h;
+}
+
+// ---------- playing with friends: one device hosts, the others join with a code ----------
+const ONLINE = 'pocketKingdomOnline1', NAMEK = 'pocketKingdomName', PREFIX = 'pocketkd-';
+const CODECH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => Array.from({ length: 5 }, () => CODECH[Math.floor(Math.random() * CODECH.length)]).join('');
+const PEERHOST = new URLSearchParams(location.search).get('peer');
+const peerOpts = () => { if (!PEERHOST) return { debug: 0 }; const [h, p] = PEERHOST.split(':'); return { host: h, port: +p || 9000, path: '/', secure: false, debug: 0 }; };
+let peerLib = null;
+function loadPeer() { return peerLib || (peerLib = new Promise((res, rej) => { if (window.Peer) return res(); const sc = document.createElement('script'); sc.src = 'lib/peerjs.min.js'; sc.onload = () => res(); sc.onerror = () => { peerLib = null; rej(new Error('lib')); }; document.head.appendChild(sc); })); }
+function pack() { return JSON.stringify(S, (key, v) => key === 'seen' ? v.map(a => a.join('')) : (key === 'terr' || key === 'ore') ? v.join('') : key[0] === '_' ? undefined : v); }
+function unpack(str) { const s = JSON.parse(str); s.seen = s.seen.map(a => Array.from(a, Number)); s.terr = Array.from(s.terr, Number); s.ore = Array.from(s.ore, Number); return s; }
+function setGame(s) {
+  const keep = sel;
+  if (S && S.seen && S.seen[ME] && s.seen[ME] && S.seen[ME].length === s.seen[ME].length) { const a = S.seen[ME], b = s.seen[ME]; for (let i = 0; i < b.length; i++) if (a[i]) b[i] = 1; }
+  S = s; W = s.w; H = s.h; reindex(); initMask(); refresh();
+  if (keep && keep.k === 'unit' && !S.units.some(q => q.id === keep.id)) select(null); else if (document.body.classList.contains('play')) select(keep);
+}
+const nameOf = () => (localStorage.getItem(NAMEK) || '').trim();
+const fmt = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+function onlineMsg(t) { $('onMsg').textContent = t || ''; }
+function lobbyView(o) {
+  $('lbCode').textContent = o.code || '';
+  $('lbList').innerHTML = o.players.map((p, n) => '<div class="lbp"><i style="background:' + COLORS[n % 4] + '"></i>' + p.name + (p.cpu ? ' <span class="dim">computer</span>' : p.away ? ' <span class="dim">not here yet</span>' : n === 0 ? ' <span class="dim">game master</span>' : '') + '</div>').join('');
+  $('lbStatus').textContent = o.status || '';
+  $('lbStart').style.display = o.host ? '' : 'none'; $('lbStart').disabled = !o.canStart; if (o.startText) $('lbStart').textContent = o.startText;
+  show('lobby');
+}
+function netHud(N) {
+  const left = N.pausedLeft != null ? N.pausedLeft : N.ends - Date.now(), alive = S.kingdoms.filter((q, k) => q.alive && isHuman(k) && !N.away(k)).length;
+  $('sTurn').textContent = 'Round ' + S.turn + ' · ' + (N.pausedLeft != null ? 'Paused' : fmt(left));
+  $('sTurn').classList.toggle('hurry', N.pausedLeft == null && left < 10000);
+  const me = N.ready.includes(ME), dead = !S.kingdoms[ME].alive;
+  $('endBtn').textContent = dead ? 'Watching' : me ? 'Ready ✓ ' + N.ready.length + '/' + alive : 'Ready ' + N.ready.length + '/' + alive;
+  $('endBtn').disabled = dead || !!S.over;
+  $('pauseBtn').style.display = N.host ? '' : 'none'; $('pauseBtn').textContent = N.pausedLeft != null ? 'Resume' : 'Pause';
+  $('pausedBar').style.display = N.pausedLeft != null && !S.over ? 'block' : 'none';
+}
+function leaveNet(msg) {
+  const N = NET; NET = null; if (N) { clearInterval(N.timer); try { N.peer.destroy(); } catch (e) {} }
+  $('pausedBar').style.display = 'none'; $('pauseBtn').style.display = 'none';
+  if (msg !== undefined) { openMenu(); if (msg) { show('online'); onlineMsg(msg); } }
+}
+function hostGame(opt) {
+  // opt: { size, players, cpu, diff } for a new game, or { resume: true }
+  const saved = opt.resume ? (() => { try { return JSON.parse(localStorage.getItem(ONLINE)); } catch (e) { return null; } })() : null;
+  if (opt.resume && !saved) return onlineMsg('No saved game to resume');
+  onlineMsg('Connecting...');
+  loadPeer().then(() => {
+    const N = { host: true, conns: new Map(), lobby: [], ready: [], ends: 0, pausedLeft: null, started: false, code: newCode() };
+    N.away = k => k !== 0 && !N.conns.has(k);
+    N.paused = () => N.pausedLeft != null;
+    const tx = (c, m) => { if (c && c.open) c.send({ ...m, q: c._q = (c._q || 0) + 1 }); };
+    const all = m => { for (const c of N.conns.values()) tx(c, m); if (!N.started) for (const p of N.lobby) tx(p.conn, m); };
+    const players = () => N.started ? S.mp.seats.map((q, k) => ({ name: q.name, cpu: !q.human, away: q.human && N.away(k) })) : [{ name: nameOf() }, ...N.lobby.map(p => ({ name: p.name }))].concat(Array.from({ length: opt.cpu || 0 }, (x, n) => ({ name: KNAMES[1 + n], cpu: true })));
+    const lobbyMsg = () => ({ t: 'lobby', code: N.code, players: players(), status: N.started ? 'The game is on. Friends can rejoin with this code.' : 'Waiting for the game master to start' });
+    const showLobby = () => { const pl = players(); lobbyView({ code: N.code, players: pl, host: true, canStart: N.started || pl.filter(p => !p.cpu).length >= 2, startText: N.started ? 'Back to the game' : 'Start game', status: N.started ? 'Friends can rejoin with this code.' : 'Share the code. Up to ' + opt.players + ' players can join.' }); };
+    const clock = () => ({ t: 'clock', left: N.pausedLeft != null ? N.pausedLeft : N.ends - Date.now(), paused: N.pausedLeft != null, ready: N.ready });
+    const startMsg = k => ({ ...clock(), t: 'start', seat: k, S: pack() });
+    N.store = () => { if (!N.started || !S) return; try { localStorage.setItem(ONLINE, JSON.stringify({ S: pack(), left: N.pausedLeft != null ? N.pausedLeft : Math.max(0, N.ends - Date.now()), turn: S.turn, names: S.mp.seats.map(q => q.name) })); } catch (e) {} };
+    N.finished = () => { localStorage.removeItem(ONLINE); };
+    N.hud = () => netHud(N);
+    N.send = a => { if (!N.started || N.paused()) { afterAct(0, a, false); return; } const ok = applyAct(0, a); if (ok) all({ t: 'act', k: 0, a }); afterAct(0, a, ok); if (ok && S.over) all({ t: 'round', S: pack(), left: 0, away: [] }); };
+    N.readyToggle = () => { const i = N.ready.indexOf(0); if (i >= 0) N.ready.splice(i, 1); else N.ready.push(0); all(clock()); N.hud(); };
+    N.togglePause = () => { if (N.pausedLeft != null) { N.ends = Date.now() + N.pausedLeft; N.pausedLeft = null; toast('Game resumed'); } else { N.pausedLeft = Math.max(0, N.ends - Date.now()); toast('Game paused'); } all(clock()); N.store(); N.hud(); select(sel); };
+    N.round = () => {
+      const away = S.kingdoms.map((q, k) => k).filter(k => isHuman(k) && N.away(k));
+      endRound(); N.ready = []; N.ends = Date.now() + ROUND_MS;
+      all({ t: 'round', S: pack(), left: ROUND_MS, away }); N.store();
+      hud(); select(sel); req(); if (S.over) showOver(); else if (events.length && !sel) panel();
+    };
+    N.begin = () => {
+      if (!N.started) {
+        const humans = [{ name: nameOf() }, ...N.lobby], total = humans.length + (opt.cpu || 0);
+        newGame(opt.size, opt.diff, 0, total - 1);
+        S.mp = { seats: [] };
+        S.kingdoms.forEach((K, k) => { const h = humans[k]; K.name = h ? h.name : KNAMES[1 + k - humans.length]; K.gold = 200; S.mp.seats.push({ name: K.name, human: !!h }); });
+        N.lobby.forEach((p, n) => { N.conns.set(n + 1, p.conn); p.conn._seat = n + 1; });
+        N.lobby = []; N.started = true; N.ends = Date.now() + ROUND_MS; ME = 0; refresh();
+        for (const [k, c] of N.conns) tx(c, startMsg(k));
+        N.store();
+      }
+      begin(); toast('Everyone moves at once. Tap Ready when you are done.');
+    };
+    N.timer = setInterval(() => {
+      if (NET !== N || !N.started || !S || S.over) return;
+      if (document.body.classList.contains('play')) N.hud();
+      if (N.pausedLeft != null) return;
+      const need = S.kingdoms.map((q, k) => k).filter(k => S.kingdoms[k].alive && isHuman(k) && !N.away(k));
+      if (Date.now() >= N.ends || (need.length && need.every(k => N.ready.includes(k)))) N.round();
+    }, 250);
+    if (saved) { ME = 0; setGame(unpack(saved.S)); N.started = true; N.pausedLeft = saved.left || ROUND_MS; }
+    const open = () => {
+      const peer = new Peer(PREFIX + N.code, peerOpts()); N.peer = peer;
+      peer.on('open', () => { onlineMsg(''); showLobby(); });
+      peer.on('error', e => {
+        if (e.type === 'unavailable-id') { try { peer.destroy(); } catch (x) {} N.code = newCode(); open(); return; }
+        if (NET !== N) return;
+        if (!N.started || !document.body.classList.contains('play')) { leaveNet(''); show('online'); onlineMsg('Could not reach the connection service. Check the internet and try again.'); }
+        else toast('Connection trouble: ' + e.type);
+      });
+      peer.on('disconnected', () => { if (NET === N) try { peer.reconnect(); } catch (x) {} });
+      peer.on('connection', c => {
+        c.on('data', m => {
+          if (NET !== N || !m || typeof m !== 'object') return;
+          if (m.t === 'hi') {
+            const name = String(m.name || 'Friend').slice(0, 14).trim() || 'Friend';
+            if (!N.started) {
+              if (N.lobby.length + 1 >= opt.players) { tx(c, { t: 'bye', why: 'This game is full' }); setTimeout(() => c.close(), 300); return; }
+              N.lobby.push({ name, conn: c }); c._lob = true; all(lobbyMsg()); showLobby(); return;
+            }
+            const seats = S.mp.seats.map((q, k) => k).filter(k => isHuman(k) && k !== 0 && !N.conns.has(k));
+            const k = seats.find(q => S.mp.seats[q].name.toLowerCase() === name.toLowerCase()) ?? seats[0];
+            if (k === undefined) { tx(c, { t: 'bye', why: 'This game is full' }); setTimeout(() => c.close(), 300); return; }
+            c._seat = k; N.conns.set(k, c); tx(c, startMsg(k)); all(clock());
+            toast(S.mp.seats[k].name + ' joined'); if (!document.body.classList.contains('play')) showLobby();
+            return;
+          }
+          const k = c._seat; if (k === undefined || N.conns.get(k) !== c) return;
+          if (m.t === 'act' && Array.isArray(m.a)) {
+            if (N.paused()) { tx(c, { t: 'no', a: m.a }); return; }
+            const ok = applyAct(k, m.a);
+            if (ok) all({ t: 'act', k, a: m.a }); else tx(c, { t: 'no', a: m.a });
+            afterAct(k, m.a, ok); if (ok && S.over) { all({ t: 'round', S: pack(), left: 0, away: [] }); N.store(); }
+          } else if (m.t === 'ready') { const i = N.ready.indexOf(k); if (i >= 0) N.ready.splice(i, 1); else N.ready.push(k); all(clock()); }
+          else if (m.t === 'sync') tx(c, startMsg(k));
+        });
+        c.on('close', () => {
+          if (NET !== N) return;
+          if (c._lob) { N.lobby = N.lobby.filter(p => p.conn !== c); if (!N.started) { all(lobbyMsg()); showLobby(); } }
+          if (c._seat !== undefined && N.conns.get(c._seat) === c) { N.conns.delete(c._seat); N.ready = N.ready.filter(q => q !== c._seat); if (S && S.mp) toast(S.mp.seats[c._seat].name + ' left. The computer plays for them until they rejoin.'); }
+        });
+      });
+    };
+    NET = N; open();
+    $('lbStart').onclick = () => N.begin();
+    $('lbLeave').onclick = () => { if (N.started) N.store(); all({ t: 'bye', why: N.started ? 'The game master stopped hosting. The game is saved on their device.' : 'The game master closed the game' }); setTimeout(() => leaveNet(''), 200); };
+  }).catch(() => onlineMsg('Could not load the online part of the game. Open the console once with internet and try again.'));
+}
+function joinGame(code) {
+  code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 5) return onlineMsg('The code has 5 letters and numbers');
+  onlineMsg('Connecting...');
+  loadPeer().then(() => {
+    const N = { host: false, ready: [], ends: 0, pausedLeft: null, awayL: [] };
+    N.away = k => N.awayL.includes(k);
+    N.paused = () => N.pausedLeft != null;
+    N.store = () => {}; N.finished = () => {}; N.hud = () => netHud(N);
+    const peer = new Peer(peerOpts()); N.peer = peer; NET = N;
+    let gone = false;
+    const lost = why => { if (gone || NET !== N) return; gone = true; leaveNet(why); };
+    peer.on('error', e => { if (NET !== N) return; lost(e.type === 'peer-unavailable' ? 'No game found with that code. Check it with the game master.' : 'Could not reach the connection service. Check the internet and try again.'); });
+    peer.on('open', () => {
+      const c = peer.connect(PREFIX + code, { reliable: true }); N.conn = c;
+      N.send = a => { if (N.pausedLeft != null) { toast('The game is paused'); return; } c.send({ t: 'act', a }); };
+      N.readyToggle = () => c.send({ t: 'ready' });
+      c.on('open', () => { c.send({ t: 'hi', name: nameOf() }); onlineMsg(''); });
+      const buf = new Map(); let next = 1;
+      c.on('data', m => {
+        if (NET !== N || !m || typeof m !== 'object') return;
+        if (m.q) { buf.set(m.q, m); while (buf.has(next)) { const x = buf.get(next); buf.delete(next); next++; try { handle(x); } catch (e) { console.warn(e); } } return; }
+        handle(m);
+      });
+      const handle = m => {
+        if (NET !== N) return;
+        if (S === null && ['act', 'round', 'clock', 'no'].includes(m.t)) return;
+        if (m.t === 'lobby') lobbyView({ code, players: m.players, host: false, status: m.status });
+        else if (m.t === 'start') { ME = m.seat; setGame(unpack(m.S)); clockIn(m); if (!document.body.classList.contains('play')) { begin(); toast('Everyone moves at once. Tap Ready when you are done.'); } else { hud(); panel(); req(); } }
+        else if (m.t === 'act') { const ok = applyAct(m.k, m.a); if (!ok) { console.warn('resync ' + JSON.stringify(m.a)); c.send({ t: 'sync' }); } afterAct(m.k, m.a, ok); }
+        else if (m.t === 'no') afterAct(ME, m.a, false);
+        else if (m.t === 'round') {
+          N.awayL = m.away || [];
+          if (m.left) try { endRound(); } catch (e) {}
+          setGame(unpack(m.S)); N.ready = []; N.ends = Date.now() + m.left; hud(); req();
+          if (S.over) showOver(); else if (events.length && !sel) panel();
+        }
+        else if (m.t === 'clock') { clockIn(m); N.hud(); select(sel); }
+        else if (m.t === 'bye') lost(m.why);
+      };
+      c.on('close', () => lost('Lost the connection to the game master. Rejoin with the same code to carry on.'));
+    });
+    const clockIn = m => { N.ready = m.ready || []; if (m.paused) N.pausedLeft = m.left; else { N.pausedLeft = null; N.ends = Date.now() + m.left; } };
+    N.timer = setInterval(() => { if (NET === N && S && S.mp && document.body.classList.contains('play')) N.hud(); }, 250);
+    $('lbLeave').onclick = () => lost('');
+  }).catch(() => onlineMsg('Could not load the online part of the game. Open the console once with internet and try again.'));
+}
+function onlineGate() {
+  const on = navigator.onLine !== false;
+  $('onBtn').disabled = !on;
+  $('onNote').textContent = on ? 'Play live with friends nearby. Needs internet.' : 'You are offline. Playing with friends needs internet. Single player works anywhere.';
+}
+window.addEventListener('online', onlineGate); window.addEventListener('offline', onlineGate);
+$('onBtn').onclick = () => {
+  if (navigator.onLine === false) return onlineGate();
+  $('nameIn').value = nameOf(); onlineMsg('');
+  const sv = (() => { try { return JSON.parse(localStorage.getItem(ONLINE)); } catch (e) { return null; } })();
+  $('resBtn').style.display = sv ? '' : 'none'; if (sv) $('resBtn').textContent = 'Resume saved game · Round ' + sv.turn + ' · ' + sv.names.join(', ');
+  show('online');
+};
+let oPlayers = 2, oCpu = 0, oSize = 's';
+function cpuRow() { const mx = 4 - oPlayers; if (oCpu > mx) oCpu = mx; for (const b of $('ocRow').children) { b.disabled = +b.dataset.v > mx; b.classList.toggle('on', +b.dataset.v === oCpu); } }
+for (const [row, set] of [['opRow', v => { oPlayers = +v; cpuRow(); }], ['ocRow', v => { oCpu = +v; }], ['osRow', v => { oSize = v; }]])
+  $(row).addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; for (const q of $(row).children) q.classList.toggle('on', q === b); set(b.dataset.v); });
+const needName = () => { const n = $('nameIn').value.trim().slice(0, 14); if (!n) { onlineMsg('Type your name first so friends know who you are'); $('nameIn').focus(); return false; } localStorage.setItem(NAMEK, n); return true; };
+$('hostBtn').onclick = () => { if (!needName() || NET) return; hostGame({ size: oSize, players: oPlayers, cpu: oCpu, diff: 1 }); };
+$('resBtn').onclick = () => { if (!needName() || NET) return; hostGame({ resume: true, players: 4 }); };
+$('joinBtn').onclick = () => { if (!needName() || NET) return; joinGame($('codeIn').value); };
+$('onBack').onclick = () => openMenu();
+$('lbShare').onclick = () => { const c = $('lbCode').textContent, t = 'Join my Pocket Kingdom game. Open Pocket Kingdom, tap Play with friends, then Join with code ' + c;
+  if (navigator.share) navigator.share({ text: t }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(c).then(() => toast('Code copied')).catch(() => {}); };
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); document.body.classList.toggle('play', !id); if (!id) { resize(); hud(); panel(); req(); } }
-function openMenu() { $('over').style.display = 'none'; const m = (() => { try { return JSON.parse(localStorage.getItem(META)); } catch (e) { return null; } })(); const b = $('contBtn'); b.style.display = m && !m.over ? '' : 'none'; if (m) b.textContent = 'Continue campaign  ·  Turn ' + m.turn; show('menu'); }
-$('menuBtn').onclick = () => { save(); openMenu(); };
+function openMenu() { if (NET) leaveNet(); onlineGate(); $('over').style.display = 'none'; const m = (() => { try { return JSON.parse(localStorage.getItem(META)); } catch (e) { return null; } })(); const b = $('contBtn'); b.style.display = m && !m.over ? '' : 'none'; if (m) b.textContent = 'Continue campaign  ·  Turn ' + m.turn; show('menu'); }
+$('menuBtn').onclick = () => {
+  if (S && S.mp && NET) {
+    if (NET.host) { if (!confirm('Stop hosting? Everyone is disconnected and the game is saved on this device, so you can host it again later. To pause for a short while, use Pause instead.')) return; NET.store(); $('lbLeave').onclick(); }
+    else { if (!confirm('Leave this game? You can rejoin with the same code while the game master is still hosting.')) return; $('lbLeave').onclick(); }
+    return;
+  }
+  save(); openMenu();
+};
 $('ovMenu').onclick = openMenu; $('ovView').onclick = () => { $('over').style.display = 'none'; };
 $('helpBtn').onclick = () => show('help'); $('helpBack').onclick = () => show('menu');
 let pickSize = 'm', pickDiff = 1, pickRiv = 2;
 for (const [row, set] of [['szRow', v => { pickSize = v; }], ['dfRow', v => { pickDiff = +v; }], ['rvRow', v => { pickRiv = +v; }]])
   $(row).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; for (const q of $(row).children) q.classList.toggle('on', q === b); set(b.dataset.v); });
-function begin() { show(null); cam.z = Math.min(1.1, Math.max(0.65, cv.clientWidth / 950)); const c = castleOf(0) || { x: W >> 1, y: H >> 1 }; centre(c.x, c.y); if (S.over) showOver(); }
-$('newBtn').onclick = () => { const m = localStorage.getItem(META); if (m && !JSON.parse(m).over && !confirm('Start a new campaign? The current one will be replaced.')) return; newGame(pickSize, pickDiff, 0, pickRiv); save(); begin(); toast('Tap a unit to move it. Tap inside your border to build.'); };
-$('contBtn').onclick = () => { if (load()) begin(); };
+function begin() { show(null); cam.z = Math.min(1.1, Math.max(0.65, cv.clientWidth / 950)); $('armyBtn').style.display = ''; if (!S.mp) { $('pauseBtn').style.display = 'none'; $('pausedBar').style.display = 'none'; $('sTurn').classList.remove('hurry'); $('endBtn').disabled = false; $('endBtn').textContent = 'End turn'; } const c = castleOf(ME) || { x: W >> 1, y: H >> 1 }; centre(c.x, c.y); if (S.over) showOver(); }
+$('newBtn').onclick = () => { const m = localStorage.getItem(META); if (m && !JSON.parse(m).over && !confirm('Start a new campaign? The current one will be replaced.')) return; ME = 0; NET = null; newGame(pickSize, pickDiff, 0, pickRiv); save(); begin(); toast('Tap a unit to move it. Tap inside your border to build.'); };
+$('contBtn').onclick = () => { ME = 0; NET = null; if (load()) begin(); };
 window.addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { if (document.hidden && S && document.body.classList.contains('play')) save(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -1082,5 +1428,5 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
 try { const tc = document.createElement('canvas'); if (tc.getContext('webgl2') || tc.getContext('webgl'))
   import('./sprites3d.js').then(m => { S3 = m.create(2 * HW); SPR.clear(); req(); }).catch(() => {}); } catch (e) {}
 openMenu();
-window.__pk = { get S() { return S; }, unitSprite, newGame, endTurn, load, save, tap, U, B, income, castleOf };
+window.__pk = { get S() { return S; }, get ME() { return ME; }, get NET() { return NET; }, unitSprite, newGame, endTurn, load, save, tap, act, U, B, income, castleOf, select, centre, calcSel, canBuildAt, BUILD_ORDER, pack };
 })();

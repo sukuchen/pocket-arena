@@ -70,7 +70,8 @@
     #top { flex-wrap: wrap; row-gap: 6px; font-size: 13px; }
     #top .stat { padding: 6px 8px; }
     #top .sp { display: none; }
-    #nextBtn, #endBtn { flex: 1 1 40%; padding: 10px 8px !important; font-size: 15px !important; }
+    #nextBtn, #endBtn { flex: 1 1 28%; padding: 10px 8px !important; font-size: 15px !important; }
+    #armyBtn, #pauseBtn { flex: 1 1 14%; padding: 10px 6px !important; font-size: 15px !important; }
     #mini, #zoom { top: calc(108px + env(safe-area-inset-top)) !important; }
   }
   #mini { position: fixed; right: calc(8px + env(safe-area-inset-right)); top: calc(58px + env(safe-area-inset-top)); z-index: 9; display: none; border: 2px solid rgba(255,255,255,.35); border-radius: 6px; background: #0b0f1a; touch-action: none; }
@@ -80,6 +81,22 @@
   body.play #mini, body.play #panel { display: block; }
   body.play #nl-badge-frame { visibility: hidden !important; pointer-events: none !important; }
   #toast { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 15; background: rgba(10,15,31,.92); border: 1px solid rgba(255,255,255,.25); padding: 12px 18px; border-radius: 14px; font-weight: 600; display: none; max-width: 84vw; text-align: center; }
+  #sTurn.hurry { background: #b8452a; }
+  #pausedBar { position: fixed; left: 50%; top: calc(110px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 12; background: #b8452a; padding: 8px 16px; border-radius: 12px; font-weight: 700; display: none; pointer-events: none; }
+  #panel .army { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #panel .au { display: flex; align-items: center; gap: 6px; padding: 7px 9px; font-size: 13px; font-weight: 600; background: rgba(255,255,255,.1); border-left: 4px solid #5fe07a; border-radius: 9px; }
+  #panel .au.half { border-left-color: #f5c542; }
+  #panel .au.done { border-left-color: rgba(255,255,255,.2); opacity: .6; }
+  #panel .au .ag { font-size: 16px; }
+  #panel .au .ah { width: 26px; height: 5px; background: #0e1424; border-radius: 3px; overflow: hidden; display: inline-block; }
+  #panel .au .ah i { display: block; height: 100%; }
+  input.txt { font: inherit; font-size: 18px; width: 100%; padding: 12px 14px; border-radius: 12px; border: 0; background: rgba(255,255,255,.12); color: #fff; outline: none; }
+  input.code { text-transform: uppercase; letter-spacing: 6px; font-weight: 700; text-align: center; font-size: 24px; }
+  #lbCode { font-size: 54px; font-weight: 800; letter-spacing: 10px; text-align: center; margin: 4px 0 10px; }
+  .lbp { display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,.08); font-weight: 600; }
+  .lbp i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .lbp .dim { opacity: .6; font-weight: 400; }
+  #onMsg { min-height: 20px; color: #ffd27a; text-align: center; max-width: 520px; margin-bottom: 10px; }
   #over { position: fixed; inset: 0; z-index: 18; display: none; align-items: center; justify-content: center; background: rgba(5,8,16,.72); }
   #over .box { background: #16203a; border-radius: 18px; padding: 26px; text-align: center; max-width: 420px; margin: 20px; }
   #over h2 { font-size: 30px; margin: 0 0 8px; }
@@ -94,6 +111,8 @@
   <span class="stat" id="sSup"></span>
   <span class="stat" id="sTurn"></span>
   <span class="sp"></span>
+  <button class="alt" id="pauseBtn" style="display:none">Pause</button>
+  <button class="alt" id="armyBtn">Army</button>
   <button class="alt" id="nextBtn">Next unit</button>
   <button id="endBtn">End turn</button>
 </div>
@@ -101,6 +120,7 @@
 <canvas id="mini"></canvas>
 <div id="panel"></div>
 <div id="toast"></div>
+<div id="pausedBar">Paused by the game master</div>
 <div id="over"><div class="box"><h2 id="ovT"></h2><p id="ovP" class="dim"></p><div class="row" style="justify-content:center;margin-top:14px"><button id="ovView" class="alt">View map</button><button id="ovMenu">Menu</button></div></div></div>
 
 <div class="screen on" id="menu">
@@ -132,11 +152,45 @@
     </div>
   </div>
   <button class="big" id="newBtn">New campaign</button>
+  <button class="big alt" id="onBtn">Play with friends</button>
+  <div class="sub" id="onNote" style="margin:-4px 0 14px;font-size:13px"></div>
   <div class="row">
     <button class="alt" id="helpBtn">How to play</button>
     <a class="btn alt" href="../">All games</a>
   </div>
   <div class="sub" id="offl" style="margin-top:16px;font-size:13px"></div>
+</div>
+
+<div class="screen" id="online">
+  <h1 style="font-size:30px">Play with friends</h1>
+  <div class="sub">Everyone plays on their own phone at the same time, in rounds of 45 seconds. One person hosts and shares a code. Gold comes in twice as fast, so a game takes about an hour.</div>
+  <div id="onMsg"></div>
+  <div class="card"><h3>Your name</h3><input class="txt" id="nameIn" maxlength="14" placeholder="Your name" autocomplete="off"></div>
+  <div class="card">
+    <h3>Join a game</h3>
+    <div class="row"><input class="txt code" id="codeIn" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" style="flex:1"><button id="joinBtn">Join</button></div>
+  </div>
+  <div class="card">
+    <h3>Host a game · players</h3>
+    <div class="row" id="opRow"><button class="pick on" data-v="2">Two</button><button class="pick" data-v="3">Three</button><button class="pick" data-v="4">Four</button></div>
+    <h3 style="margin-top:12px">Computer kingdoms</h3>
+    <div class="row" id="ocRow"><button class="pick on" data-v="0">None</button><button class="pick" data-v="1">One</button><button class="pick" data-v="2">Two</button></div>
+    <h3 style="margin-top:12px">Map size</h3>
+    <div class="row" id="osRow"><button class="pick on" data-v="s">Small</button><button class="pick" data-v="m">Medium</button><button class="pick" data-v="l">Large</button></div>
+    <button class="big" id="hostBtn" style="margin:14px 0 0">Host a game</button>
+  </div>
+  <button class="big alt" id="resBtn" style="display:none">Resume saved game</button>
+  <button class="big alt" id="onBack">Back</button>
+</div>
+
+<div class="screen" id="lobby">
+  <h1 style="font-size:28px">Game code</h1>
+  <div id="lbCode"></div>
+  <button class="alt" id="lbShare" style="margin-bottom:14px">Share the code</button>
+  <div class="card"><h3>Players</h3><div id="lbList"></div></div>
+  <div class="sub" id="lbStatus"></div>
+  <button class="big" id="lbStart">Start game</button>
+  <button class="big alt" id="lbLeave">Leave</button>
 </div>
 
 <div class="screen" id="help">
@@ -151,7 +205,10 @@
       <li>Outposts push your border out. Walls block enemies. Towers shoot at enemies nearby.</li>
       <li>Walk onto a village to claim it. Walk onto ruins to search them.</li>
     </ul>
-    <p><b>Troops.</b> Soldiers beat knights. Knights ride down archers, medics, scouts and catapults. Archers beat soldiers. Catapults break buildings. Medics heal neighbours at the start of your turn. Forest and hills protect whoever stands on them.</p>
+    <p><b>Troops.</b> Soldiers and spearmen beat knights. Knights ride down archers, crossbowmen, medics, scouts and siege engines. Archers beat soldiers. Crossbowmen hit hard from two tiles away. Catapults break buildings, ballistas shoot troops from three tiles away. Medics heal neighbours at the start of your turn. Forest and hills protect whoever stands on them.</p>
+    <p><b>Forge.</b> Build a forge to train crossbowmen and research sharper blades, longbows, plate armour and iron horseshoes.</p>
+    <p><b>Castle.</b> Tap your castle to raise it to level 2 and 3. Each level brings more gold and supply, pushes your border out and adds towers that shoot nearby enemies. The Army button lists all your troops and buildings.</p>
+    <p><b>Playing with friends.</b> One person hosts and shares the code. Everyone moves at the same time, and a round ends after 45 seconds or when everyone taps Ready. The game master can pause, or stop hosting and resume the saved game another day. If someone drops out, the computer plays for them until they rejoin with the same code. It needs internet, so it is not available in flight mode.</p>
     <p><b>Capturing a king.</b> A king inside his castle takes half damage, so bring enough troops. When he falls, his land, buildings and gold become yours.</p>
   </div>
   <button class="big" id="helpBack">Back</button>

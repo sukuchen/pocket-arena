@@ -38,7 +38,7 @@ export function create(pxPerTile) {
   }
 
   // ---------- characters ----------
-  const SIZE = { king: 0.44, knight: 0.35, catapult: 0.32 };
+  const SIZE = { king: 0.44, knight: 0.35, catapult: 0.32, ballista: 0.34 };
   function unit(t, col, box, s) {
     const g = UNITS[t](col); g.scale.setScalar(SIZE[t] || 0.4);
     g.rotation.y = Math.PI / 2 + 0.4; // facing screen right, turned a little towards the viewer
@@ -81,8 +81,8 @@ export function create(pxPerTile) {
   }
 
   // ---------- buildings, villages and ruins ----------
-  function bld(t, col, box, s) {
-    const g = BUILD[t](col); if (t === 'castle') g.scale.setScalar(0.8);
+  function bld(t, col, box, s, lv) {
+    const g = BUILD[t](col, lv); if (t === 'castle') g.scale.setScalar(lv >= 2 ? 0.7 : 0.8);
     return shoot(g, box, s);
   }
   return { unit, tile, bld };

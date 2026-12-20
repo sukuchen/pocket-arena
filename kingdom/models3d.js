@@ -149,6 +149,40 @@ const UNITS = {
     add(l, G.cone(0.05, 0.22, 8), STEEL(), 0, 1.2, 0); add(l, G.box(0.01, 0.12, 0.22), mat(col, 0.7), 0, 0.95, 0.12);
     return g;
   },
+  spear(col) {
+    const g = person({ body: '#7f6a4e', sleeve: '#8f98a6', pants: '#4a3b2c', armR: [-0.35, -0.12], beard: '#3d2a1a' });
+    add(g, G.box(0.3, 0.55, 0.03), mat(col, 0.75), 0, 1.04, 0.19);
+    add(g, G.box(0.42, 0.04, 0.035), mat('#f2efe6', 0.7), 0, 1.16, 0.2, 0, 0, 0.6);
+    add(g.userData.head, G.cone(0.17, 0.22, 14), STEEL(), 0, 0.12, 0); add(g.userData.head, G.cyl(0.2, 0.2, 0.025, 16), STEEL(), 0, 0.04, 0);
+    const sp = add(g.userData.armR, G.cyl(0.022, 0.026, 2.3, 8), WOOD(), 0, -0.6, 0.06, 0.05);
+    add(sp, G.cone(0.055, 0.26, 6), STEEL(), 0, 1.25, 0); add(sp, G.box(0.1, 0.12, 0.01), mat(col, 0.7), 0, 1.0, 0.04);
+    const sh = new THREE.Group(); sh.position.set(0.34, 1.0, 0.14); sh.rotation.set(0, 0.5, 0); g.add(sh);
+    add(sh, G.cyl(0.24, 0.24, 0.04, 20), mat(col, 0.6, 0.1), 0, 0, 0, 1.57); add(sh, G.cyl(0.25, 0.25, 0.03, 20, 1, true), GOLD(), 0, 0, 0, 1.57); add(sh, G.sph(0.05), STEEL(), 0, 0, 0.03);
+    return g;
+  },
+  crossbow(col) {
+    const g = person({ body: '#5b4a36', bodyRough: 0.7, sleeve: '#6e7682', bodyMetal: 0.2, pants: '#3e3a33', pauldron: true, armL: [-1.35, 0.15], armR: [-1.3, -0.3] });
+    add(g, G.box(0.28, 0.5, 0.03), mat(col, 0.75), 0, 1.06, 0.19);
+    add(g.userData.head, G.sph(0.16, 18, 10, 0, 6.3, 0, 1.6), STEEL(), 0, 0.02, 0); add(g.userData.head, G.cyl(0.24, 0.24, 0.02, 18), STEEL(), 0, 0.03, 0);
+    const cb = new THREE.Group(); cb.position.set(0, 1.28, 0.42); g.add(cb);
+    add(cb, G.box(0.06, 0.06, 0.6), DWOOD(), 0, 0, 0); add(cb, new THREE.TorusGeometry(0.26, 0.016, 6, 20, 2.2), STEEL(), 0, 0, 0.22, 1.57, 0, 0.47);
+    add(cb, G.box(0.02, 0.02, 0.5), mat('#e6e6e6', 0.6), 0, 0.04, 0.02); add(cb, G.cone(0.02, 0.06, 4), STEEL(), 0, 0.04, 0.3, 1.57);
+    add(g, G.box(0.12, 0.3, 0.1), LEATHER(), 0.2, 0.85, -0.12);
+    return g;
+  },
+  ballista(col) {
+    const g = new THREE.Group();
+    add(g, G.box(0.7, 0.1, 1.1), WOOD(), 0, 0.3, 0);
+    for (const [x, z] of [[0.42, 0.38], [-0.42, 0.38], [0.42, -0.38], [-0.42, -0.38]]) { add(g, G.cyl(0.22, 0.22, 0.07, 16), DWOOD(), x, 0.22, z, 0, 0, 1.57); add(g, G.cyl(0.06, 0.06, 0.09, 8), STEEL(), x, 0.22, z, 0, 0, 1.57); }
+    add(g, G.cyl(0.08, 0.1, 0.4, 10), DWOOD(), 0, 0.55, 0);
+    const top = new THREE.Group(); top.position.set(0, 0.78, 0); top.rotation.x = -0.18; g.add(top);
+    add(top, G.box(0.12, 0.1, 1.3), WOOD(), 0, 0, 0.05);
+    for (const s of [-1, 1]) { add(top, G.box(0.62, 0.07, 0.07), DWOOD(), 0.33 * s, 0.02, 0.42, 0, -0.35 * s); add(top, G.cyl(0.05, 0.05, 0.16, 8), STEEL(), 0.08 * s, 0.02, 0.42); }
+    add(top, G.box(0.01, 0.01, 0.9), mat('#e8e2d0', 0.8), 0.32, 0.05, 0.1, 0, 0.36); add(top, G.box(0.01, 0.01, 0.9), mat('#e8e2d0', 0.8), -0.32, 0.05, 0.1, 0, -0.36);
+    add(top, G.cyl(0.018, 0.018, 1.3, 6), mat('#6b4a2a', 0.7), 0, 0.09, 0.15, 1.57); add(top, G.cone(0.045, 0.16, 6), STEEL(), 0, 0.09, 0.86, 1.57);
+    flagPole(g, col, -0.3, 0.35, -0.45, 1.0);
+    return g;
+  },
   catapult(col) {
     const g = new THREE.Group();
     add(g, G.box(0.8, 0.12, 1.3), WOOD(), 0, 0.32, 0); add(g, G.box(0.08, 0.12, 1.3), DWOOD(), 0.36, 0.42, 0); add(g, G.box(0.08, 0.12, 1.3), DWOOD(), -0.36, 0.42, 0);
@@ -180,7 +214,19 @@ function house(p, x, z, w, h, d, wall, roofCol, ry = 0) {
   add(g, G.box(w * 0.22, h * 0.45, 0.02), DWOOD(), 0, h * 0.22, d / 2 + 0.005); return g;
 }
 const BUILD = {
-  castle(c) { const g = new THREE.Group();
+  castle(c, lv = 1) { const g = new THREE.Group();
+    if (lv >= 2) { // an outer curtain wall with corner towers
+      const R = 0.62;
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; add(g, G.box(1.08, 0.24, 0.1), DSTONE(), Math.sin(a) * R, 0.12, Math.cos(a) * R, 0, a);
+        for (let m = -2; m <= 2; m++) add(g, G.box(0.1, 0.07, 0.1), DSTONE(), Math.sin(a) * R + Math.cos(a) * m * 0.22, 0.27, Math.cos(a) * R - Math.sin(a) * m * 0.22, 0, a); }
+      for (const [x, z] of [[R, R], [-R, R], [R, -R], [-R, -R]]) { add(g, G.cyl(0.11, 0.12, 0.46, 12), STONE(), x, 0.23, z); add(g, G.cone(0.15, 0.24, 12), mat(c, 0.7), x, 0.58, z); }
+      add(g, G.box(0.24, 0.3, 0.14), STONE(), 0, 0.15, R + 0.02); add(g, G.box(0.13, 0.18, 0.02), DWOOD(), 0, 0.09, R + 0.1);
+    }
+    if (lv >= 3) { // a tall keep tower and banners
+      add(g, G.cyl(0.14, 0.16, 0.9, 14), STONE(), 0.12, 1.05, -0.1); add(g, G.cyl(0.18, 0.18, 0.06, 14), DSTONE(), 0.12, 1.52, -0.1); add(g, G.cone(0.2, 0.42, 14), mat(c, 0.7), 0.12, 1.76, -0.1);
+      for (const [x, z] of [[0.62, 0.62], [-0.62, -0.62]]) flagPole(g, c, x, 0.7, z, 0.5, 1);
+      add(g, G.box(0.05, 0.4, 0.015), mat(c, 0.7), -0.2, 0.62, 0.262); add(g, G.box(0.05, 0.4, 0.015), mat(c, 0.7), 0.2, 0.62, 0.262);
+    }
     add(g, G.box(0.92, 0.32, 0.92), DSTONE(), 0, 0.16, 0); add(g, G.box(0.5, 0.72, 0.5), STONE(), 0, 0.5, 0);
     add(g, G.cone(0.42, 0.38, 4), mat(c, 0.7), 0, 1.05, 0, 0, Math.PI / 4);
     for (const [x, z] of [[0.36, 0.36], [-0.36, 0.36], [0.36, -0.36], [-0.36, -0.36]]) { add(g, G.cyl(0.13, 0.14, 0.72, 12), STONE(), x, 0.36, z); add(g, G.cone(0.17, 0.3, 12), mat(c, 0.7), x, 0.87, z); }
@@ -203,6 +249,10 @@ const BUILD = {
     for (let k = -2; k <= 2; k++) add(g, G.box(0.03, 0.14, 0.03), WOOD(), k * 0.18, 0.07, 0.35); add(g, G.box(0.76, 0.025, 0.025), WOOD(), 0, 0.11, 0.35); return g; },
   workshop(c) { const g = new THREE.Group(); house(g, 0, 0, 0.55, 0.32, 0.45, '#b39a7a', c); add(g, G.box(0.1, 0.4, 0.1), DSTONE(), 0.18, 0.45, -0.12);
     const smoke = add(g, G.sph(0.08, 10, 8), new THREE.MeshStandardMaterial({ color: 0xdddddd, transparent: true, opacity: 0.5, roughness: 1 }), 0.18, 0.75, -0.12); smoke.userData.smoke = true; return g; },
+  forge(c) { const g = new THREE.Group(); house(g, -0.08, -0.08, 0.5, 0.28, 0.42, '#a59c90', c);
+    add(g, G.box(0.14, 0.55, 0.14), DSTONE(), 0.24, 0.27, -0.2); add(g, G.sph(0.06, 8, 6), mat('#ff8a3a', 0.5, 0, '#ff5a00'), 0.24, 0.57, -0.2);
+    add(g, G.box(0.16, 0.08, 0.1), mat('#3d3f45', 0.35, 0.9), 0.2, 0.16, 0.26); add(g, G.box(0.08, 0.12, 0.06), mat('#3d3f45', 0.35, 0.9), 0.2, 0.06, 0.26);
+    add(g, G.cyl(0.07, 0.07, 0.12, 10), WOOD(), -0.28, 0.06, 0.28); add(g, G.box(0.02, 0.3, 0.02), STEEL(), -0.3, 0.2, 0.28, 0, 0, 0.2); flagPole(g, c, 0.36, 0, 0.3, 0.6); return g; },
   wall() { const g = new THREE.Group(); add(g, G.box(0.94, 0.36, 0.26), STONE(), 0, 0.18, 0); for (let k = -2; k <= 2; k++) add(g, G.box(0.12, 0.08, 0.26), STONE(), k * 0.2, 0.4, 0); return g; },
   tower(c) { const g = new THREE.Group(); add(g, G.cyl(0.17, 0.21, 0.95, 14), STONE(), 0, 0.47, 0); add(g, G.cyl(0.22, 0.22, 0.08, 14), DSTONE(), 0, 0.96, 0); add(g, G.cone(0.25, 0.36, 14), mat(c, 0.7), 0, 1.18, 0);
     return g; },
