@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="../icon-180.png">
 <link rel="manifest" href="../manifest.webmanifest">
 <title>Arcade: 12 Games</title>
+<link rel="icon" href="../icon-192.png">
 <style>
 :root{--bg:#12102a;--card:#221e4a;--ink:#f4f2ff;--mute:#b3aedb;--line:#4a4486;--accent:#ffcc33;--hi:#33e0d0;--bad:#ff6b7a}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -152,6 +153,13 @@ ol li::before{content:counter(n);flex:none;width:32px;height:32px;border-radius:
 #menu{grid-template-columns:repeat(3,minmax(0,1fr));max-width:900px;min-width:0}
 #menu .pic svg{max-height:calc((100vh - 190px)/4 - 40px)}
 @media (orientation:landscape) and (min-width:800px){#menu{grid-template-columns:repeat(6,minmax(0,1fr));max-width:1200px;gap:14px}#menu .pic svg{aspect-ratio:1/1;max-height:calc((100vh - 210px)/2 - 40px)}#menu b{font-size:17px}}
+#menu b{display:block;max-width:100%;white-space:nowrap;overflow:hidden;letter-spacing:-.2px}
+.daily{display:flex;align-items:center;gap:12px;width:100%;max-width:700px;margin:6px auto 12px;min-height:74px;padding:10px 16px;text-align:left;border-radius:22px;background:linear-gradient(135deg,#ffe37a,#ff9d45);box-shadow:0 5px 0 #b35c00;color:#2a1d00}
+.daily .dd{flex:none;width:52px;height:52px;border-radius:14px;background:#fff;color:#2a1d00;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;line-height:1}
+.daily .dd small{font-size:11px;color:#e0314b;letter-spacing:1px}.daily .dd i{font-style:normal;font-size:22px}
+.daily b{display:block;font-size:19px}.daily span{display:block;font-size:14px;font-weight:600;opacity:.8}
+.daily.done{background:linear-gradient(135deg,#5eead4,#23857c);box-shadow:0 5px 0 #0f4f43;color:#06302b}
+@media (max-width:480px){header{gap:6px}header h2{font-size:clamp(18px,5.6vw,26px)}header button{min-width:0;width:auto;font-size:15px;padding:6px 10px;min-height:46px}#menu b{line-height:1.1}}
 /* playing cards */
 .pc{width:var(--cw,60px);height:calc(var(--cw,60px)*1.4);flex:none;position:relative;border-radius:calc(var(--cw,60px)*.1);background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.45);font-size:calc(var(--cw,60px)*.3);font-weight:800;overflow:hidden}
 .pc svg{width:1em;height:1em;fill:currentColor;display:block}
@@ -295,8 +303,18 @@ function swipe(node,f){
  node.addEventListener('pointerdown',e=>s=[e.clientX,e.clientY]);
  node.addEventListener('pointerup',e=>{if(!s)return;const x=e.clientX-s[0],y=e.clientY-s[1];s=null;if(Math.max(Math.abs(x),Math.abs(y))<24)return;f(Math.abs(x)>Math.abs(y)?(x>0?'right':'left'):(y>0?'down':'up'))});
 }
+/* daily challenge helpers */
+const dayKey=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dayLabel=(d=new Date())=>String(d.getDate()).padStart(2,'0')+' '+MON[d.getMonth()]+' '+d.getFullYear();
+const seeded=str=>{let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}};
+function bumpStreak(o){const t=dayKey(),y=new Date();y.setDate(y.getDate()-1);if(o.last===t)return o.n;o.n=o.last===dayKey(y)?(o.n||0)+1:1;o.last=t;return o.n}
+const streakNow=o=>{const y=new Date();y.setDate(y.getDate()-1);return o&&(o.last===dayKey()||o.last===dayKey(y))?o.n:0};
+function dailyCard(parent,title,sub,done,fn){const d=new Date(),b=btn('',fn,parent,'daily'+(done?' done':''));const c=el('span','dd','',b);el('small','',MON[d.getMonth()].toUpperCase(),c);el('i','',d.getDate(),c);const t=el('span','','',b);el('b','',title,t);el('span','',sub,t);return b}
+const WINS=['All matched!','Solved!','Well done!','You made 2048!','You win!','Code cracked!','Field cleared!','You won the game!','Daily solved!','Daily cleared!'];
 const ARROWS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
 function modal(h,p,buttons){
+ if(window.PFX){if(WINS.includes(h))PFX.win();else if(/^(Boom|Game over|No more moves|Out of|You are out)/.test(h))PFX.sad()}
  paused=true;$('mh').textContent=h;$('mp').textContent=p;$('mb').innerHTML='';
  buttons.forEach(([label,fn,main])=>btn(label,()=>{closeModal();fn&&fn()},$('mb'),main?'on':''));
  $('modal').classList.remove('hide');
@@ -313,7 +331,7 @@ function openGame(g){
  g.extra&&g.extra(card);
  btn('Start',()=>{clearGame();$('help-btn').classList.remove('hide');window.scrollTo(0,0);g.start($('stage'))},card,'on').id='start-btn';
 }
-function goHome(){clearGame();cur=null;$('screen').classList.add('hide');$('home').classList.remove('hide')}
+function goHome(){clearGame();cur=null;$('screen').classList.add('hide');$('home').classList.remove('hide');fitNames()}
 /* choice buttons that restart a game with a setting */
 function chooser(parent,options,value,onPick){
  const bar=el('div','bar','',parent);
@@ -328,7 +346,11 @@ function boot(){
  GAMES.forEach((g,i)=>{const b=btn('',()=>openGame(g),$('menu'),'tile');b.style.setProperty('--c',colours[i]);el('span','pic','',b).innerHTML=art(g.name);el('b','',g.name,b)});
  $('home-btn').onclick=goHome;
  $('help-btn').onclick=showHelp;
+ fitNames();if(window.ResizeObserver)new ResizeObserver(()=>fitNames()).observe($('menu'));else addEventListener('resize',fitNames);
 }
+function fitNames(){if($('home').classList.contains('hide'))return;const bs=[...document.querySelectorAll('#menu b')];let lo=99;
+ bs.forEach(b=>{b.style.fontSize='';b.style.whiteSpace='';let f=parseFloat(getComputedStyle(b).fontSize);while(b.scrollWidth>b.clientWidth&&f>10){f-=.5;b.style.fontSize=f+'px'}if(!b.textContent.includes(' '))lo=Math.min(lo,f);else lo=Math.min(lo,Math.max(f,14))});
+ bs.forEach(b=>{b.style.fontSize=lo+'px';if(b.scrollWidth>b.clientWidth)b.style.whiteSpace='normal'})}
 
 (()=>{
 const PUZZLES={"beginner": ["480000103003005027972100584710354002540000038200987051397006845650400200804000016", "298574300000693042030002007742060135050000060861030729300700080510328000007941253", "400000758008674902217080006603047090094206570020350804900020187302791600175000009", "600095401084062030529100006070008692208906305965200040800004257010580960703620004", "704008615016040000008761942000900450097106320052004000681475200000080160249600507", "080000570900500108710824063400792631000305000293681004840267095306008007079000020", "000500201005761839001300500218030704507208306603070128006003900934827600102009000", "000615392005729000260034750050946003003000600700283010032470069000368500678592000", "519420003647830005023750460070000500000582000004000010082095140400017628700048359", "009620008020095160700000950960284003435000829200539074094000001052970080800046200", "400008000000070814789410020100706258590302061268501007070054382352060000000900006", "000085072002347006057102300070006230608204705045700090001503940700618500520470000", "100060780908000306060900015700096530314070968096380002420001090609000801071040003", "173090628000082003060137049000009230300000001029300000580973060600240000734060952", "000706040087950200000832000508203970410507062073109405000628000006095810090301000", "861000000053800207000103400010430802387602594206098070008301000604005120000000748", "920007001300010967074903002030090078000301000690040030700106580813070006500400019", "501746098402900300090120040940002800000000000003500074060095030004001609150634702", "053080400048500601170020035024008950000060000069700210890030064402007580007050190", "004080000208009001017030008742590180085000690063041572800010340500300806000050700"], "intermediate": ["006200003000090058034000009050730090003000800040059010300000280180060000400005900", "000070000025001000070803940000314070009000300030795000063902050000100260000030000", "596400380070008200000670000001000004060010070800000900000046000004300090028007435", "807530009009002000030000400001750004004020800700081300008000040000800600400069702", "100008002600020500800000407000053700930000025007980000704000001008060004200700008", "806700030090000400003058000039400070000305000040006120000680300004000090060009802", "540700000000060000782410000207000640100000005035000709000042937000030000000007081", "600570400000002080009100067400080700060000010001050003180009600090400000002065001", "000800905830500001010032000067040050000000000050020160000280070200001048608003000", "030009000002008074000005910700200100040107030005006007056900000890600200000500060"]},NAMES={beginner:'Beginner',intermediate:'Intermediate'},KEY='sudoku-tablet-v1';
@@ -336,16 +358,27 @@ const peers=[...Array(81)].map((_,i)=>[...Array(81).keys()].filter(j=>j!==i&&(j%
 function solve(a){let best=-1,o=null;for(let i=0;i<81;i++){if(a[i])continue;const u=new Set(peers[i].map(j=>a[j]));const c=[1,2,3,4,5,6,7,8,9].filter(v=>!u.has(v));if(!o||c.length<o.length){best=i;o=c}if(c.length<2)break}if(best<0)return true;for(const v of o){a[best]=v;if(solve(a))return true}a[best]=0;return false}
 const fmt=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 let data;const save=()=>store(KEY,data);
+function daily(){
+ const r=seeded('sudoku'+dayKey()),wk=new Date().getDay(),bank=wk===0||wk===6?PUZZLES.intermediate:PUZZLES.beginner;
+ const src=[...bank[r()*bank.length|0]].map(Number),dig=shuffle([1,2,3,4,5,6,7,8,9].map(v=>[r(),v])).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ const perm=()=>{const a=[0,1,2];for(let i=2;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+ const bands=perm(),stacks=perm(),rows=[perm(),perm(),perm()],cols=[perm(),perm(),perm()],tr=r()<.5;
+ const out=[];for(let y=0;y<9;y++)for(let x=0;x<9;x++){let sy=bands[y/3|0]*3+rows[y/3|0][y%3],sx=stacks[x/3|0]*3+cols[x/3|0][x%3];if(tr)[sy,sx]=[sx,sy];const v=src[sy*9+sx];out.push(v?dig[v-1]:0)}
+ return {str:out.join(''),hard:bank===PUZZLES.intermediate};
+}
 function menu(root){
  clearGame();data=load(KEY,{level:'beginner',games:{}});
+ {const d=data.games['d'+dayKey()],st=streakNow(data.streak);dailyCard(root,'Daily puzzle, '+dayLabel(),d?.done?`Solved in ${fmt(d.best)}${st?'. Streak: '+st+(st>1?' days':' day'):''}`:(d?.g?'Continue today\'s puzzle':'A fresh puzzle every day')+(st?`. Streak: ${st}`:''),d?.done,()=>play(root,'daily',0))}
  chooser(root,Object.keys(PUZZLES).map(l=>[l,`${NAMES[l]} (${PUZZLES[l].filter((_,i)=>data.games[l+i]?.done).length}/${PUZZLES[l].length})`]),data.level,l=>{data.level=l;save();menu(root)});
  const list=el('div','sd-list','',root);
  PUZZLES[data.level].forEach((_,i)=>{const s=data.games[data.level+i],b=btn('',()=>play(root,data.level,i),list,s?.done?'sd-done':'');el('b','',i+1,b);el('span','',s?.done?'Solved '+fmt(s.best):s?.g?'Continue':'New',b)});
 }
 function play(root,level,num){
  clearGame();
- const given=[...PUZZLES[level][num]].map(Number),sol=given.slice();solve(sol);
- const rec=data.games[level+num]||(data.games[level+num]={});
+ const isD=level==='daily',dd=isD&&daily(),rk=isD?'d'+dayKey():level+num;
+ if(isD)for(const k in data.games)if(k[0]==='d'&&k!==rk)delete data.games[k];
+ const given=[...(isD?dd.str:PUZZLES[level][num])].map(Number),sol=given.slice();solve(sol);
+ const rec=data.games[rk]||(data.games[rk]={});
  const fresh=()=>given.map(v=>({v,n:[]}));
  if(!rec.g){rec.g=fresh();rec.t=0}
  let g=rec.g,sel=-1,notes=false,hist=[],wrong=new Set();
@@ -366,9 +399,11 @@ function play(root,level,num){
  function place(i,v){g[i]={v,n:[]};peers[i].forEach(j=>g[j].n=g[j].n.filter(x=>x!==v))}
  function enter(n){if(!can())return;msg.textContent='';const c=g[sel];if(notes){if(c.v){msg.textContent='Erase the number first.';return}snap();c.n=c.n.includes(n)?c.n.filter(x=>x!==n):[...c.n,n]}else{snap();if(c.v===n)g[sel]={v:0,n:[]};else place(sel,n)}after()}
  function after(){wrong.clear();save();draw();if(solved())win();else if(g.every(c=>c.v))msg.textContent='Tap Check to find the mistakes.'}
- function win(){rec.done=true;rec.best=rec.best===undefined?rec.t:Math.min(rec.best,rec.t);save();const next=num+1<PUZZLES[level].length;
+ function win(){if(isD){const first=!rec.done;rec.done=true;rec.best=rec.best===undefined?rec.t:Math.min(rec.best,rec.t);data.streak=data.streak||{};const n=bumpStreak(data.streak);save();
+  modal('Daily solved!',`${dayLabel()} in ${fmt(rec.best)}. Streak: ${n} ${n>1?'days':'day'}.${first?'':' Already counted today.'} A new puzzle arrives tomorrow.`,[['All puzzles',()=>menu(root),true],['See board',null]]);return}
+  rec.done=true;rec.best=rec.best===undefined?rec.t:Math.min(rec.best,rec.t);save();const next=num+1<PUZZLES[level].length;
   modal('Well done!',`${NAMES[level]} ${num+1} solved. Best time: ${fmt(rec.best)}.`,[[next?'Next puzzle':'All puzzles',()=>next?play(root,level,num+1):menu(root),true],['Play again',()=>{rec.g=fresh();rec.t=0;save();play(root,level,num)}]])}
- const time=()=>top.textContent=`${NAMES[level]} ${num+1}   |   ${fmt(rec.t)}`;
+ const time=()=>top.textContent=`${isD?'Daily '+dayLabel()+(dd.hard?' (weekend, harder)':''):NAMES[level]+' '+(num+1)}   |   ${fmt(rec.t)}`;
  function draw(){const sv=sel>=0?g[sel].v:0;cells.forEach((b,i)=>{const c=g[i];let k=given[i]?'given':'';if(sel>=0&&peers[sel].includes(i))k+=' peer';if(sv&&c.v===sv)k+=' same';if(i===sel)k+=' sel';if(!given[i]&&c.v&&(wrong.has(i)||peers[i].some(j=>g[j].v===c.v)))k+=' bad';b.className=k;b.textContent=c.v||'';if(!c.v&&c.n.length){const s=el('span','sd-notes','',b);for(let n=1;n<=9;n++)el('i','',c.n.includes(n)?n:'',s)}});
   pads.forEach((b,k)=>{const left=Math.max(0,9-g.filter(c=>c.v===k+1).length);b.textContent=k+1;el('small','',left+' left',b);b.style.opacity=left?1:.35});
   nb.textContent='Notes: '+(notes?'On':'Off');nb.className=notes?'on':'';ub.disabled=!hist.length;time()}
@@ -1118,11 +1153,14 @@ GAMES.push({name:'2048',rules:['Swipe to move all the tiles.', 'Equal numbers jo
 
 /* Minesweeper */
 (()=>{
-const LV={easy:[8,8,10],medium:[10,10,18],hard:[12,12,30]};
-function start(root){
+const LV={easy:[8,8,10],medium:[10,10,18],hard:[12,12,30],daily:[10,10,17]};
+function start(root,dailyMode){
  clearGame();
- const lv=load('arc-mine','easy'),[w,h,m]=LV[lv];
- chooser(root,[['easy','Easy'],['medium','Medium'],['hard','Hard']],lv,v=>{store('arc-mine',v);start(root)});
+ const DK='arc-mine-daily',dl=load(DK,{});
+ const lv=dailyMode?'daily':load('arc-mine','easy'),[w,h,m]=LV[lv];
+ if(dailyMode){const bar=el('div','bar','',root);btn('Back to normal games',()=>start(root),bar)}
+ else{const td=dl.day===dayKey()&&dl.done,st=streakNow(dl.streak);dailyCard(root,'Daily field, '+dayLabel(),td?`Cleared in ${dl.best} seconds${st?'. Streak: '+st+(st>1?' days':' day'):''}`:'Same field for everyone today. Safe start shown.'+(st?` Streak: ${st}`:''),td,()=>start(root,true));
+  chooser(root,[['easy','Easy'],['medium','Medium'],['hard','Hard']],lv,v=>{store('arc-mine',v);start(root)})}
  const info=el('div','info','',root),g=el('div','grid ms','',root),bar=el('div','bar','',root);
  const size=fit(290,620);g.style.width=g.style.height=size+'px';g.style.gap='3px';g.style.gridTemplate=`repeat(${h},minmax(0,1fr))/repeat(${w},minmax(0,1fr))`;
  let mines=null,open=new Set(),flags=new Set(),flagMode=false,over=false,t=0;
@@ -1137,6 +1175,9 @@ function start(root){
   while(stack.length){const j=stack.pop();if(open.has(j)||flags.has(j))continue;open.add(j);if(mines.has(j))over='lost';else if(!count(j))stack.push(...nb(j))}
   if(!over&&open.size===w*h-m)over='won';
   draw();
+  if(over&&dailyMode){if(over==='won'){if(dl.day!==dayKey()){dl.day=dayKey();dl.done=false;dl.best=undefined}const first=!dl.done;dl.done=true;dl.best=dl.best===undefined?t:Math.min(dl.best,t);dl.streak=dl.streak||{};const n=bumpStreak(dl.streak);store(DK,dl);
+    modal('Daily cleared!',`${dayLabel()} in ${t} seconds. Streak: ${n} ${n>1?'days':'day'}.${first?'':' Already counted today.'}`,[['Back to games',()=>start(root),true],['See board',null]])}
+   else modal('Boom!','That one was a mine. The daily field stays the same all day, so you can try again.',[['Try again',()=>start(root,true),true],['See board',null]]);return}
   if(over)modal(over==='won'?'Field cleared!':'Boom!',over==='won'?`Time: ${t} seconds.`:'You tapped a mine.',[['New game',()=>start(root),true],['See board',null]]);
  }
  const cells=[...Array(w*h)].map((_,i)=>{
@@ -1152,6 +1193,12 @@ function start(root){
  const status=()=>info.textContent=`Mines left: ${m-flags.size}   |   Time: ${t}`;
  function draw(){cells.forEach((b,i)=>{const o=open.has(i),boom=over&&mines.has(i);b.className='ms-c'+(o?' open':'')+(flags.has(i)?' flag':'')+(boom?' mine':'');const n=o&&!boom?count(i):0;if(boom)b.innerHTML=MINE;else if(flags.has(i))b.innerHTML=FLAG;else b.textContent=n||'';b.style.color=n?['#7aa7ff','#8be36b','#ff6b7a','#d58bff','#ffcc33','#33e0d0','#fff','#fff'][n-1]:'';b.style.fontSize=size/w*.5+'px'});
   fb.textContent='Flag mode: '+(flagMode?'On':'Off');fb.className=flagMode?'on':'';status()}
+ if(dailyMode){
+  const r=seeded('mines'+dayKey());let zs=[];
+  for(let tries=0;tries<50&&!zs.length;tries++){const all=[...Array(w*h).keys()];for(let i=all.length-1;i>0;i--){const j=r()*(i+1)|0;[all[i],all[j]]=[all[j],all[i]]}mines=new Set(all.slice(0,m));zs=all.filter(i=>!mines.has(i)&&!count(i))}
+  const c=(w*h+w)/2;zs.sort((a,b)=>Math.hypot(a%w-c%w,(a/w|0)-(c/w|0))-Math.hypot(b%w-c%w,(b/w|0)-(c/w|0)));
+  reveal(zs[0]);
+ }
  every(1000,()=>{if(mines&&!over){t++;status()}});
  draw();
 }
@@ -1286,5 +1333,6 @@ GAMES.push({name:'Connect Four',rules:['Tap a column to drop your disc.', 'Line 
 boot();
 
 </script>
+<script src="../fx.js" data-game="arcade"></script>
 </body>
 </html>

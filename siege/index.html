@@ -1062,5 +1062,6 @@ window.__hs = {
   sim(L, maxSec) { AUTO = 1; start(L); let t = 0; while (!G.over && t < maxSec) { update(1 / 30); t += 1 / 30; } const r = { over: G.over, t: Math.round(t), wave: G.wave + 1, of: G.c.waves, castle: Math.round(G.castle.hp), cmax: G.castle.max, built: G.built, kills: G.kills, coins: Math.floor(G.coins), allies: G.na, stars: G.stars }; AUTO = 0; return r; },
 };
 </script>
+<script src="../fx.js" data-game="siege"></script>
 </body>
 </html>

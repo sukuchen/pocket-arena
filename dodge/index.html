@@ -150,11 +150,11 @@ function mkP(team, i, ch, name, jersey, sk, boss) {
   const x = team ? FW - 260 - (i === 1 ? 90 : 0) : 260 + (i === 1 ? 90 : 0), y = FH * (.25 + i * .25), hp = Math.round(ch.hp * (boss ? 1.9 : 1));
   return { team, i, ch, name, jersey, sk, boss: !!boss, x, y, vx: 0, vy: 0, fa: team ? Math.PI : 0, hp, max: hp, down: false, out: false, downs: 0, rev: 0, revving: false, koT: 0, inv: 0, ball: null,
     stun: 0, kx: 0, ky: 0, catchT: 0, catchW: 0, catchCd: 0, roll: 0, rollCd: 0, rx: 0, ry: 0, getup: 0, charge: -1, throwA: 0, walk: 0, spd0: 0,
-    powT: 0, spdT: 0, shd: false, aimT: 0, tx: x, ty: y, wT: 0, plan: null, planB: null, flash: 0, size: boss ? 1.25 : 1 };
+    powT: 0, spdT: 0, shd: false, aimT: 0, tx: x, ty: y, wT: 0, plan: null, planB: null, flash: 0, size: boss ? 1.25 : 1, combo: 0, pT: 0 };
 }
 function start(stage) {
   const T = TEAMS[stage], SC = SCENES[stage], me = CHARS[SV.ch], others = CHARS.filter((c, i) => i !== SV.ch), r = rng(977 + stage * 131);
-  G = { stage, T, SC, ps: [], balls: [], items: [], props: [], dec: [], fx: [], txt: [], time: 180, t: 0, over: null, overT: 0, shake: 0, intro: 2.2, slow: 0, itemT: 5, callT: 0 };
+  G = { stage, T, SC, ps: [], balls: [], items: [], props: [], dec: [], fx: [], txt: [], time: 180, t: 0, over: null, overT: 0, shake: 0, intro: 2.2, slow: 0, itemT: 5, callT: 0, tp: [-9, -9], focus: [null, null] };
   [me, others[stage % 3], others[(stage + 1) % 3]].forEach((ch, i) => G.ps.push(mkP(0, i, ch, i ? ch.n : 'You', MYC, .55)));
   for (let i = 0; i < 3; i++) { const ch = CHARS[(i + stage) % 4]; G.ps.push(mkP(1, i, ch, ch.n, T.c, T.sk, T.boss && i === 1)); }
   for (let b = 0; b < T.balls; b++) G.balls.push({ x: FW / 2 + (b % 2 ? 40 : -40), y: FH * (b + 1) / (T.balls + 1), z: 11, vx: 0, vy: 0, vz: 0, owner: null, live: -1, dmg: 0, sup: false, by: null, np: 0, pass: null, trail: [] });
@@ -196,7 +196,8 @@ function doThrow(p, charge, tgt, err) {
   const a = Math.atan2(ty - p.y, tx - p.x) + (err || 0), d = clamp(Math.hypot(tx - p.x, ty - p.y), 70, 600), t = d / sp;
   p.fa = a; b.owner = null; p.ball = null; b.x = p.x + Math.cos(a) * 22; b.y = p.y + Math.sin(a) * 22; b.z = 70;
   b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.vz = ((46 - 70) + .5 * GRAV * t * t) / t;
-  b.live = p.team; b.dmg = (16 + 26 * charge) * p.ch.pow * (sup ? 1.8 : 1) * (p.boss ? 1.2 : 1); b.sup = sup; b.by = p; b.np = .25; b.trail = [];
+  const combo = p.combo > 0; if (combo) { p.combo = 0; addTxt(p.x, p.y, 120, 'ONE TIMER', '#ffd166'); }
+  b.live = p.team; b.dmg = (16 + 26 * charge) * p.ch.pow * (sup ? 1.8 : 1) * (p.boss ? 1.2 : 1) * (combo ? 1.3 : 1); b.sup = sup; b.by = p; b.np = .25; b.trail = []; b.combo = combo;
   p.throwA = .28; p.charge = -1; p.aimT = 0;
   beep(sup ? 200 : 300 + charge * 200, sup ? .25 : .12, sup ? 'sawtooth' : 'triangle', .09, sup ? 600 : 150);
 }
@@ -268,7 +269,17 @@ function ai(p, dt) {
   if (p.ball) {
     if (p.team === 0 && G.callT > 0 && p.charge < 0) { const h = human(); if (h && h !== p && !h.down && !h.ball) { doPass(p, h); G.callT = 0; return [0, 0]; } }
     p.aimT += dt;
-    const tgt = foes.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) + a.hp - Math.hypot(b.x - p.x, b.y - p.y) - b.hp)[0];
+    // team play: hand the ball to a teammate in a better spot, so they can throw it straight away
+    if (p.charge < 0 && p.combo <= 0 && p.pT <= 0 && p.aimT > .2 && G.t - G.tp[p.team] > 1.3) {
+      p.pT = .35;
+      const pass = bestPass(p, foes); if (pass) { doPass(p, pass); G.tp[p.team] = G.t; addTxt(p.x, p.y, 118, 'PASS', p.team ? '#ffb3a1' : '#9cc2ff'); return [0, 0]; }
+    }
+    // two balls on one team: gang up on the same opponent
+    const f0 = G.focus[p.team], armedMate = standing(p.team).find(m => m !== p && m.ball);
+    let tgt = foes.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) + a.hp - Math.hypot(b.x - p.x, b.y - p.y) - b.hp)[0];
+    if (armedMate && f0 && !f0.down && Math.hypot(f0.x - p.x, f0.y - p.y) < 480) tgt = f0; else if (tgt) G.focus[p.team] = tgt;
+    if (p.combo > 0 && tgt) { p.aimT = 9; if (p.charge < 0) p.charge = .35; }
+    if (armedMate && armedMate.charge >= 0 && p.charge < 0 && tgt === f0) p.charge = 0;
     if (tgt) {
       const d = Math.hypot(tgt.x - p.x, tgt.y - p.y);
       if (d > 340) go(tgt.x, tgt.y); else if (d < 170) go(2 * p.x - tgt.x, 2 * p.y - tgt.y, .7); else { const a = Math.atan2(tgt.y - p.y, tgt.x - p.x) + 1.57 * (p.i % 2 ? 1 : -1); mx = Math.cos(a) * .5; my = Math.sin(a) * .5; }
@@ -286,6 +297,17 @@ function ai(p, dt) {
   if (fb) { go(fb.x, fb.y); return [mx, my]; }
   const it = G.items.find(i => Math.hypot(i.x - p.x, i.y - p.y) < 420 && closest(i.x, i.y));
   if (it) { go(it.x, it.y); return [mx, my]; }
+  // a teammate has the ball: move into open space where a pass can reach you
+  const car = standing(p.team).find(m => m !== p && m.ball);
+  if (car && !foes.some(f => f.ball && Math.hypot(f.x - p.x, f.y - p.y) < 230)) {
+    if (!p.open || G.t > p.open.t) { let best = null, bs = -1e9;
+      for (let k = 0; k < 10; k++) { const a = Math.random() * 6.283, r = rnd(200, 380), x = clamp(car.x + Math.cos(a) * r, 80, FW - 80), y = clamp(car.y + Math.sin(a) * r, 80, FH - 80);
+        const s = -danger(x, y, foes) * 2 - Math.abs(nearFoe(x, y, foes) - 270) / 250 - Math.hypot(x - p.x, y - p.y) / 900 - (laneBlocked(car, { x, y }, foes) ? 1 : 0);
+        if (s > bs) { bs = s; best = { x, y }; } }
+      p.open = { ...best, t: G.t + 1.2 }; }
+    if (go(p.open.x, p.open.y, .9) < 25) { mx = my = 0; }
+    return [mx, my];
+  }
   // keep away from armed opponents
   const arm = foes.filter(f => f.ball).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
   if (arm && Math.hypot(arm.x - p.x, arm.y - p.y) < 400) { const a = Math.atan2(p.y - arm.y, p.x - arm.x) + (p.i % 2 ? .9 : -.9) * Math.sin(G.t * 1.3 + p.i * 2); mx = Math.cos(a); my = Math.sin(a);
@@ -293,6 +315,25 @@ function ai(p, dt) {
   p.wT -= dt; if (p.wT <= 0) { p.wT = rnd(.8, 2); p.tx = clamp(p.x + rnd(-320, 320), 80, FW - 80); p.ty = clamp(p.y + rnd(-260, 260), 80, FH - 80); }
   if (Math.hypot(p.tx - p.x, p.ty - p.y) > 20) go(p.tx, p.ty, .75);
   return [mx, my];
+}
+
+// helpers for team play
+function danger(x, y, foes) { let s = 0; for (const f of foes) if (f.ball) s += Math.max(0, 1 - Math.hypot(f.x - x, f.y - y) / 380); return s; }
+function nearFoe(x, y, foes) { let d = 1e9; for (const f of foes) d = Math.min(d, Math.hypot(f.x - x, f.y - y)); return d; }
+function laneBlocked(a, b, foes) {
+  const dx = b.x - a.x, dy = b.y - a.y, L = dx * dx + dy * dy || 1;
+  return foes.some(f => { const t = clamp(((f.x - a.x) * dx + (f.y - a.y) * dy) / L, 0, 1); return Math.hypot(a.x + dx * t - f.x, a.y + dy * t - f.y) < 46; });
+}
+function bestPass(p, foes) {
+  const spot = (x, y) => -danger(x, y, foes) * 1.3 - Math.abs(nearFoe(x, y, foes) - 270) / 260;
+  let best = null, bs = spot(p.x, p.y) + .55 + (danger(p.x, p.y, foes) > .6 ? -.4 : 0);
+  for (const m of standing(p.team)) {
+    if (m === p || m.ball || m.stun > 0 || m.roll > 0 || m.down) continue;
+    const d = Math.hypot(m.x - p.x, m.y - p.y); if (d < 130 || d > 560 || laneBlocked(p, m, foes)) continue;
+    const s = spot(m.x, m.y) - d / 2500 + (m === human() ? .15 : 0);
+    if (s > bs) { bs = s; best = m; }
+  }
+  return best;
 }
 
 /* ---------- update ---------- */
@@ -306,7 +347,7 @@ function update(dt) {
   for (const p of G.ps) {
     if (p.down) { p.koT += dt; continue; }
     p.catchT = Math.max(0, p.catchT - dt); p.catchCd = Math.max(0, p.catchCd - dt); p.rollCd = Math.max(0, p.rollCd - dt);
-    p.throwA = Math.max(0, p.throwA - dt); p.flash = Math.max(0, p.flash - dt); p.powT = Math.max(0, p.powT - dt); p.spdT = Math.max(0, p.spdT - dt); p.inv = Math.max(0, p.inv - dt);
+    p.throwA = Math.max(0, p.throwA - dt); p.flash = Math.max(0, p.flash - dt); p.powT = Math.max(0, p.powT - dt); p.spdT = Math.max(0, p.spdT - dt); p.inv = Math.max(0, p.inv - dt); p.combo = Math.max(0, p.combo - dt); p.pT -= dt;
     let mx = 0, my = 0;
     if (p.stun > 0) { p.stun -= dt; p.vx = p.kx; p.vy = p.ky; p.kx *= 1 - 5 * dt; p.ky *= 1 - 5 * dt; }
     else if (p.roll > 0) { p.roll -= dt; const ds = 560 * (.3 + .7 * Math.max(0, p.roll) / .5); p.vx = p.rx * ds; p.vy = p.ry * ds; if (p.roll <= 0) { p.getup = .24; burst(p.x, p.y, 2, 'rgba(255,255,255,.45)', 4, 80); } }
@@ -356,7 +397,7 @@ function update(dt) {
             addTxt(p.x, p.y, 105, 'CATCH!', '#4ade80'); burst(p.x, p.y, 44, '#4ade80', 10); beep(700, .12, 'sine', .09, 1100); p.aimT = 0; }
           else hit(p, b);
         }
-      } else if (b.live < 0 && !p.ball && b.np <= 0 && p.stun <= 0 && (b.pass === p ? b.z < 135 && d < 42 : b.z < (p.roll > 0 ? 70 : 34) && d < (p.roll > 0 ? 54 : 32) * p.size)) { if (p.roll > 0 && p === hu) addTxt(p.x, p.y, 80, 'GOT IT', '#ffd166'); b.owner = p; p.ball = b; b.vx = b.vy = b.vz = 0; p.aimT = 0; if (p === hu) beep(420, .05, 'sine', .05); }
+      } else if (b.live < 0 && !p.ball && b.np <= 0 && p.stun <= 0 && (b.pass === p ? b.z < 135 && d < 42 : b.z < (p.roll > 0 ? 70 : 34) && d < (p.roll > 0 ? 54 : 32) * p.size)) { if (p.roll > 0 && p === hu) addTxt(p.x, p.y, 80, 'GOT IT', '#ffd166'); if (b.pass === p && b.by && b.by.team === p.team) { p.combo = 1.1; if (p === hu) addTxt(p.x, p.y, 96, 'THROW NOW', '#ffd166'); } b.owner = p; p.ball = b; b.vx = b.vy = b.vz = 0; p.aimT = 0; if (p === hu) beep(420, .05, 'sine', .05); }
     }
   }
   if (!G.over) { G.itemT -= dt; if (G.itemT <= 0) { G.itemT = rnd(7, 11);
@@ -706,5 +747,6 @@ window.__pd = { get G() { return G; }, SV, start, update, setAuto: v => { AUTO =
   sim(stage, maxSec) { AUTO = true; SIM = true; start(stage); G.intro = 0; let n = 0, rv = 0; while (!G.over && n < maxSec * 60) { const d0 = G.ps.filter(p => p.down).length; update(1 / 60); if (G.ps.filter(p => p.down).length < d0) rv++; n++; }
     const r = { over: G.over, t: +(n / 60).toFixed(1), rv, hp: [0, 1].map(t => G.ps.filter(p => p.team === t).map(p => p.out ? 'x' : Math.round(p.hp))) }; AUTO = false; SIM = false; G = null; show('menu'); return r; } };
 </script>
+<script src="../fx.js" data-game="dodge"></script>
 </body>
 </html>

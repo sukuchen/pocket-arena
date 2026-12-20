@@ -159,10 +159,19 @@ function hud(g){
   ctx.textBaseline='middle';ctx.textAlign='left';
   ctx.fillStyle='#7f8dc4';ctx.font='700 10px '+FONT;ctx.fillText('SCORE',14,9);
   ctx.fillStyle='#fff';ctx.font='800 20px '+FONT;ctx.fillText(g.score,14,26);
+  if(g.moves!==undefined){ctx.textAlign='center';ctx.fillStyle='#7f8dc4';ctx.font='700 10px '+FONT;ctx.fillText('MOVES LEFT',W/2,9);
+    ctx.fillStyle=g.moves<=5&&g.moves%2===0?'#ff6b6b':'#fff';ctx.font='800 24px '+FONT;ctx.fillText(g.moves,W/2,26);
+    ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(14,44,W-28,6);ctx.fillStyle=g.moves>5?'#a78bfa':'#f87171';ctx.fillRect(14,44,(W-28)*clamp(g.moves/g.maxMoves,0,1),6);
+  }else{
   const t=Math.ceil(g.time);ctx.textAlign='center';
   ctx.fillStyle=(t<=10&&((g.time*2)|0)%2===0)?'#ff6b6b':'#fff';ctx.font='800 24px '+FONT;ctx.fillText(t+'s',W/2,22);
   ctx.fillStyle='rgba(255,255,255,.12)';ctx.fillRect(14,44,W-28,6);
   ctx.fillStyle=g.time/g.maxTime>.25?'#4ade80':'#f87171';ctx.fillRect(14,44,(W-28)*clamp(g.time/g.maxTime,0,1),6);
+  }
+  if(g.goal){const G=g.goal,x=W-14;ctx.textAlign='right';ctx.fillStyle='#ffd166';ctx.font='800 10px '+FONT;ctx.fillText('STAGE '+g.stage+' GOAL',x,9);
+    ctx.fillStyle='#fff';ctx.font='800 14px '+FONT;const txt=G.label+'  '+Math.min(G.have,G.n)+'/'+G.n;ctx.fillText(txt,x,27);
+    if(G.type==='col'){const w=ctx.measureText(txt).width;bub(SP[G.c],x-w-12,27,8)}
+    ctx.fillStyle='rgba(255,209,102,.25)';ctx.fillRect(x-110,37,110,3);ctx.fillStyle='#ffd166';ctx.fillRect(x-110,37,110*clamp(G.have/G.n,0,1),3)}
 }
 
 /* ================= GAME 1: BUBBLE POP ================= */
@@ -180,6 +189,24 @@ const BP={
     this.rows=[];
     for(let r=0;r<P.rows;r++){const row=[];for(let c=0;c<this.cells(r);c++){let v=ri(this.NC);if(c&&Math.random()<.45)v=row[c-1];row.push(v)}this.rows.push(row)}
     this.lay();this.cur=this.pick();this.nxt=this.pick();
+    this.stage=1;this.newGoal();
+  },
+  newGoal(){
+    const k=this.stage,kind=['col','drop','big','col','drop','big'][(k-1)%6];
+    if(kind==='col'){const s=new Set();for(const row of this.rows)for(const v of row)if(v>=0&&v<5)s.add(v);const a=s.size?[...s]:[ri(this.NC)];
+      this.goal={type:'col',c:a[ri(a.length)],n:10+k*2,have:0,label:'Pop'}}
+    else if(kind==='drop')this.goal={type:'drop',n:5+k*2,have:0,label:'Drop'}
+    else this.goal={type:'big',n:1,size:5+Math.min(k,5),have:0,label:'Pop '+(5+Math.min(k,5))+' at once'};
+  },
+  goalCheck(cols,fl,n,cx,cy){
+    const G=this.goal;if(!G)return;
+    if(G.type==='col')G.have+=cols.filter(v=>v===G.c).length;
+    else if(G.type==='drop')G.have+=fl;
+    else if(n>=G.size)G.have=1;
+    if(G.have>=G.n){const add=10,pts=150*this.stage;this.score+=pts;this.time=Math.min(this.maxTime+30,this.time+add);
+      floatText(W/2,250,'Stage '+this.stage+' complete! +'+add+'s','#ffd166');floatText(W/2,280,'+'+pts,'#fff');ring(W/2,260,140,'#ffd166');
+      [660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f,.15,'triangle',.08),i*90));window.PFX&&PFX.buzz(20);
+      this.stage++;this.newGoal()}
   },
   lay(){this.FW=this.COLS*this.R*2;this.X0=(W-this.FW)/2;this.SX=W/2;this.SY=592;this.NX=this.SX-80},
   cells(r){return this.COLS-((r+this.shift)&1)},
@@ -238,6 +265,7 @@ const BP={
       this.rows[r][c]=col;g=this.flood(r,c);
     }
     if(g.length>=3||sh.c===5){
+      const popped=g.map(p=>this.rows[p[0]][p[1]]);
       for(const p of g){burst(this.px(p[0],p[1]),this.py(p[0]),this.rows[p[0]][p[1]],6);this.rows[p[0]][p[1]]=-1}
       const conn=new Set(),q=[];
       for(let b=0;b<this.rows[0].length;b++)if(this.rows[0][b]>=0){conn.add(b);q.push([0,b])}
@@ -247,11 +275,11 @@ const BP={
         if(this.rows[a][b]>=0&&!conn.has(a*100+b)){
           falls.push({x:this.px(a,b),y:this.py(a)+this.dy,vy:rnd(-160,0),c:this.rows[a][b],r:this.R});
           this.rows[a][b]=-1;fl++}
-      const pts=g.length*10+fl*25;this.score+=pts;
+      const pts=g.length*10+fl*25;this.score+=pts;this.goalCheck(popped,fl,g.length,cx,cy);
       if(pts)floatText(cx,cy,'+'+pts);
       if(g.length>=6){this.time=Math.min(this.maxTime+30,this.time+2);floatText(cx,cy-24,'+2s','#4ade80')}
       this.miss=0;beep(520+Math.min(g.length,8)*60,.12,'sine',.09);if(fl)beep(300,.2,'triangle',.06);
-      if(this.rows.every(row=>row.every(v=>v<0))){
+      if(this.rows.every(row=>row.every(v=>v<0))){if(this.goal&&this.goal.type==='col')this.newGoal();
         this.score+=200;this.time=Math.min(this.maxTime+30,this.time+10);floatText(W/2,300,'Board cleared! +10s','#ffd166');
         const n=6;this.rows=[];for(let rr=0;rr<n;rr++){const row=[];for(let cc=0;cc<this.cells(rr);cc++){let v=ri(this.NC);if(cc&&Math.random()<.45)v=row[cc-1];row.push(v)}this.rows.push(row)}
         this.dy=-this.Hh*2;
@@ -562,7 +590,7 @@ const BB={
   down(x,y){
     const c=Math.floor((x-this.GX)/this.CS),r=Math.floor((y-this.GY)/this.CS);
     if(r<0||r>=this.CH||c<0||c>=this.CW)return;
-    const v=this.g[r][c],ctr=this.cxy(r,c),cx=ctr[0],cy=ctr[1];let gr,leave=-1;
+    const v=this.lastV=this.g[r][c],ctr=this.cxy(r,c),cx=ctr[0],cy=ctr[1];let gr,leave=-1;
     if(v===7){gr=[];for(let a=r-1;a<=r+1;a++)for(let b=c-1;b<=c+1;b++)if(a>=0&&a<this.CH&&b>=0&&b<this.CW)gr.push([a,b]);ring(cx,cy,this.CS*1.9,'#ff9f43');beep(90,.3,'sawtooth',.09)}
     else if(v===8){const cnt=[0,0,0,0,0];for(const row of this.g)for(const q of row)if(q<5)cnt[q]++;const k=cnt.indexOf(Math.max(...cnt));
       gr=[[r,c]];for(let a=0;a<this.CH;a++)for(let b=0;b<this.CW;b++)if(this.g[a][b]===k)gr.push([a,b]);ring(cx,cy,this.CS*4,PAL[k]);beep(700,.3,'triangle',.09)}
@@ -575,7 +603,8 @@ const BB={
     const mult=1+Math.min(this.combo-1,8)*.25,pts=Math.round((n*10+(n-3)*(n-3)*5)*mult);this.score+=pts;
     floatText(cx,cy,'+'+pts);if(n>=6)ring(cx,cy,this.CS*1.3,'#fff');
     const bonus=n>=12?3:n>=9?2:n>=6?1:0;
-    if(bonus){this.time=Math.min(this.maxTime+30,this.time+bonus);floatText(cx,cy-24,'+'+bonus+'s','#4ade80')}
+    if(bonus)this.bonus(bonus,cx,cy);
+    if(this.used)this.used();
     for(let cc=0;cc<this.CW;cc++){
       const keep=[];for(let rr=this.CH-1;rr>=0;rr--)if(this.g[rr][cc]>=0)keep.push({v:this.g[rr][cc],from:rr});
       const k=this.CH-keep.length;
@@ -585,9 +614,10 @@ const BB={
     beep(480+Math.min(n,10)*50+Math.min(this.combo,8)*30,.1,'sine',.09);
     if(!this.has()){this.shuffle();floatText(W/2,300,'Reshuffle!','#ffd166')}
   },
+  bonus(b,cx,cy){this.time=Math.min(this.maxTime+30,this.time+b);floatText(cx,cy-24,'+'+b+'s','#4ade80')},
   move(){},up(){},
   update(dt){
-    this.time-=dt;if(this.time<=0){this.time=0;finish("Time's up!");return}
+    if(this.moves===undefined){this.time-=dt;if(this.time<=0){this.time=0;finish("Time's up!");return}}
     this.comboT=Math.max(0,this.comboT-dt);if(this.comboT===0)this.combo=0;
     for(let r=0;r<this.CH;r++)for(let c=0;c<this.CW;c++){let o=this.off[r][c];if(o<0){this.off[r][c]=Math.min(0,o+Math.max(-o*dt*9,dt*200))}}
     fxUpdate(dt);
@@ -607,9 +637,19 @@ const BB={
     fxDraw();hud(this);
     if(this.combo>=2){ctx.textAlign='left';ctx.fillStyle='#ffd166';ctx.font='800 15px '+FONT;ctx.fillText('COMBO x'+(1+Math.min(this.combo-1,8)*.25).toFixed(2).replace(/0$/,''),14,72);
       ctx.fillStyle='rgba(255,209,102,.25)';ctx.fillRect(14,82,90,4);ctx.fillStyle='#ffd166';ctx.fillRect(14,82,90*this.comboT/2.2,4)}
-    ctx.fillStyle='#7f8dc4';ctx.font='700 11px '+FONT;ctx.textAlign='center';ctx.fillText('6+ = +1s   9+ = +2s   12+ = +3s   7+ bomb   10+ blast',W/2,H-16);
+    ctx.fillStyle='#7f8dc4';ctx.font='700 11px '+FONT;ctx.textAlign='center';ctx.fillText(this.moves===undefined?'6+ = +1s   9+ = +2s   12+ = +3s   7+ bomb   10+ blast':'12+ = free tap   7+ bomb   10+ blast',W/2,H-16);
   }
 };
+/* Bubble Blitz, second mode: a set number of taps, no clock */
+const BMV=[40,36,32,30,28,26,24];
+const BM=Object.assign(Object.create(BB),{
+  name:'Blitz Moves',key:'bm',icon:'\u{1F3AF}',tag:'No clock, every tap counts',
+  how:'Same board as Bubble Blitz, but there is no clock.<br>You have a set number of taps. Each pop uses one.<br>Pop 12 or more in one go and that tap is free.<br>Plan big groups and chain them for the best score.',
+  init(){BB.init.call(this);this.maxMoves=this.moves=BMV[this.level];this.time=this.maxTime=1},
+  down(x,y){if(this.moves>0)BB.down.call(this,x,y)},
+  bonus(b,cx,cy){const m=b>=3&&this.lastV<7?1:0;if(!m)return;this.moves+=m;this.maxMoves=Math.max(this.maxMoves,this.moves);floatText(cx,cy-24,'+'+m+(m>1?' moves':' move'),'#a78bfa')},
+  used(){this.moves--;if(this.moves<=0)setTimeout(()=>{if(cur===this&&state==='play')finish('Out of moves!')},500)},
+});
 
 /* ================= GAME 4: GEM CLASH (vs computer) ================= */
 const GR=12,GCOLS=7,DIRS=[[-1,0],[0,1],[1,0],[0,-1]];
@@ -1449,7 +1489,7 @@ const WG={
 };
 
 /* ================= app shell ================= */
-const GAMES=[BP,BW,BB,GC,GM,WG];
+const GAMES=[BP,BW,BB,BM,GC,GM,WG];
 try{for(const g of GAMES){const lv=localStorage.getItem('lv7_'+g.key);g.level=lv===null?3:Math.min(6,Math.max(0,+lv||0))}}catch(e){}
 let cur=null,state='menu',last=0;
 const ids=['menu','ready','paused','end'];
@@ -1483,6 +1523,8 @@ function finish(msg){
   if(state!=='play')return;
   state='over';const k='best_'+cur.key+'_'+cur.level,best=store.get(k),sc=cur.score,nb=sc>best;
   if(nb)store.set(k,sc);
+  if(cur.stage)msg+=' Reached stage '+cur.stage+'.';
+  if(nb&&sc>0&&window.PFX)setTimeout(()=>PFX.win(),650);
   $('et').textContent=msg;$('es').textContent=sc;$('eb').textContent=nb&&sc>0?'New best!':'Best: '+Math.max(best,sc);
   beep(nb?880:220,.4,'triangle',.1);
   setTimeout(()=>{if(state==='over')show('end')},650);
@@ -1523,5 +1565,6 @@ window.__wg={best:wBest,set:wSet,moves:wMoves,analyze:wAnalyze};window.__arcade=
 // offline storage is handled by the console (../sw.js)
 })();
 </script>
+<script src="../fx.js" data-game="bubble"></script>
 </body>
 </html>

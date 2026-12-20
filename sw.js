@@ -1,7 +1,7 @@
 // Offline support for the whole console. Every game is stored on the device at first open.
 importScripts('games.js');
 const CACHE = self.CONSOLE_CACHE;
-const ASSETS = ['./', './index.html', './games.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png']
+const ASSETS = ['./', './index.html', './games.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './favicon.png', './fx.js']
   .concat(...self.GAMES.map(g => ['./' + g.id + '/'].concat(g.files.map(f => './' + g.id + '/' + f))));
 
 self.addEventListener('install', e => {
