@@ -286,7 +286,7 @@ function fall(k, by, at) {
     for (const b of S.blds) if (b.o === k) { b.o = by; if (b.t === 'castle') { b.t = 'outpost'; b.hp = B.outpost.hp; } }
     for (const v of S.villages) if (v.o === k) v.o = by;
     S.kingdoms[by].gold += K.gold;
-    if (by === ME) S.captured++;
+    if (by === ME) { S.captured++; SFX.fanfare(); }
   } else { S.blds = S.blds.filter(b => b.o !== k); for (const v of S.villages) if (v.o === k) v.o = -1; }
   K.gold = 0;
   if (S.mp) {
@@ -534,6 +534,7 @@ function banditTurn() {
 // ---------- turn flow ----------
 function endTurn(auto) {
   if (S.over) return;
+  if (!auto) SFX.turn();
   events = []; sel = null; selInfo = null;
   if (auto) aiTurn(0);
   towers(0);
@@ -549,7 +550,7 @@ function endTurn(auto) {
 // ---------- online rounds: every kingdom acts in the same 45 second round ----------
 const ROUND_MS = 45000;
 function endRound() {
-  events = [];
+  events = []; SFX.turn();
   for (let k = 0; k < S.kingdoms.length; k++) if (S.kingdoms[k].alive) visFor(k);
   const away = k => isHuman(k) && NET && NET.away(k);
   for (let k = 0; k < S.kingdoms.length && !S.over; k++) if (S.kingdoms[k].alive && (!isHuman(k) || away(k))) aiTurn(k);
@@ -581,8 +582,29 @@ function applyAct(k, a) {
   if (t === 'cup') return upCastle(k);
   return false;
 }
+// sounds, through the console's shared player (respects the Sound switch)
+const SFX = {
+  t(f, at, d, v, type, slide) { if (window.PFX) PFX.tone(f, at, d, v, type, slide); },
+  step() { this.t(180, 0, .07, .05, 'triangle', 120); this.t(170, .12, .07, .05, 'triangle', 110); },
+  hit(big) { this.t(900, 0, .12, .05, 'sawtooth', 300); this.t(big ? 90 : 140, .03, big ? .35 : .2, .08, 'triangle', 50); },
+  shot() { this.t(700, 0, .18, .04, 'sine', 1400); this.t(150, .35, .18, .06, 'triangle', 60); },
+  build() { [0, .13, .26].forEach(at => this.t(240, at, .08, .07, 'square', 160)); },
+  horn() { this.t(330, 0, .25, .06, 'triangle'); this.t(440, .2, .35, .06, 'triangle'); },
+  chime() { [784, 988, 1319].forEach((f, i) => this.t(f, i * .08, .3, .05, 'sine')); },
+  fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.t(f, i * .11, .28, .07, 'triangle')); },
+  bad() { this.t(200, 0, .14, .03, 'square', 150); },
+  turn() { this.t(196, 0, .5, .05, 'sine'); this.t(294, .06, .5, .04, 'sine'); },
+  tick() { this.t(1200, 0, .04, .03, 'triangle'); },
+};
 // what the player sees after their own action lands
 function afterAct(k, a, ok) {
+  if (k === ME) {
+    if (!ok) SFX.bad();
+    else { const t = a[0];
+      if (t === 'mv') SFX.step();
+      else if (t === 'atk') { const u = S.units.find(q => q.id === a[1]); if (u && U[u.t].rng > 1) SFX.shot(); else SFX.hit(u && (u.t === 'knight' || u.t === 'catapult')); }
+      else if (t === 'bld') SFX.build(); else if (t === 'trn') SFX.horn(); else if (t === 'res') SFX.chime(); else if (t === 'cup') SFX.fanfare(); }
+  }
   if (k !== ME) { if (ok) { hud(); if (sel) { if (sel.k === 'unit' && !S.units.some(q => q.id === sel.id)) select(null); else select(sel); } req(); } return; }
   if (!ok) { if (a[0] === 'trn') toast('No room next to the building'); select(sel); return; }
   save(); hud();
@@ -624,6 +646,7 @@ function calcSel(u) {
   return { reach: R, targets: tg };
 }
 function select(s) {
+  if (s && (!sel || sel.k !== s.k || sel.id !== s.id)) SFX.tick();
   sel = s; selInfo = null;
   if (s && s.k === 'unit') { const u = S.units.find(q => q.id === s.id); if (u && u.o === ME && !paused()) selInfo = calcSel(u); }
   panel(); req();
@@ -709,6 +732,7 @@ function hud() {
 let toastT = 0;
 function toast(m) { const t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = 'none'; }, 2600); }
 function showOver() {
+  if (window.PFX) { if (S.over === 'win' || (S.mp && S.winner === ME)) PFX.win(); else PFX.sad(); }
   if (S.mp) {
     const w = S.kingdoms[S.winner];
     $('ovT').textContent = S.winner === ME ? 'The realm is yours' : w ? w.name + ' wins' : 'The game is over';

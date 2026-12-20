@@ -35,14 +35,22 @@
   let ac = null;
   const soundOn = () => get(KEY_SOUND, 'on') !== 'off';
   function ctx() {
-    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ac = new A(); }
-    if (ac.state === 'suspended') ac.resume();
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; try { ac = new A(); } catch (e) { return null; } }
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
     return ac;
   }
-  function tone(f, t0, dur, vol, type) {
+  /* iPhone only allows sound to start inside a tap: unlock on the first real touch, then keep it awake */
+  function unlock() {
+    const a = ctx(); if (!a) return;
+    try { const b = a.createBuffer(1, 1, 22050), s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start(0); } catch (e) {}
+  }
+  ['touchend', 'pointerup', 'click', 'keydown'].forEach(t => document.addEventListener(t, unlock, { capture: true, passive: true }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ac && ac.state !== 'running') ac.resume().catch(() => {}); });
+  function tone(f, t0, dur, vol, type, slide) {
+    if (!soundOn()) return;
     const a = ctx(); if (!a) return;
     const o = a.createOscillator(), g = a.createGain(), s = a.currentTime + t0;
-    o.type = type || 'sine'; o.frequency.setValueAtTime(f, s);
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, s); if (slide) o.frequency.exponentialRampToValueAtTime(slide, s + dur);
     g.gain.setValueAtTime(0.0001, s);
     g.gain.exponentialRampToValueAtTime(vol, s + 0.012);
     g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
@@ -95,7 +103,7 @@
   }, { passive: true, capture: true });
 
   window.PFX = {
-    buzz, tick, jingle, sad, confetti, win,
+    buzz, tick, jingle, sad, confetti, win, tone, ctx,
     get sound() { return soundOn(); },
     set sound(v) { set(KEY_SOUND, v ? 'on' : 'off'); },
     get haptics() { return get(KEY_BUZZ, 'on') !== 'off'; },

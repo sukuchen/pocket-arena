@@ -1,6 +1,6 @@
 // The list of games on the console. Used by the launcher page and by sw.js (offline storage).
 // To add a game: put it in its own folder, add an entry here listing every file it needs, and bump CONSOLE_CACHE.
-self.CONSOLE_CACHE = 'pocket-console-v22';
+self.CONSOLE_CACHE = 'pocket-console-v23';
 self.GAMES = [
   { id: 'arena', cat: 'adventure', name: 'Pocket Arena', tag: 'Arena brawler', color: '#3fa7ff', files: ['index.html', 'game.js'],
     desc: 'Fight in teams of three with bot teammates. Five modes, nine fighters, six cups, a boss at the end of each.' },
@@ -11,7 +11,7 @@ self.GAMES = [
   { id: 'siege', cat: 'adventure', name: 'Pocket Siege', tag: 'Castle defence', color: '#2f7ae5', files: ['index.html', 's3d.js'],
     desc: 'Hold your fort against a sea of red raiders. Collect gold, build towers and cannons, and lead your own army.' },
   { id: 'jewels', cat: 'quick', name: 'Jewel Burst', tag: 'Swap and burst', color: '#ec4899', files: ['index.html'],
-    desc: 'Swap jewels to line up three and burst every touching jewel of that colour. Bombs, lightning and prisms across Journey, Rush and Zen.' },
+    desc: 'Swap jewels to line up three or more. Longer lines and L shapes make bombs, lightning and prisms. Journey, Rush and Zen.' },
   { id: 'arcade', cat: 'quick', name: 'Arcade', tag: 'Twelve classics', color: '#ffcc33', files: ['index.html'],
     desc: 'Sudoku, Solitaire, Poker, Blackjack, Mastermind, Sliding Puzzle, Memory Match, 2048, Minesweeper, Snake, Brick Breaker and Connect Four.' },
   { id: 'bubble', cat: 'quick', name: 'Bubble Arcade', tag: 'Quick timed games', color: '#6ab7ff', files: ['index.html', 'icon-192.png'],

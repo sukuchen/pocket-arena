@@ -312,6 +312,8 @@ function bumpStreak(o){const t=dayKey(),y=new Date();y.setDate(y.getDate()-1);if
 const streakNow=o=>{const y=new Date();y.setDate(y.getDate()-1);return o&&(o.last===dayKey()||o.last===dayKey(y))?o.n:0};
 function dailyCard(parent,title,sub,done,fn){const d=new Date(),b=btn('',fn,parent,'daily'+(done?' done':''));const c=el('span','dd','',b);el('small','',MON[d.getMonth()].toUpperCase(),c);el('i','',d.getDate(),c);const t=el('span','','',b);el('b','',title,t);el('span','',sub,t);return b}
 const WINS=['All matched!','Solved!','Well done!','You made 2048!','You win!','Code cracked!','Field cleared!','You won the game!','Daily solved!','Daily cleared!'];
+const snd=(f,d,v,type,slide,at)=>{if(window.PFX)PFX.tone(f,at||0,d,v,type||'triangle',slide)};
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.disabled)snd(b.closest('#menu')?660:1100,.045,.035)},{capture:true,passive:true});
 const ARROWS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
 function modal(h,p,buttons){
  if(window.PFX){if(WINS.includes(h))PFX.win();else if(/^(Boom|Game over|No more moves|Out of|You are out)/.test(h))PFX.sad()}
@@ -1136,6 +1138,7 @@ function start(root){
   const before=a.slice(),old=score;
   for(let k=0;k<4;k++){const ix=line(d,k),[r,gain]=slideRow(ix.map(i=>a[i]));score+=gain;ix.forEach((i,j)=>a[i]=r[j])}
   if(a.join()===before.join())return;
+  if(score>old){const l=Math.log2(score-old);snd(300+l*60,.12,.06,'sine',450+l*80)}else snd(260,.05,.03,'sine',200);
   prev=[before,old];add();draw();
   if(!told&&a.includes(2048)){told=true;modal('You made 2048!','Keep going for a higher score.',[['Continue',null,true]])}
   else if(!canMove())modal('No more moves',`Score: ${score}`,[['New game',()=>start(root),true],['Undo last move',undo]]);
@@ -1223,8 +1226,8 @@ function start(root){
   if(queue.length)dir=queue.shift();
   const h=[s[0][0]+D[dir][0],s[0][1]+D[dir][1]],eat=h[0]===food[0]&&h[1]===food[1];
   const body=eat?s:s.slice(0,-1);
-  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||body.some(p=>p[0]===h[0]&&p[1]===h[1])){dead=true;modal('Game over',`Score: ${score}`,[['Play again',()=>start(root),true]]);return}
-  s.unshift(h);if(eat){score++;if(score>best){best=score;store('arc-snake',best)}drop()}else s.pop();
+  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||body.some(p=>p[0]===h[0]&&p[1]===h[1])){dead=true;snd(180,.35,.06,'sawtooth',60);modal('Game over',`Score: ${score}`,[['Play again',()=>start(root),true]]);return}
+  s.unshift(h);if(eat){score++;snd(660,.09,.06,'triangle',1000);if(score>best){best=score;store('arc-snake',best)}drop()}else s.pop();
   show();
  }
  function show(){
@@ -1264,11 +1267,11 @@ function start(root){
   ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
   if(ball.x<8){ball.x=8;ball.vx=Math.abs(ball.vx)}if(ball.x>W-8){ball.x=W-8;ball.vx=-Math.abs(ball.vx)}
   if(ball.y<8){ball.y=8;ball.vy=Math.abs(ball.vy)}
-  if(ball.vy>0&&ball.y>H-38&&ball.y<H-18&&Math.abs(ball.x-px)<PW/2+8){const v=Math.hypot(ball.vx,ball.vy),a=Math.max(-1,Math.min(1,(ball.x-px)/(PW/2)))*1.05;ball.vx=v*Math.sin(a);ball.vy=-v*Math.cos(a)}
+  if(ball.vy>0&&ball.y>H-38&&ball.y<H-18&&Math.abs(ball.x-px)<PW/2+8){const v=Math.hypot(ball.vx,ball.vy),a=Math.max(-1,Math.min(1,(ball.x-px)/(PW/2)))*1.05;ball.vx=v*Math.sin(a);ball.vy=-v*Math.cos(a);snd(330,.06,.05)}
   const i=bricks.findIndex(b=>ball.x>b.x-7&&ball.x<b.x+61&&ball.y>b.y-7&&ball.y<b.y+29);
-  if(i>=0){const b=bricks[i];if(ball.x<b.x||ball.x>b.x+54)ball.vx*=-1;else ball.vy*=-1;bricks.splice(i,1);score+=10;if(score>best){best=score;store('arc-brick',best)}
-   if(!bricks.length){level++;wall();reset()}}
-  if(ball.y>H+10){lives--;reset();if(!lives){over=true;modal('Game over',`Score: ${score}`,[['Play again',()=>start(root),true]])}}
+  if(i>=0){const b=bricks[i];if(ball.x<b.x||ball.x>b.x+54)ball.vx*=-1;else ball.vy*=-1;bricks.splice(i,1);score+=10;snd(520+b.r*70,.07,.05,'square');if(score>best){best=score;store('arc-brick',best)}
+   if(!bricks.length){level++;wall();reset();if(window.PFX)PFX.jingle()}}
+  if(ball.y>H+10){lives--;snd(220,.35,.05,'sawtooth',70);reset();if(!lives){over=true;modal('Game over',`Score: ${score}`,[['Play again',()=>start(root),true]])}}
  }
  function show(){
   c.fillStyle='#1b1740';c.fillRect(0,0,W,H);

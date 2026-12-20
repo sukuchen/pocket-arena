@@ -96,7 +96,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulat
   <div class="topbar"><a class="pill" href="../" style="color:#fff;text-decoration:none"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg>Console</a></div>
   <div class="logo">Jewel<br>Burst</div>
   <div class="hero" id="hero"></div>
-  <p class="sub">Swap two jewels to line up three. Every touching jewel of that colour bursts with them.</p>
+  <p class="sub">Swap two neighbouring jewels to line up three or more of a kind. Longer lines and L shapes make special jewels.</p>
   <div class="modes">
     <button class="mode" id="mJourney" style="--a:#ff6fb5;--b:#a21caf;--d:#5b0f63"><canvas></canvas><div><b>Journey</b><span>40 levels with goals and stars</span><em id="jInfo"></em></div></button>
     <button class="mode" id="mRush" style="--a:#ffb347;--b:#e2552d;--d:#7a2410"><canvas></canvas><div><b>Rush</b><span>90 seconds. Chase a high score</span><em id="rInfo"></em></div></button>
@@ -232,17 +232,7 @@ function drawJewel(g, j, x, y, sz, t) {
 }
 
 /* ---------- sound ---------- */
-let ac = null;
-function tone(f, d, type, v, slide) {
-  if (window.PFX && !PFX.sound) return;
-  try {
-    ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
-    const o = ac.createOscillator(), gn = ac.createGain(), t0 = ac.currentTime;
-    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + d);
-    gn.gain.setValueAtTime(.0001, t0); gn.gain.exponentialRampToValueAtTime(v || .06, t0 + .01); gn.gain.exponentialRampToValueAtTime(.0001, t0 + d);
-    o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + d + .03);
-  } catch (e) {}
-}
+function tone(f, d, type, v, slide) { if (window.PFX) PFX.tone(f, 0, d, v || .06, type || 'sine', slide); }
 const NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319];
 const sPop = (chain, n) => { const f = NOTES[Math.min(chain - 1, 7)]; tone(f, .2, 'triangle', .08); tone(f * 1.5, .26, 'sine', .04); if (n > 6) tone(f * 2, .3, 'sine', .03); };
 const sSwap = () => tone(320, .09, 'sine', .04, 520);
@@ -253,10 +243,10 @@ const buzz = ms => { if (window.PFX) PFX.buzz(ms); };
 /* ---------- levels ---------- */
 function levelDef(i) {
   const types = ['score', 'collect', 'gold'], t = types[(i - 1) % 3], tier = Math.floor((i - 1) / 3), nc = i <= 3 ? 5 : 6;
-  if (t === 'score') return { nc, moves: 20, goal: { t, n: nc === 5 ? 3000 : Math.round((2600 + tier * 110) / 100) * 100 } };
-  if (t === 'collect') return { nc, moves: 22, goal: { t, k: (i * 2 + 1) % nc, n: 18 + Math.round(tier * .9) } };
+  if (t === 'score') return { nc, moves: 20, goal: { t, n: nc === 5 ? 2200 : Math.round((1800 + tier * 80) / 100) * 100 } };
+  if (t === 'collect') return { nc, moves: 22, goal: { t, k: (i * 2 + 1) % nc, n: 15 + Math.round(tier * .7) } };
   const tiles = goldPattern(tier % 5).reduce((a, b) => a + b, 0);
-  return { nc, moves: 16 + Math.ceil(tiles * .55) - (tier >= 10 ? 1 : 0), goal: { t, p: tier % 5 } };
+  return { nc, moves: 21 + Math.ceil(tiles * .55) - (tier >= 10 ? 1 : 0), goal: { t, p: tier % 5 } };
 }
 function goldPattern(p) {
   const g = new Uint8Array(N * N);
@@ -353,6 +343,10 @@ function findMatches(pref) {
     r = e;
   }
   if (!any) return null;
+  /* only the straight lines burst; specials come from the shape of the lines */
+  const hl = new Uint8Array(N * N), vl = new Uint8Array(N * N);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N;) { const k = B[r][c] ? B[r][c].k : -9; let e = c + 1; while (k >= 0 && e < N && B[r][e] && B[r][e].k === k) e++; if (k >= 0 && e - c >= 3) for (let x = c; x < e; x++) hl[r * N + x] = e - c; c = e; }
+  for (let c = 0; c < N; c++) for (let r = 0; r < N;) { const k = B[r][c] ? B[r][c].k : -9; let e = r + 1; while (k >= 0 && e < N && B[e][c] && B[e][c].k === k) e++; if (k >= 0 && e - r >= 3) for (let y = r; y < e; y++) vl[y * N + c] = e - r; r = e; }
   const seen = new Uint8Array(N * N), set = new Set(), creates = []; let bonus = 0, biggest = 0;
   for (let i = 0; i < N * N; i++) {
     if (!run[i] || seen[i]) continue;
@@ -361,18 +355,20 @@ function findMatches(pref) {
       const x = st.pop(); grp.push(x); const r = x / N | 0, c = x % N;
       for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
         if (rr < 0 || rr >= N || cc < 0 || cc >= N) continue;
-        const y = rr * N + cc, j = B[rr][cc];
-        if (!seen[y] && j && j.k === k) { seen[y] = 1; st.push(y); }
+        const y = rr * N + cc;
+        if (!seen[y] && run[y] && B[rr][cc].k === k) { seen[y] = 1; st.push(y); }
       }
     }
     grp.forEach(x => set.add(x));
-    const n = grp.length; biggest = Math.max(biggest, n);
+    const n = grp.length, longest = Math.max(...grp.map(x => Math.max(hl[x], vl[x]))), cross = grp.filter(x => hl[x] && vl[x]);
+    biggest = Math.max(biggest, n);
     if (n > 3) bonus += (n - 3) * (n - 3) * 10;
-    const s = n >= 10 ? 3 : n >= 8 ? 2 : n >= 6 ? 1 : 0;
+    const s = longest >= 5 ? 3 : cross.length ? 1 : longest === 4 ? 2 : 0;
     if (s) {
       let pos = -1;
-      if (pref) for (const [r, c] of pref) { const x = r * N + c; if (grp.includes(x) && !B[r][c].s) { pos = x; break; } }
-      if (pos < 0) { const free = grp.filter(x => !at(x).s), rn = free.filter(x => run[x]), pool = rn.length ? rn : free; if (pool.length) pos = pool[pool.length >> 1]; }
+      if (s === 1 && !at(cross[0]).s) pos = cross[0];
+      if (pos < 0 && pref) for (const [r, c] of pref) { const x = r * N + c; if (grp.includes(x) && !B[r][c].s) { pos = x; break; } }
+      if (pos < 0) { const free = grp.filter(x => !at(x).s); if (free.length) pos = free[free.length >> 1]; }
       if (pos >= 0) creates.push({ i: pos, s, n });
     }
   }
@@ -488,7 +484,7 @@ function burst(m) {
     text(sx / n, sy / n, '+' + pts, 0);
     const words = ['', '', 'Nice!', 'Great!', 'Superb!', 'Brilliant!', 'Dazzling!'];
     if (G.chain >= 2) text(W / 2, W * .42, words[Math.min(G.chain, 6)] + ' x' + G.chain, 2);
-    else if (m.biggest >= 8) text(W / 2, W * .42, 'Huge burst!', 2);
+    else if (m.biggest >= 6) text(W / 2, W * .42, 'Huge burst!', 2);
   }
   if (G.mode === 'zen' && G.chain > (S.zenChain || 0)) { S.zenChain = G.chain; save(); }
   sPop(G.chain, n); buzz(n > 8 ? 25 : 10);
@@ -695,9 +691,9 @@ function paint(cvs, fn, px) { const d = DPR; cvs.width = cvs.height = px * d; co
 const hero = $('hero'); [0, 1, 2, 3, 4].forEach(k => { const c = document.createElement('canvas'); paint(c, (g, p) => g.drawImage(gem(k, Math.round(p * DPR)), 0, 0, p, p), 54); hero.appendChild(c); });
 const modeArt = [g => drawJewel(g, { k: 0, s: 1, id: 1 }, 30, 30, 50, 0), g => drawJewel(g, { k: 3, s: 2, id: 2 }, 30, 30, 50, .3), g => drawJewel(g, { k: -1, s: 3, id: 3 }, 30, 30, 50, .6)];
 document.querySelectorAll('.mode canvas').forEach((c, i) => paint(c, modeArt[i], 60));
-[[{ k: 1, s: 1, id: 4 }, '<b>Bomb.</b> Burst 6 or 7 together. Blasts every jewel around it.'],
- [{ k: 2, s: 2, id: 5 }, '<b>Lightning.</b> Burst 8 or 9 together. Clears its whole row and column.'],
- [{ k: -1, s: 3, id: 6 }, '<b>Prism.</b> Burst 10 or more. Swap it with any jewel to clear that colour.'],
+[[{ k: 1, s: 1, id: 4 }, '<b>Bomb.</b> Make an L or T shape. Blasts every jewel around it.'],
+ [{ k: 2, s: 2, id: 5 }, '<b>Lightning.</b> Line up 4. Clears its whole row and column.'],
+ [{ k: -1, s: 3, id: 6 }, '<b>Prism.</b> Line up 5. Swap it with any jewel to clear that colour.'],
  [{ k: 4, s: 0, id: 7 }, '<b>Combos.</b> Swap two specials together for a bigger blast.']].forEach(([j, h]) => {
   const d = document.createElement('div'), c = document.createElement('canvas'); paint(c, g => drawJewel(g, j, 21, 21, 36, 0), 42);
   d.appendChild(c); const s = document.createElement('span'); s.innerHTML = h; d.appendChild(s); $('legend').appendChild(d);
