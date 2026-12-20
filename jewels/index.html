@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a1040">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="manifest" href="../manifest.webmanifest">
+<title>Jewel Burst</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#120a30;color:#fff;font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,"Avenir Next",Roboto,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+body{background:radial-gradient(120% 70% at 50% -10%,#5b2a9e 0%,#2a1268 40%,#120a30 100%) fixed;
+ padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+.hide{display:none!important}
+.screen{max-width:760px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:14px;min-height:100%}
+.topbar{width:100%;display:flex;align-items:center;gap:10px}
+.pill{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:9px 15px;font-weight:800;font-size:15px;display:flex;align-items:center;gap:6px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.pill:active{transform:scale(.95)}
+.pill svg{width:16px;height:16px;fill:currentColor}
+.grow{flex:1}
+.logo{font-size:clamp(42px,12vw,72px);font-weight:900;letter-spacing:-1px;line-height:.95;text-align:center;margin-top:10px;
+ background:linear-gradient(180deg,#fff 10%,#ffd0f0 55%,#ff7ac6 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 #6b1f8f) drop-shadow(0 12px 24px rgba(0,0,0,.4))}
+.hero{display:flex;gap:6px;justify-content:center;margin-top:4px}
+.hero canvas{width:54px;height:54px;animation:bob 2.4s ease-in-out infinite}
+.hero canvas:nth-child(2){animation-delay:.2s}.hero canvas:nth-child(3){animation-delay:.4s}.hero canvas:nth-child(4){animation-delay:.6s}.hero canvas:nth-child(5){animation-delay:.8s}
+@keyframes bob{50%{transform:translateY(-7px) rotate(6deg)}}
+.sub{text-align:center;color:#e3d4ff;font-size:16px;line-height:1.4;max-width:460px}
+.modes{width:100%;display:grid;gap:12px}
+.mode{display:flex;align-items:center;gap:14px;text-align:left;padding:14px 16px;border-radius:24px;background:linear-gradient(120deg,var(--a),var(--b));box-shadow:0 6px 0 var(--d),0 14px 30px rgba(0,0,0,.35);position:relative;overflow:hidden}
+.mode::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.25) 50%,transparent 65%);transform:translateX(-100%);animation:shine 5s ease-in-out infinite}
+.mode:nth-child(2)::after{animation-delay:1.2s}.mode:nth-child(3)::after{animation-delay:2.4s}
+@keyframes shine{30%,100%{transform:translateX(100%)}}
+.mode:active{transform:translateY(3px);box-shadow:0 3px 0 var(--d)}
+.mode canvas{width:60px;height:60px;flex:none;background:rgba(255,255,255,.2);border-radius:18px}
+.mode b{display:block;font-size:24px;font-weight:900}
+.mode span{display:block;font-size:14px;font-weight:600;opacity:.9}
+.mode em{display:block;font-style:normal;font-size:13px;font-weight:800;margin-top:3px;color:#fff6c2}
+.legend{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:22px;padding:14px 16px;display:grid;gap:10px}
+.legend h4{font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:#cdb8ff}
+.legend div{display:flex;align-items:center;gap:12px;font-size:14.5px;line-height:1.35;color:#efe6ff}
+.legend canvas{width:42px;height:42px;flex:none}
+.legend b{color:#fff}
+/* levels */
+.lvgrid{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.lv{aspect-ratio:1;border-radius:18px;background:linear-gradient(160deg,#7c3aed,#4c1d95);box-shadow:0 5px 0 #2e1065;font-size:22px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.lv small{font-size:11px;letter-spacing:1px;color:#ffd36b}
+.lv.done{background:linear-gradient(160deg,#ec4899,#9d174d);box-shadow:0 5px 0 #5f0f30}
+.lv.lock{background:rgba(255,255,255,.06);box-shadow:none;color:rgba(255,255,255,.3)}
+.lv.next{outline:3px solid #ffd36b;outline-offset:2px;animation:glow 1.6s ease-in-out infinite}
+@keyframes glow{50%{outline-color:rgba(255,211,107,.3)}}
+.h2{font-size:28px;font-weight:900}
+/* game */
+#game{gap:8px}
+.hud{width:100%;display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:8px}
+.stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:7px 10px;text-align:center;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.stat small{font-size:10.5px;font-weight:900;letter-spacing:1.2px;text-transform:uppercase;color:#cdb8ff}
+.stat b{font-size:22px;font-weight:900;line-height:1.15}
+.goal b{display:flex;align-items:center;justify-content:center;gap:6px;font-size:19px;white-space:nowrap}
+.goal img{width:26px;height:26px}
+.goal i{display:inline-block;width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#fff1b0,#f5b301 60%,#a86b00);box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.bar{width:100%;height:8px;border-radius:9px;background:rgba(255,255,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#ff7ac6,#ffd36b);transition:width .3s}
+#cv{display:block;touch-action:none;border-radius:22px}
+.tip{min-height:20px;font-size:14px;color:#d9c8ff;text-align:center}
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(10,4,30,.7);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.box{width:100%;max-width:400px;background:linear-gradient(170deg,#3b1d7a,#20104a);border:1px solid rgba(255,255,255,.2);border-radius:30px;padding:24px 20px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6);animation:pop .3s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.box h3{font-size:30px;font-weight:900;margin-bottom:6px}
+.box p{font-size:16px;line-height:1.45;color:#e7dcff;margin:8px 0 18px}
+#stars{display:flex;justify-content:center;gap:8px;font-size:0}
+#stars svg{width:54px;height:54px;fill:rgba(255,255,255,.15);transform:scale(.4);opacity:0;animation:star .45s cubic-bezier(.2,1.8,.4,1) forwards}
+#stars svg.on{fill:#ffd36b;filter:drop-shadow(0 0 10px rgba(255,211,107,.8))}
+#stars svg:nth-child(2){animation-delay:.18s;transform:scale(.4) translateY(-8px)}#stars svg:nth-child(3){animation-delay:.36s}
+@keyframes star{to{transform:scale(1);opacity:1}}
+#mb{display:grid;gap:10px}
+.btn{min-height:54px;border-radius:18px;font-size:19px;font-weight:900;background:rgba(255,255,255,.12)}
+.btn.main{background:linear-gradient(180deg,#ff8ad0,#e0408f);box-shadow:0 5px 0 #8f1d58}
+.btn:active{transform:translateY(2px)}
+@media (orientation:landscape) and (min-width:820px){
+ #game{max-width:1100px;display:grid;grid-template-columns:300px auto;grid-template-rows:auto auto auto 1fr;align-content:start;grid-template-areas:"top top" "hud cv" "bar cv" "tip cv";align-items:start;justify-content:center;column-gap:22px}
+ #game .topbar{grid-area:top}#game .hud{grid-area:hud;grid-template-columns:1fr;width:300px}#game .bar{grid-area:bar;width:300px}#game .tip{grid-area:tip;width:300px}#cv{grid-area:cv}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<div id="menu" class="screen">
+  <div class="topbar"><a class="pill" href="../" style="color:#fff;text-decoration:none"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg>Console</a></div>
+  <div class="logo">Jewel<br>Burst</div>
+  <div class="hero" id="hero"></div>
+  <p class="sub">Swap two jewels to line up three. Every touching jewel of that colour bursts with them.</p>
+  <div class="modes">
+    <button class="mode" id="mJourney" style="--a:#ff6fb5;--b:#a21caf;--d:#5b0f63"><canvas></canvas><div><b>Journey</b><span>40 levels with goals and stars</span><em id="jInfo"></em></div></button>
+    <button class="mode" id="mRush" style="--a:#ffb347;--b:#e2552d;--d:#7a2410"><canvas></canvas><div><b>Rush</b><span>90 seconds. Chase a high score</span><em id="rInfo"></em></div></button>
+    <button class="mode" id="mZen" style="--a:#5eead4;--b:#0e7490;--d:#083b4a"><canvas></canvas><div><b>Zen</b><span>No clock, no limit. Saves as you play</span><em id="zInfo"></em></div></button>
+  </div>
+  <div class="legend" id="legend">
+    <h4>Special jewels</h4>
+  </div>
+</div>
+
+<div id="levels" class="screen hide">
+  <div class="topbar"><button class="pill" id="lvBack"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg>Back</button><div class="grow"></div><div class="pill" id="starTotal"></div></div>
+  <div class="h2">Journey</div>
+  <div class="lvgrid" id="lvgrid"></div>
+</div>
+
+<div id="game" class="screen hide">
+  <div class="topbar"><button class="pill" id="gBack"><svg viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.8-1.8L11.1 12l6.2-6.2z"/></svg>Menu</button><div class="grow" id="gTitle" style="text-align:center;font-weight:900;font-size:18px"></div><button class="pill" id="hintBtn">Hint</button></div>
+  <div class="hud">
+    <div class="stat"><small>Score</small><b id="hScore">0</b></div>
+    <div class="stat goal"><small id="gL">Goal</small><b id="hGoal"></b></div>
+    <div class="stat"><small id="hLeftL">Moves</small><b id="hLeft">0</b></div>
+  </div>
+  <div class="bar"><i id="bar"></i></div>
+  <canvas id="cv"></canvas>
+  <div class="tip" id="tip"></div>
+</div>
+
+<div id="modal" class="hide"><div class="box"><div id="stars"></div><h3 id="mh"></h3><p id="mp"></p><div id="mb"></div></div></div>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const N = 8, SAVE = 'pocketJewelsSave1', LEVELS = 40;
+let S = (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch (e) { return {}; } })();
+S.un = S.un || 1; S.stars = S.stars || {}; S.rush = S.rush || 0;
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} };
+const DPR = Math.min(3, window.devicePixelRatio || 1);
+const fmt = n => n.toLocaleString('en');
+
+/* ---------- jewel art ---------- */
+const COL = [
+  { n: 'ruby', a: '#ff8aa5', b: '#e11d48', c: '#5c0618' },
+  { n: 'amber', a: '#ffe79a', b: '#f59e0b', c: '#6b3a00' },
+  { n: 'emerald', a: '#8ff7c0', b: '#10b981', c: '#03402a' },
+  { n: 'sapphire', a: '#9ad3ff', b: '#2563eb', c: '#0a1f5c' },
+  { n: 'amethyst', a: '#e6c2ff', b: '#9333ea', c: '#36085c' },
+  { n: 'pearl', a: '#ffffff', b: '#d6dbe8', c: '#5b6478' },
+];
+const poly = (n, r, rot) => [...Array(n)].map((_, i) => { const a = rot + Math.PI * 2 * i / n; return [Math.cos(a) * r, Math.sin(a) * r]; });
+const SHAPES = [
+  [[-.56, -.74], [.56, -.74], [.96, -.2], [0, .96], [-.96, -.2]],
+  poly(6, .93, -Math.PI / 2),
+  [[-.42, -.9], [.42, -.9], [.74, -.58], [.74, .58], [.42, .9], [-.42, .9], [-.74, .58], [-.74, -.58]],
+  poly(12, .9, 0),
+  [[0, -.96], [.94, .76], [-.94, .76]],
+  null,
+];
+function star4(g, x, y, s) {
+  g.beginPath();
+  for (let i = 0; i < 8; i++) { const a = Math.PI / 4 * i - Math.PI / 2, r = i % 2 ? s * .28 : s; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  g.closePath(); g.fill();
+}
+const cache = {};
+function gem(k, px) {
+  const key = k + '_' + px; if (cache[key]) return cache[key];
+  const c = document.createElement('canvas'); c.width = c.height = px;
+  const g = c.getContext('2d'), r = px * .42, C = COL[k];
+  g.translate(px / 2, px / 2);
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, r * .98, r * .7, r * .14, 0, 0, 7); g.fill();
+  if (!SHAPES[k]) {
+    const gr = g.createRadialGradient(-r * .35, -r * .4, r * .05, 0, 0, r * .9);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(.45, C.b); gr.addColorStop(1, C.c);
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r * .86, 0, 7); g.fill();
+    const ir = g.createLinearGradient(-r, r, r, -r);
+    ir.addColorStop(0, 'rgba(255,150,215,.35)'); ir.addColorStop(.5, 'rgba(140,215,255,.25)'); ir.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = ir; g.fill();
+    g.strokeStyle = 'rgba(70,78,100,.8)'; g.lineWidth = Math.max(1, r * .06); g.stroke();
+  } else {
+    const P = SHAPES[k].map(([x, y]) => [x * r, y * r]), Q = SHAPES[k].map(([x, y]) => [x * r * .5, (y * .5 - .07) * r]);
+    const path = pts => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+    const gr = g.createLinearGradient(-r, -r, r, r);
+    gr.addColorStop(0, C.a); gr.addColorStop(.5, C.b); gr.addColorStop(1, C.c);
+    path(P); g.fillStyle = gr; g.fill();
+    for (let i = 0; i < P.length; i++) {
+      const j = (i + 1) % P.length;
+      g.beginPath(); g.moveTo(...P[i]); g.lineTo(...P[j]); g.lineTo(...Q[j]); g.lineTo(...Q[i]); g.closePath();
+      const ang = Math.atan2(P[i][1] + P[j][1], P[i][0] + P[j][0]), l = Math.cos(ang + 2.356);
+      g.fillStyle = l > 0 ? `rgba(255,255,255,${.32 * l})` : `rgba(0,0,0,${.32 * -l})`; g.fill();
+    }
+    const tg = g.createLinearGradient(-r * .5, -r * .6, r * .4, r * .5);
+    tg.addColorStop(0, 'rgba(255,255,255,.85)'); tg.addColorStop(1, C.b);
+    path(Q); g.globalAlpha = .9; g.fillStyle = tg; g.fill(); g.globalAlpha = 1;
+    path(P); g.strokeStyle = C.c; g.lineJoin = 'round'; g.lineWidth = Math.max(1, r * .07); g.stroke();
+  }
+  g.fillStyle = 'rgba(255,255,255,.95)'; star4(g, -r * .36, -r * .42, r * .2);
+  cache[key] = c; return c;
+}
+function drawJewel(g, j, x, y, sz, t) {
+  const r = sz * .42;
+  if (j.s === 3) {
+    const pr = g.createRadialGradient(x, y, r * .2, x, y, r * 1.3);
+    pr.addColorStop(0, 'rgba(255,255,255,.55)'); pr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = pr; g.beginPath(); g.arc(x, y, r * 1.3, 0, 7); g.fill();
+    let fill;
+    if (g.createConicGradient) { fill = g.createConicGradient(t * 2, x, y); ['#ff5d8f', '#ffd36b', '#5eead4', '#7aa7ff', '#c084fc', '#ff5d8f'].forEach((c, i) => fill.addColorStop(i / 5, c)); }
+    else { fill = g.createLinearGradient(x - r, y - r, x + r, y + r); ['#ff5d8f', '#ffd36b', '#5eead4', '#7aa7ff', '#c084fc'].forEach((c, i) => fill.addColorStop(i / 4, c)); }
+    g.fillStyle = fill; g.beginPath(); g.arc(x, y, r * .86, 0, 7); g.fill();
+    const sh = g.createRadialGradient(x - r * .3, y - r * .35, r * .05, x, y, r * .9);
+    sh.addColorStop(0, 'rgba(255,255,255,.9)'); sh.addColorStop(.35, 'rgba(255,255,255,.15)'); sh.addColorStop(1, 'rgba(40,0,80,.35)');
+    g.fillStyle = sh; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = Math.max(1, r * .08); g.stroke();
+    g.fillStyle = '#fff'; star4(g, x + Math.cos(t * 3) * r * .55, y + Math.sin(t * 3) * r * .55, r * .22 * (1 + .3 * Math.sin(t * 9)));
+    return;
+  }
+  if (j.s === 1 || j.s === 2) {
+    const p = .5 + .5 * Math.sin(t * 6 + j.id), au = g.createRadialGradient(x, y, r * .4, x, y, r * 1.35);
+    au.addColorStop(0, j.s === 1 ? `rgba(255,170,60,${.55 + .3 * p})` : `rgba(140,230,255,${.55 + .3 * p})`); au.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = au; g.beginPath(); g.arc(x, y, r * 1.35, 0, 7); g.fill();
+  }
+  g.drawImage(gem(j.k, Math.round(sz * DPR)), x - sz / 2, y - sz / 2, sz, sz);
+  if (j.s === 1) {
+    g.save(); g.translate(x, y); g.rotate(t * 1.5);
+    g.strokeStyle = 'rgba(255,248,220,.95)'; g.lineWidth = Math.max(1.5, sz * .055); g.setLineDash([sz * .09, sz * .07]);
+    g.beginPath(); g.arc(0, 0, r * .98, 0, 7); g.stroke(); g.restore();
+    g.fillStyle = '#fff6c2'; star4(g, x + r * .62, y - r * .62, r * .32 * (1 + .25 * Math.sin(t * 12)));
+  } else if (j.s === 2) {
+    const a = .55 + .35 * Math.sin(t * 7 + j.id);
+    g.fillStyle = `rgba(255,255,255,${a})`;
+    g.fillRect(x - r * 1.05, y - sz * .035, r * 2.1, sz * .07); g.fillRect(x - sz * .035, y - r * 1.05, sz * .07, r * 2.1);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, sz * .07, 0, 7); g.fill();
+  }
+}
+
+/* ---------- sound ---------- */
+let ac = null;
+function tone(f, d, type, v, slide) {
+  if (window.PFX && !PFX.sound) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), gn = ac.createGain(), t0 = ac.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + d);
+    gn.gain.setValueAtTime(.0001, t0); gn.gain.exponentialRampToValueAtTime(v || .06, t0 + .01); gn.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+    o.connect(gn); gn.connect(ac.destination); o.start(t0); o.stop(t0 + d + .03);
+  } catch (e) {}
+}
+const NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+const sPop = (chain, n) => { const f = NOTES[Math.min(chain - 1, 7)]; tone(f, .2, 'triangle', .08); tone(f * 1.5, .26, 'sine', .04); if (n > 6) tone(f * 2, .3, 'sine', .03); };
+const sSwap = () => tone(320, .09, 'sine', .04, 520);
+const sBad = () => tone(190, .14, 'square', .025, 150);
+const sBoom = () => { tone(110, .4, 'sawtooth', .06, 40); tone(1400, .3, 'sine', .04, 2600); };
+const buzz = ms => { if (window.PFX) PFX.buzz(ms); };
+
+/* ---------- levels ---------- */
+function levelDef(i) {
+  const types = ['score', 'collect', 'gold'], t = types[(i - 1) % 3], tier = Math.floor((i - 1) / 3), nc = i <= 3 ? 5 : 6;
+  if (t === 'score') return { nc, moves: 20, goal: { t, n: nc === 5 ? 3000 : Math.round((2600 + tier * 110) / 100) * 100 } };
+  if (t === 'collect') return { nc, moves: 22, goal: { t, k: (i * 2 + 1) % nc, n: 18 + Math.round(tier * .9) } };
+  const tiles = goldPattern(tier % 5).reduce((a, b) => a + b, 0);
+  return { nc, moves: 16 + Math.ceil(tiles * .55) - (tier >= 10 ? 1 : 0), goal: { t, p: tier % 5 } };
+}
+function goldPattern(p) {
+  const g = new Uint8Array(N * N);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    let on = false;
+    if (p === 0) on = r >= 2 && r <= 5 && c >= 2 && c <= 5;
+    if (p === 1) on = (r === 2 || r === 5) || (c === 3 || c === 4) && r >= 1 && r <= 6;
+    if (p === 2) on = (r === 1 || r === 6) && c >= 1 && c <= 6 || (c === 1 || c === 6) && r >= 1 && r <= 6;
+    if (p === 3) on = Math.abs(r - 3.5) + Math.abs(c - 3.5) <= 3;
+    if (p === 4) on = r >= 1 && r <= 6 && c >= 1 && c <= 6 && (r + c) % 2 === 0;
+    g[r * N + c] = on ? 1 : 0;
+  }
+  return g;
+}
+
+/* ---------- game state ---------- */
+let G = null, B = [], phase = 'none', uid = 0, CS = 60, W = 480, T = 0, idle = 0;
+const fx = { parts: [], rings: [], beams: [], texts: [], dying: [], shake: 0, flash: 0 };
+const cv = $('cv'), ctx = cv.getContext('2d');
+const mk = (k, s) => ({ k, s: s || 0, x: 0, y: 0, vy: 0, sq: 0, sw: false, id: ++uid, glow: 0 });
+const rcol = () => Math.random() * G.nc | 0;
+const at = i => B[i / N | 0][i % N];
+
+function newBoard() {
+  for (let tries = 0; tries < 50; tries++) {
+    B = [...Array(N)].map(() => Array(N).fill(null));
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+      let k;
+      do { k = rcol(); } while ((c >= 2 && B[r][c - 1].k === k && B[r][c - 2].k === k) || (r >= 2 && B[r - 1][c].k === k && B[r - 2][c].k === k));
+      const j = mk(k); j.x = c; j.y = r - N - 1 - (N - r) * .35; B[r][c] = j;
+    }
+    if (findMove()) return;
+  }
+}
+
+function start(mode, lv) {
+  closeModal();
+  const d = mode === 'journey' ? levelDef(lv) : { nc: 6, moves: 0, goal: null };
+  G = { mode, lv, nc: d.nc, moves: d.moves, total: d.moves, goal: d.goal, score: 0, chain: 0, col: [0, 0, 0, 0, 0, 0],
+    gold: d.goal && d.goal.t === 'gold' ? goldPattern(d.goal.p) : new Uint8Array(N * N), time: 90, over: false, sel: null, hint: null, sw: null, made: 0 };
+  fx.parts = []; fx.rings = []; fx.beams = []; fx.texts = []; fx.dying = [];
+  if (mode === 'zen' && S.zen && S.zen.b) {
+    G.score = S.zen.score || 0; G.made = S.zen.made || 0;
+    B = [...Array(N)].map((_, r) => [...Array(N)].map((_, c) => { const v = S.zen.b[r * N + c]; const j = mk(v[0], v[1]); j.x = c; j.y = r - N - 1 - (N - r) * .35; return j; }));
+    if (!findMove()) newBoard();
+  } else newBoard();
+  $('gTitle').textContent = mode === 'journey' ? 'Level ' + lv : mode === 'rush' ? 'Rush' : 'Zen';
+  $('hintBtn').classList.toggle('hide', mode === 'rush');
+  $('tip').textContent = mode === 'journey' ? goalText() : mode === 'rush' ? 'Burst as much as you can in 90 seconds.' : 'Take your time. Your board is saved.';
+  show('game'); layout(); phase = 'intro'; idle = 0; hud();
+}
+function goalText() {
+  const g = G.goal;
+  if (g.t === 'score') return 'Reach ' + fmt(g.n) + ' points in ' + G.total + ' moves.';
+  if (g.t === 'collect') return 'Burst ' + g.n + ' ' + COL[g.k].n + ' jewels in ' + G.total + ' moves.';
+  return 'Clear every gold tile by bursting the jewels on top. ' + G.total + ' moves.';
+}
+const goldLeft = () => G.gold.reduce((a, b) => a + b, 0);
+function goalMet() {
+  const g = G.goal; if (!g) return false;
+  if (g.t === 'score') return G.score >= g.n;
+  if (g.t === 'collect') return G.col[g.k] >= g.n;
+  return goldLeft() === 0;
+}
+let gemURL = {};
+function hud() {
+  $('hScore').textContent = fmt(G.score);
+  const gl = $('hGoal'), bar = $('bar');
+  if (G.mode === 'journey') {
+    const g = G.goal; $('gL').textContent = 'Goal'; $('hLeftL').textContent = 'Moves'; $('hLeft').textContent = G.moves;
+    if (g.t === 'score') { gl.textContent = fmt(g.n); bar.style.width = Math.min(100, G.score / g.n * 100) + '%'; }
+    else if (g.t === 'collect') { gemURL[g.k] = gemURL[g.k] || gem(g.k, 64).toDataURL(); gl.innerHTML = '<img src="' + gemURL[g.k] + '" alt="">' + Math.min(G.col[g.k], g.n) + ' / ' + g.n; bar.style.width = Math.min(100, G.col[g.k] / g.n * 100) + '%'; }
+    else { const tot = goldPattern(g.p).reduce((a, b) => a + b, 0), left = goldLeft(); gl.innerHTML = '<i></i>' + left + ' left'; bar.style.width = ((tot - left) / tot * 100) + '%'; }
+  } else if (G.mode === 'rush') {
+    $('gL').textContent = 'Best'; gl.textContent = fmt(S.rush); $('hLeftL').textContent = 'Time'; $('hLeft').textContent = Math.ceil(G.time); bar.style.width = (G.time / 90 * 100) + '%';
+  } else {
+    $('gL').textContent = 'Best chain'; gl.textContent = (S.zenChain || 0) + 'x'; $('hLeftL').textContent = 'Moves'; $('hLeft').textContent = G.made; bar.style.width = '0%';
+  }
+}
+
+/* ---------- matching ---------- */
+function findMatches(pref) {
+  const run = new Uint8Array(N * N); let any = false;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N;) {
+    const j = B[r][c], k = j ? j.k : -9; let e = c + 1;
+    while (k >= 0 && e < N && B[r][e] && B[r][e].k === k) e++;
+    if (k >= 0 && e - c >= 3) { for (let x = c; x < e; x++) run[r * N + x] = 1; any = true; }
+    c = e;
+  }
+  for (let c = 0; c < N; c++) for (let r = 0; r < N;) {
+    const j = B[r][c], k = j ? j.k : -9; let e = r + 1;
+    while (k >= 0 && e < N && B[e][c] && B[e][c].k === k) e++;
+    if (k >= 0 && e - r >= 3) { for (let y = r; y < e; y++) run[y * N + c] = 1; any = true; }
+    r = e;
+  }
+  if (!any) return null;
+  const seen = new Uint8Array(N * N), set = new Set(), creates = []; let bonus = 0, biggest = 0;
+  for (let i = 0; i < N * N; i++) {
+    if (!run[i] || seen[i]) continue;
+    const k = at(i).k, grp = [], st = [i]; seen[i] = 1;
+    while (st.length) {
+      const x = st.pop(); grp.push(x); const r = x / N | 0, c = x % N;
+      for (const [rr, cc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+        if (rr < 0 || rr >= N || cc < 0 || cc >= N) continue;
+        const y = rr * N + cc, j = B[rr][cc];
+        if (!seen[y] && j && j.k === k) { seen[y] = 1; st.push(y); }
+      }
+    }
+    grp.forEach(x => set.add(x));
+    const n = grp.length; biggest = Math.max(biggest, n);
+    if (n > 3) bonus += (n - 3) * (n - 3) * 10;
+    const s = n >= 10 ? 3 : n >= 8 ? 2 : n >= 6 ? 1 : 0;
+    if (s) {
+      let pos = -1;
+      if (pref) for (const [r, c] of pref) { const x = r * N + c; if (grp.includes(x) && !B[r][c].s) { pos = x; break; } }
+      if (pos < 0) { const free = grp.filter(x => !at(x).s), rn = free.filter(x => run[x]), pool = rn.length ? rn : free; if (pool.length) pos = pool[pool.length >> 1]; }
+      if (pos >= 0) creates.push({ i: pos, s, n });
+    }
+  }
+  return { set, creates, bonus, biggest };
+}
+function lineAt(r, c) {
+  const k = B[r][c].k; if (k < 0) return false;
+  let h = 1; for (let x = c - 1; x >= 0 && B[r][x] && B[r][x].k === k; x--) h++; for (let x = c + 1; x < N && B[r][x] && B[r][x].k === k; x++) h++;
+  if (h >= 3) return true;
+  let v = 1; for (let y = r - 1; y >= 0 && B[y][c] && B[y][c].k === k; y--) v++; for (let y = r + 1; y < N && B[y][c] && B[y][c].k === k; y++) v++;
+  return v >= 3;
+}
+function findMove() {
+  const moves = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) for (const [dr, dc] of [[0, 1], [1, 0]]) {
+    const r2 = r + dr, c2 = c + dc; if (r2 >= N || c2 >= N) continue;
+    const a = B[r][c], b = B[r2][c2]; if (!a || !b) continue;
+    if (a.s === 3 || b.s === 3 || (a.s && b.s)) return [[r, c], [r2, c2]];
+    if (a.k === b.k) continue;
+    B[r][c] = b; B[r2][c2] = a; const ok = lineAt(r, c) || lineAt(r2, c2); B[r][c] = a; B[r2][c2] = b;
+    if (ok) moves.push([[r, c], [r2, c2]]);
+  }
+  return moves.length ? moves[Math.random() * moves.length | 0] : null;
+}
+function shuffle() {
+  const all = []; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) all.push(B[r][c]);
+  for (let tries = 0; tries < 200; tries++) {
+    for (let i = all.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [all[i], all[j]] = [all[j], all[i]]; }
+    for (let i = 0; i < N * N; i++) B[i / N | 0][i % N] = all[i];
+    if (!findMatches(null) && findMove()) break;
+    if (tries === 199) { all.forEach(j => { if (!j.s) j.k = rcol(); }); tries = 0; }
+  }
+  all.forEach(j => j.sw = true);
+  text(W / 2, W / 2, 'Shuffle', 1); phase = 'back';
+}
+
+/* ---------- effects ---------- */
+function text(x, y, s, big) { fx.texts.push({ x, y, s, t: 0, big: big || 0 }); }
+function shards(x, y, k, n) {
+  const col = k >= 0 ? COL[k].a : '#ffffff', col2 = k >= 0 ? COL[k].b : '#ffd36b';
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, v = CS * (2 + Math.random() * 5);
+    fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - CS * 2, l: .5 + Math.random() * .4, t: 0, c: i % 2 ? col : col2, s: CS * (.06 + Math.random() * .08), r: Math.random() * 6 }); }
+}
+
+/* ---------- turn flow ---------- */
+function trySwap(a, b) {
+  if (phase !== 'idle' || G.over) return;
+  if (Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) !== 1) return;
+  const A = B[a[0]][a[1]], Bj = B[b[0]][b[1]]; if (!A || !Bj) return;
+  B[a[0]][a[1]] = Bj; B[b[0]][b[1]] = A; A.sw = Bj.sw = true;
+  G.sw = [b, a]; G.sel = null; G.hint = null; idle = 0; phase = 'swap'; sSwap();
+}
+function afterSwap() {
+  const [b, a] = G.sw, P = B[b[0]][b[1]], Q = B[a[0]][a[1]];
+  G.chain = 1;
+  if (P.s === 3 || Q.s === 3 || (P.s && Q.s)) { useMove(); combo(b, a, P, Q); return; }
+  const m = findMatches(G.sw);
+  if (!m) { B[b[0]][b[1]] = Q; B[a[0]][a[1]] = P; P.sw = Q.sw = true; phase = 'back'; sBad(); buzz(25); return; }
+  useMove(); burst(m);
+}
+function useMove() { if (G.mode === 'journey') G.moves--; G.made++; }
+function combo(b, a, P, Q) {
+  const set = new Set(), I = (r, c) => r * N + c, cx = (b[1] + .5) * CS, cy = (b[0] + .5) * CS;
+  if (P.s === 3 && Q.s === 3) {
+    for (let i = 0; i < N * N; i++) set.add(i); P.used = Q.used = true; fx.flash = 1; text(cx, cy, 'Supernova!', 2);
+  } else if (P.s === 3 || Q.s === 3) {
+    const [pr, o, pp] = P.s === 3 ? [P, Q, b] : [Q, P, a], k = o.k, sp = o.s;
+    pr.used = true; set.add(I(...pp));
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const j = B[r][c]; if (j && j.k === k) { if (sp) j.s = sp; set.add(I(r, c)); fx.beams.push({ x1: (pp[1] + .5) * CS, y1: (pp[0] + .5) * CS, x2: (c + .5) * CS, y2: (r + .5) * CS, t: 0, c: COL[k].a }); } }
+    text(cx, cy, sp ? 'Prism combo!' : 'Prism!', 2);
+  } else {
+    const [r, c] = b, bb = P.s === 1 && Q.s === 1, ll = P.s === 2 && Q.s === 2;
+    P.used = Q.used = true;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const hit = bb ? Math.abs(y - r) <= 2 && Math.abs(x - c) <= 2 : ll ? (y === r || x === c || y === a[0] || x === a[1]) : (Math.abs(y - r) <= 1 || Math.abs(x - c) <= 1);
+      if (hit) set.add(I(y, x));
+    }
+    if (bb) fx.rings.push({ x: cx, y: cy, r: CS * 3, t: 0, c: '#ffb347' });
+    else { for (const d of ll ? [0] : [-1, 0, 1]) { fx.beams.push({ row: r + d, t: 0 }); fx.beams.push({ col: c + d, t: 0 }); } if (ll) { fx.beams.push({ row: a[0], t: 0 }); fx.beams.push({ col: a[1], t: 0 }); } }
+    text(cx, cy, bb ? 'Mega blast!' : ll ? 'Crossfire!' : 'Big cross!', 2);
+  }
+  fx.shake = 1; sBoom(); buzz(40);
+  burst({ set, creates: [], bonus: 200, biggest: 0 });
+}
+function burst(m) {
+  const { set, creates } = m, trig = new Set(), q = [...set], made = new Map(creates.map(c => [c.i, c]));
+  while (q.length) {
+    const i = q.pop(), j = at(i); if (!j || !j.s || j.used || trig.has(i) || made.has(i)) continue;
+    trig.add(i); const r = i / N | 0, c = i % N, add = [], X = (c + .5) * CS, Y = (r + .5) * CS;
+    if (j.s === 1) { for (let y = r - 1; y <= r + 1; y++) for (let x = c - 1; x <= c + 1; x++) if (y >= 0 && y < N && x >= 0 && x < N) add.push(y * N + x); fx.rings.push({ x: X, y: Y, r: CS * 1.8, t: 0, c: '#ffb347' }); }
+    else if (j.s === 2) { for (let x = 0; x < N; x++) add.push(r * N + x); for (let y = 0; y < N; y++) add.push(y * N + c); fx.beams.push({ row: r, t: 0 }); fx.beams.push({ col: c, t: 0 }); }
+    else if (j.s === 3) { const cnt = [0, 0, 0, 0, 0, 0]; B.flat().forEach(o => { if (o && o.k >= 0) cnt[o.k]++; }); const k = cnt.indexOf(Math.max(...cnt));
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (B[y][x] && B[y][x].k === k) { add.push(y * N + x); fx.beams.push({ x1: X, y1: Y, x2: (x + .5) * CS, y2: (y + .5) * CS, t: 0, c: COL[k].a }); } }
+    fx.shake = Math.min(1, fx.shake + .5); sBoom();
+    for (const x of add) if (!set.has(x)) { set.add(x); q.push(x); }
+  }
+  let n = 0, sx = 0, sy = 0;
+  for (const i of set) {
+    const r = i / N | 0, c = i % N, j = B[r][c]; if (!j) continue;
+    const X = (c + .5) * CS, Y = (r + .5) * CS;
+    const cr = made.get(i);
+    if (cr && !trig.has(i)) { j.s = cr.s; if (cr.s === 3) j.k = -1; j.glow = 1; fx.rings.push({ x: X, y: Y, r: CS * 1.2, t: 0, c: '#fff' });
+      text(X, Y - CS * .6, cr.s === 3 ? 'Prism!' : cr.s === 2 ? 'Lightning!' : 'Bomb!', 1); continue; }
+    n++; sx += X; sy += Y;
+    if (j.k >= 0) G.col[j.k]++;
+    if (G.gold[i]) { G.gold[i] = 0; shards(X, Y, 1, 5); }
+    shards(X, Y, j.k, 5);
+    fx.dying.push({ j, X, Y, t: 0 }); B[r][c] = null;
+  }
+  const pts = n * 10 * G.chain + (m.bonus || 0) * G.chain;
+  G.score += pts;
+  if (n) {
+    text(sx / n, sy / n, '+' + pts, 0);
+    const words = ['', '', 'Nice!', 'Great!', 'Superb!', 'Brilliant!', 'Dazzling!'];
+    if (G.chain >= 2) text(W / 2, W * .42, words[Math.min(G.chain, 6)] + ' x' + G.chain, 2);
+    else if (m.biggest >= 8) text(W / 2, W * .42, 'Huge burst!', 2);
+  }
+  if (G.mode === 'zen' && G.chain > (S.zenChain || 0)) { S.zenChain = G.chain; save(); }
+  sPop(G.chain, n); buzz(n > 8 ? 25 : 10);
+  phase = 'pop'; popT = .2; hud();
+}
+let popT = 0;
+function gravity() {
+  for (let c = 0; c < N; c++) {
+    let w = N - 1;
+    for (let r = N - 1; r >= 0; r--) { const j = B[r][c]; if (j) { if (w !== r) { B[w][c] = j; B[r][c] = null; } w--; } }
+    let k = 0;
+    for (let r = w; r >= 0; r--) { k++; const j = mk(rcol()); j.x = c; j.y = -k - .2; B[r][c] = j; }
+  }
+}
+function endTurn() {
+  G.chain = 0; phase = 'idle'; idle = 0; hud();
+  if (G.mode === 'journey') {
+    if (goalMet()) return win();
+    if (G.moves <= 0) return lose();
+  }
+  if (G.mode === 'rush' && G.time <= 0) return endRush();
+  if (G.mode === 'zen') saveZen();
+  if (!findMove()) shuffle();
+}
+function saveZen() { S.zen = { score: G.score, made: G.made, b: B.flat().map(j => [j.k, j.s]) }; save(); }
+
+/* ---------- endings ---------- */
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>';
+function modal(h, p, stars, buttons) {
+  $('mh').textContent = h; $('mp').textContent = p;
+  $('stars').innerHTML = stars === null ? '' : [0, 1, 2].map(i => STAR.replace('<svg', '<svg class="' + (i < stars ? 'on' : '') + '"')).join('');
+  $('mb').innerHTML = '';
+  buttons.forEach(([l, f, main]) => { const b = document.createElement('button'); b.className = 'btn' + (main ? ' main' : ''); b.textContent = l; b.onclick = f; $('mb').appendChild(b); });
+  $('modal').classList.remove('hide');
+}
+function closeModal() { $('modal').classList.add('hide'); }
+function win() {
+  G.over = true; const left = G.moves, bonus = left * 250; G.score += bonus; hud();
+  const fr = left / G.total, stars = fr >= .3 ? 3 : fr >= .12 ? 2 : 1;
+  S.stars[G.lv] = Math.max(S.stars[G.lv] || 0, stars); S.un = Math.max(S.un, Math.min(LEVELS, G.lv + 1)); if (G.lv === LEVELS) S.done = true; save();
+  if (left) text(W / 2, W / 2, left + ' moves left  +' + fmt(bonus), 2);
+  setTimeout(() => {
+    if (window.PFX) PFX.win();
+    modal('Level ' + G.lv + ' complete!', 'Score ' + fmt(G.score) + '.' + (left ? ' ' + left + (left > 1 ? ' moves' : ' move') + ' to spare.' : ''), stars,
+      G.lv < LEVELS ? [['Next level', () => start('journey', G.lv + 1), 1], ['Replay', () => start('journey', G.lv)], ['All levels', openLevels]] : [['All levels', openLevels, 1], ['Replay', () => start('journey', G.lv)]]);
+  }, left ? 900 : 400);
+}
+function lose() {
+  G.over = true; const g = G.goal;
+  const prog = g.t === 'score' ? fmt(G.score) + ' of ' + fmt(g.n) + ' points.' : g.t === 'collect' ? G.col[g.k] + ' of ' + g.n + ' ' + COL[g.k].n + ' jewels.' : goldLeft() + ' gold tiles were left.';
+  if (window.PFX) PFX.sad();
+  modal('Out of moves', 'So close. ' + prog, null, [['Try again', () => start('journey', G.lv), 1], ['All levels', openLevels]]);
+}
+function endRush() {
+  G.over = true; const best = G.score > S.rush; if (best) { S.rush = G.score; save(); }
+  if (best && window.PFX) PFX.win(); else if (window.PFX) PFX.jingle();
+  modal(best ? 'New best!' : 'Time!', 'You scored ' + fmt(G.score) + '.' + (best ? '' : ' Best: ' + fmt(S.rush) + '.'), null, [['Play again', () => start('rush'), 1], ['Menu', openMenu]]);
+}
+
+/* ---------- loop ---------- */
+let last = 0;
+function loop(ts) {
+  const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; T += dt;
+  if (G && !$('game').classList.contains('hide')) { update(dt); draw(); }
+  requestAnimationFrame(loop);
+}
+function update(dt) {
+  let moving = false;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const j = B[r][c]; if (!j) continue;
+    if (j.sw) { const dx = c - j.x, dy = r - j.y, d = Math.hypot(dx, dy), st = dt * 8; if (d <= st) { j.x = c; j.y = r; j.sw = false; } else { j.x += dx / d * st; j.y += dy / d * st; moving = true; } }
+    else { j.x = c; if (j.y < r) { j.vy = Math.min(j.vy + dt * 60, 22); j.y += j.vy * dt; if (j.y >= r) { j.y = r; if (j.vy > 5) j.sq = 1; j.vy = 0; } else moving = true; } else j.y = r; }
+    j.sq = Math.max(0, j.sq - dt * 5); j.glow = Math.max(0, j.glow - dt * 1.5);
+  }
+  if (phase === 'intro' && !moving) { phase = 'idle'; if (!findMove()) shuffle(); }
+  else if (phase === 'swap' && !moving) afterSwap();
+  else if (phase === 'back' && !moving) phase = 'idle';
+  else if (phase === 'pop') { popT -= dt; if (popT <= 0) { gravity(); phase = 'fall'; } }
+  else if (phase === 'fall' && !moving) { G.chain++; const m = findMatches(null); if (m) burst(m); else endTurn(); }
+  if (G.mode === 'rush' && !G.over && phase !== 'intro') {
+    const before = Math.ceil(G.time); G.time = Math.max(0, G.time - dt);
+    if (Math.ceil(G.time) !== before) { hud(); if (G.time <= 5 && G.time > 0) tone(880, .06, 'sine', .04); }
+    if (G.time <= 0 && phase === 'idle') endRush();
+  }
+  if (phase === 'idle' && !G.over && G.mode !== 'rush') { idle += dt; if (idle > 7 && !G.hint) G.hint = findMove(); }
+  for (const p of fx.parts) { p.t += dt; p.vy += CS * 22 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += dt * 8; }
+  fx.parts = fx.parts.filter(p => p.t < p.l);
+  for (const a of [fx.rings, fx.beams, fx.texts, fx.dying]) a.forEach(o => o.t += dt);
+  fx.rings = fx.rings.filter(o => o.t < .5); fx.beams = fx.beams.filter(o => o.t < .45); fx.texts = fx.texts.filter(o => o.t < (o.big ? 1.2 : .8)); fx.dying = fx.dying.filter(o => o.t < .25);
+  fx.shake = Math.max(0, fx.shake - dt * 3); fx.flash = Math.max(0, fx.flash - dt * 2);
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); }
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, W);
+  const sh = fx.shake * CS * .12; ctx.translate((Math.random() - .5) * sh, (Math.random() - .5) * sh);
+  const pg = ctx.createLinearGradient(0, 0, 0, W); pg.addColorStop(0, 'rgba(60,30,130,.75)'); pg.addColorStop(1, 'rgba(25,10,70,.85)');
+  rr(0, 0, W, W, 22); ctx.fillStyle = pg; ctx.fill();
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const i = r * N + c, x = c * CS, y = r * CS;
+    if (G.gold[i]) { const gg = ctx.createLinearGradient(x, y, x + CS, y + CS); gg.addColorStop(0, '#fff1b0'); gg.addColorStop(.5, '#f5b301'); gg.addColorStop(1, '#a86b00');
+      rr(x + 3, y + 3, CS - 6, CS - 6, CS * .18); ctx.fillStyle = gg; ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; ctx.stroke(); }
+    else { rr(x + 3, y + 3, CS - 6, CS - 6, CS * .18); ctx.fillStyle = (r + c) % 2 ? 'rgba(255,255,255,.05)' : 'rgba(255,255,255,.1)'; ctx.fill(); }
+  }
+  if (G.sel) { const [r, c] = G.sel; rr(c * CS + 2, r * CS + 2, CS - 4, CS - 4, CS * .2); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.15)'; ctx.fill(); }
+  if (G.hint && phase === 'idle') { const p = .5 + .5 * Math.sin(T * 6); for (const [r, c] of G.hint) { rr(c * CS + 3, r * CS + 3, CS - 6, CS - 6, CS * .2); ctx.strokeStyle = `rgba(255,211,107,${.4 + .6 * p})`; ctx.lineWidth = 3; ctx.stroke(); } }
+  ctx.save(); rr(0, 0, W, W, 22); ctx.clip();
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const j = B[r][c]; if (!j || j.y < -1) continue;
+    const x = (j.x + .5) * CS, y = (j.y + .5) * CS; let sz = CS * .98;
+    const hp = G.hint && phase === 'idle' && G.hint.some(([a, b]) => a === r && b === c) ? Math.sin(T * 6) * .05 : 0;
+    const sel = G.sel && G.sel[0] === r && G.sel[1] === c ? 1.08 + Math.sin(T * 8) * .03 : 1;
+    if (j.sq) { ctx.save(); ctx.translate(x, y + CS * .45); ctx.scale(1 + j.sq * .12, 1 - j.sq * .12); ctx.translate(-x, -y - CS * .45); }
+    drawJewel(ctx, j, x, y, sz * sel * (1 + hp), T);
+    if (j.sq) ctx.restore();
+    if (j.glow) { ctx.globalAlpha = j.glow; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, CS * .45, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  }
+  for (const d of fx.dying) { const p = d.t / .25; ctx.globalAlpha = 1 - p; drawJewel(ctx, d.j, d.X, d.Y, CS * (1 + p * .5), T); ctx.globalAlpha = (1 - p) * .8; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(d.X, d.Y, CS * .4 * (1 + p), 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
+  ctx.restore();
+  for (const b of fx.beams) {
+    const a = 1 - b.t / .45; ctx.globalAlpha = a;
+    if (b.row !== undefined || b.col !== undefined) {
+      const g = b.row !== undefined ? ctx.createLinearGradient(0, b.row * CS, 0, (b.row + 1) * CS) : ctx.createLinearGradient(b.col * CS, 0, (b.col + 1) * CS, 0);
+      g.addColorStop(0, 'rgba(140,230,255,0)'); g.addColorStop(.5, '#fff'); g.addColorStop(1, 'rgba(140,230,255,0)'); ctx.fillStyle = g;
+      if (b.row !== undefined) ctx.fillRect(0, b.row * CS, W, CS); else ctx.fillRect(b.col * CS, 0, CS, W);
+    } else { ctx.strokeStyle = b.c; ctx.lineWidth = CS * .12 * a; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = CS * .04; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  }
+  for (const o of fx.rings) { const p = o.t / .5; ctx.globalAlpha = 1 - p; ctx.strokeStyle = o.c; ctx.lineWidth = CS * .15 * (1 - p) + 1; ctx.beginPath(); ctx.arc(o.x, o.y, o.r * (.3 + p * .7), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
+  for (const p of fx.parts) { ctx.globalAlpha = 1 - p.t / p.l; ctx.fillStyle = p.c; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillRect(-p.s / 2, -p.s, p.s, p.s * 2); ctx.restore(); }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const o of fx.texts) {
+    const life = o.big ? 1.2 : .8, p = o.t / life, sc = o.big ? Math.min(1, o.t * 8) * (1 + .15 * Math.max(0, 1 - o.t * 4)) : 1;
+    ctx.globalAlpha = p > .7 ? (1 - p) / .3 : 1;
+    const fs = o.big === 2 ? CS * .62 : o.big ? CS * .4 : CS * .38;
+    ctx.font = '900 ' + fs * sc + 'px ui-rounded, "SF Pro Rounded", system-ui, sans-serif';
+    const y = o.y - (o.big ? 0 : p * CS * .9);
+    ctx.lineWidth = fs * .18; ctx.strokeStyle = 'rgba(40,10,80,.85)'; ctx.strokeText(o.s, o.x, y);
+    ctx.fillStyle = o.big === 2 ? '#ffd36b' : '#fff'; ctx.fillText(o.s, o.x, y);
+  }
+  ctx.globalAlpha = 1;
+  if (fx.flash) { ctx.fillStyle = `rgba(255,255,255,${fx.flash * .7})`; ctx.fillRect(0, 0, W, W); }
+}
+
+/* ---------- input ---------- */
+let down = null;
+const cellAt = e => { const b = cv.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * W, y = (e.clientY - b.top) / b.height * W; return [Math.floor(y / CS), Math.floor(x / CS), x, y]; };
+cv.addEventListener('pointerdown', e => {
+  if (!G || G.over) return; const [r, c, x, y] = cellAt(e); if (r < 0 || r >= N || c < 0 || c >= N) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+  idle = 0; G.hint = null;
+  if (phase !== 'idle') return;
+  if (G.sel && Math.abs(G.sel[0] - r) + Math.abs(G.sel[1] - c) === 1) { trySwap(G.sel, [r, c]); down = null; return; }
+  G.sel = G.sel && G.sel[0] === r && G.sel[1] === c ? null : [r, c]; down = { r, c, x, y }; buzz(6);
+});
+cv.addEventListener('pointermove', e => {
+  if (!down || phase !== 'idle') return; const [, , x, y] = cellAt(e), dx = x - down.x, dy = y - down.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < CS * .35) return;
+  const t = Math.abs(dx) > Math.abs(dy) ? [down.r, down.c + Math.sign(dx)] : [down.r + Math.sign(dy), down.c];
+  const d = down; down = null;
+  if (t[0] >= 0 && t[0] < N && t[1] >= 0 && t[1] < N) trySwap([d.r, d.c], t);
+});
+const up = () => { down = null; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+/* ---------- screens ---------- */
+function show(id) { ['menu', 'levels', 'game'].forEach(s => $(s).classList.toggle('hide', s !== id)); window.scrollTo(0, 0); }
+function layout() {
+  const land = matchMedia('(orientation: landscape) and (min-width: 820px)').matches;
+  const avail = land ? Math.min(innerWidth - 380, innerHeight - 90) : Math.min(innerWidth - 24, innerHeight - 230);
+  W = Math.max(280, Math.min(680, Math.floor(avail))); CS = W / N;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(W * DPR); cv.style.width = cv.style.height = W + 'px';
+}
+addEventListener('resize', () => { if (G) layout(); });
+function openMenu() {
+  if (G && G.mode === 'zen' && !G.over && phase === 'idle') saveZen();
+  G && (G.over = true); closeModal(); show('menu');
+  const stars = Object.values(S.stars).reduce((a, b) => a + b, 0);
+  $('jInfo').textContent = S.done ? 'All levels complete. Stars ' + stars + ' of ' + LEVELS * 3 : 'Level ' + S.un + ' next  ·  Stars ' + stars;
+  $('rInfo').textContent = S.rush ? 'Best ' + fmt(S.rush) : '';
+  $('zInfo').textContent = S.zen && S.zen.b ? 'Continue: ' + fmt(S.zen.score || 0) + ' points' : '';
+}
+function openLevels() {
+  closeModal(); G && (G.over = true); show('levels');
+  const grid = $('lvgrid'); grid.innerHTML = '';
+  const stars = Object.values(S.stars).reduce((a, b) => a + b, 0);
+  $('starTotal').innerHTML = '<span style="color:#ffd36b">\u2605</span> ' + stars + ' / ' + LEVELS * 3;
+  for (let i = 1; i <= LEVELS; i++) {
+    const b = document.createElement('button'), st = S.stars[i] || 0, lock = i > S.un;
+    b.className = 'lv' + (lock ? ' lock' : st ? ' done' : '') + (i === S.un && !st ? ' next' : '');
+    b.innerHTML = i + '<small>' + (lock ? '' : '\u2605'.repeat(st) + '<span style="opacity:.3">' + '\u2605'.repeat(3 - st) + '</span>') + '</small>';
+    if (!lock) b.onclick = () => start('journey', i);
+    grid.appendChild(b);
+  }
+}
+$('mJourney').onclick = openLevels; $('mRush').onclick = () => start('rush'); $('mZen').onclick = () => start('zen');
+$('lvBack').onclick = openMenu;
+$('gBack').onclick = () => { if (G.mode === 'journey' && !G.over) openLevels(); else openMenu(); };
+$('hintBtn').onclick = () => { if (phase === 'idle' && G && !G.over) { G.hint = findMove(); idle = 0; } };
+document.addEventListener('visibilitychange', () => { if (document.hidden && G && G.mode === 'zen' && phase === 'idle' && !G.over) saveZen(); });
+
+/* menu art */
+function paint(cvs, fn, px) { const d = DPR; cvs.width = cvs.height = px * d; const g = cvs.getContext('2d'); g.scale(d, d); fn(g, px); }
+const hero = $('hero'); [0, 1, 2, 3, 4].forEach(k => { const c = document.createElement('canvas'); paint(c, (g, p) => g.drawImage(gem(k, Math.round(p * DPR)), 0, 0, p, p), 54); hero.appendChild(c); });
+const modeArt = [g => drawJewel(g, { k: 0, s: 1, id: 1 }, 30, 30, 50, 0), g => drawJewel(g, { k: 3, s: 2, id: 2 }, 30, 30, 50, .3), g => drawJewel(g, { k: -1, s: 3, id: 3 }, 30, 30, 50, .6)];
+document.querySelectorAll('.mode canvas').forEach((c, i) => paint(c, modeArt[i], 60));
+[[{ k: 1, s: 1, id: 4 }, '<b>Bomb.</b> Burst 6 or 7 together. Blasts every jewel around it.'],
+ [{ k: 2, s: 2, id: 5 }, '<b>Lightning.</b> Burst 8 or 9 together. Clears its whole row and column.'],
+ [{ k: -1, s: 3, id: 6 }, '<b>Prism.</b> Burst 10 or more. Swap it with any jewel to clear that colour.'],
+ [{ k: 4, s: 0, id: 7 }, '<b>Combos.</b> Swap two specials together for a bigger blast.']].forEach(([j, h]) => {
+  const d = document.createElement('div'), c = document.createElement('canvas'); paint(c, g => drawJewel(g, j, 21, 21, 36, 0), 42);
+  d.appendChild(c); const s = document.createElement('span'); s.innerHTML = h; d.appendChild(s); $('legend').appendChild(d);
+});
+
+openMenu();
+requestAnimationFrame(loop);
+window.__jb = { step: dt => update(dt), findMatches, get G() { return G; }, get B() { return B; }, get phase() { return phase; }, start, findMove, trySwap, levelDef, S };
+})();
+</script>
+<script src="../fx.js" data-game="jewels"></script>
+</body>
+</html>

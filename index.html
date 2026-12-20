@@ -52,10 +52,18 @@
   .cont span { display: block; font-size: 14px; font-weight: 600; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cont .go { width: 54px; height: 54px; flex: none; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 14px rgba(0,0,0,.25); }
   .cont .go svg { width: 22px; height: 22px; fill: #2a1d5c; margin-left: 3px; }
-  .sec { font-size: 13px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #a9a2e8; margin: 4px 2px -6px; }
+  #grid { display: flex; flex-direction: column; gap: 22px; }
+  section { display: flex; flex-direction: column; gap: 12px; }
+  .sec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 2px; }
+  .sec b { font-size: 21px; font-weight: 900; letter-spacing: -.2px; }
+  .sec span { font-size: 13px; font-weight: 700; color: #a9a2e8; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-  @media (min-width: 700px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } }
-  @media (min-width: 1000px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .tile.wide, .tile.feat { grid-column: 1 / -1; flex-direction: row; }
+  .tile.wide .art, .tile.feat .art { width: 42%; height: auto; min-height: 150px; flex: none; }
+  .tile.wide .body, .tile.feat .body { justify-content: center; }
+  @media (min-width: 700px) { .grid { gap: 18px; } .grid.n2, .grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid.n3 .tile.feat { grid-column: auto; flex-direction: column; } .grid.n3 .tile.feat .art { width: auto; min-height: 0; height: 118px; } .tile.wide .art { width: 34%; } }
+  @media (min-width: 1000px) { .grid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   a.tile { display: flex; flex-direction: column; text-decoration: none; color: inherit; border-radius: 24px; overflow: hidden; position: relative;
     background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.05)); border: 1px solid rgba(255,255,255,.14);
     box-shadow: 0 10px 30px rgba(0,0,0,.35); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -78,8 +86,6 @@
   .prog:empty { display: none; }
   @media (max-width: 520px) { .art { height: 96px; } .art svg, .art img { height: 68px; } h2 { font-size: 17px; } .desc { -webkit-line-clamp: 2; font-size: 12.5px; } .body { padding: 10px 12px 12px; }
     .cont .ic { width: 62px; height: 62px; } .cont .ic svg, .cont .ic img { width: 46px; height: 46px; } .cont strong { font-size: 20px; } .cont .go { width: 46px; height: 46px; } .chip span { display: none; } .logo { width: 48px; height: 48px; } }
-  .soon { align-items: center; justify-content: center; text-align: center; min-height: 160px; border-style: dashed; background: rgba(255,255,255,.03); box-shadow: none; gap: 6px; padding: 16px; }
-  .soon h2 { font-size: 17px; color: #cfcaf3; }
   footer { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 6px; }
   .badge { font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.08); color: #c9c3f0; text-align: center; display: flex; align-items: center; gap: 8px; }
   .badge::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #c9c3f0; flex: none; }
@@ -101,8 +107,7 @@
     </div>
   </header>
   <div id="cont"></div>
-  <div class="sec">All games</div>
-  <div id="grid" class="grid"></div>
+  <div id="grid"></div>
   <footer>
     <div id="offline" class="badge">Checking offline storage</div>
     <p class="note">For flights: add this page to your Home Screen, open it once from the icon while online, and wait for the green message. After that every game here runs with no connection.</p>
@@ -119,6 +124,7 @@
     arena: '<svg viewBox="0 0 100 100"><circle cx="50" cy="52" r="34" fill="#3fa7ff" stroke="#0e1424" stroke-width="6"/><circle cx="38" cy="46" r="9" fill="#fff"/><circle cx="62" cy="46" r="9" fill="#fff"/><circle cx="41" cy="46" r="4.5" fill="#0e1424"/><circle cx="65" cy="46" r="4.5" fill="#0e1424"/></svg>',
     arcade: '<svg viewBox="0 0 100 100"><rect x="14" y="30" width="72" height="44" rx="22" fill="#ffcc33" stroke="#0e1424" stroke-width="6"/><path d="M30 52h16M38 44v16" stroke="#0e1424" stroke-width="6" stroke-linecap="round"/><circle cx="62" cy="47" r="5" fill="#0e1424"/><circle cx="72" cy="57" r="5" fill="#0e1424"/></svg>',
     bubble: '<img src="bubble/icon-192.png" alt="" style="border-radius:18px">',
+    jewels: '<svg viewBox="0 0 100 100"><path d="M30 22h40l16 20-36 42-36-42z" fill="#ff5d8f" stroke="#0e1424" stroke-width="6" stroke-linejoin="round"/><path d="M14 42h72M38 22l-6 20 18 42 18-42-6-20" fill="none" stroke="#0e1424" stroke-width="4" stroke-linejoin="round"/><path d="M36 30l-4 8" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/><path d="M80 12l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#fff"/></svg>',
     sayit: '<svg viewBox="0 0 100 100"><path d="M16 24h68a8 8 0 0 1 8 8v30a8 8 0 0 1-8 8H50L32 86V70H16a8 8 0 0 1-8-8V32a8 8 0 0 1 8-8z" fill="#b98cff" stroke="#0e1424" stroke-width="6" stroke-linejoin="round"/><circle cx="32" cy="47" r="5" fill="#0e1424"/><circle cx="50" cy="47" r="5" fill="#0e1424"/><circle cx="68" cy="47" r="5" fill="#0e1424"/></svg>',
   };
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
@@ -129,6 +135,7 @@
     arcade: () => { const k = (d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))(new Date());
       const sd = read('sudoku-tablet-v1'), ms = read('arc-mine-daily'); const a = sd && sd.games && sd.games['d' + k] && sd.games['d' + k].done, b = ms && ms.day === k && ms.done;
       return a && b ? 'Both daily challenges done today' : 'Daily Sudoku ' + (a ? 'done' : 'ready') + '  ·  Daily field ' + (b ? 'done' : 'ready'); },
+    jewels: () => { const j = read('pocketJewelsSave1'); if (!j) return 'Not played yet'; const st = Object.values(j.stars || {}).reduce((a, b) => a + b, 0); return (j.done ? 'Journey complete' : 'Level ' + (j.un || 1)) + '  ·  Stars ' + st + (j.rush ? '  ·  Rush best ' + j.rush.toLocaleString('en') : ''); },
     arena: () => { const s = read('pocketArenaSave1'); if (!s) return 'Not played yet'; const cups = (s.cupsWon || []).filter(Boolean).length; return 'Coins ' + s.coins + '  ·  Cups won ' + cups + ' of 6' + (s.run ? '  ·  Cup run in progress' : ''); },
   };
   const NAMES = Object.fromEntries(GAMES.map(g => [g.id, g]));
@@ -141,9 +148,15 @@
     document.getElementById('cont').innerHTML = lg
       ? '<a class="cont" href="' + lg.id + '/" style="--c:' + lg.color + '"><div class="ic">' + (ART[lg.id] || '') + '</div><div class="tx"><small>Jump back in</small><strong>' + lg.name + '</strong><span>' + (((p => p && p !== 'Not played yet' ? p : '')(progress[lg.id] && progress[lg.id]())) || lg.tag) + '  ·  ' + ago(last.t) + '</span></div><div class="go">' + PLAY + '</div></a>'
       : '<a class="cont" href="arcade/" style="--c:#7c5cff"><div class="ic">' + ART.arcade + '</div><div class="tx"><small>New here?</small><strong>Start with the Arcade</strong><span>Twelve classics plus a daily puzzle</span></div><div class="go">' + PLAY + '</div></a>';
-    document.getElementById('grid').innerHTML = GAMES.map((g, i) =>
-      '<a class="tile" href="' + g.id + '/" style="--c:' + g.color + ';animation-delay:' + (i * 45) + 'ms"><div class="art">' + (ART[g.id] || '') + '</div><div class="body"><div class="tag">' + g.tag + '</div><h2>' + g.name + '</h2><p class="desc">' + g.desc + '</p><div class="prog">' + (progress[g.id] ? progress[g.id]() : '') + '</div></div></a>'
-    ).join('') + '<a class="tile soon"><h2>More games</h2><p>New games will appear here.</p></a>';
+    const CATS = [['adventure', 'Adventures', 'Long campaigns that save as you go'], ['quick', 'Quick play', 'Perfect for a spare few minutes'], ['learn', 'Learn', 'Practise for your next trip']];
+    let i = 0;
+    const tile = (g, cls) => '<a class="tile' + cls + '" href="' + g.id + '/" style="--c:' + g.color + ';animation-delay:' + (i++ * 45) + 'ms"><div class="art">' + (ART[g.id] || '') + '</div><div class="body"><div class="tag">' + g.tag + '</div><h2>' + g.name + '</h2><p class="desc">' + g.desc + '</p><div class="prog">' + (progress[g.id] ? progress[g.id]() : '') + '</div></div></a>';
+    document.getElementById('grid').innerHTML = CATS.map(([id, title, sub]) => {
+      const list = GAMES.filter(g => (g.cat || 'quick') === id); if (!list.length) return '';
+      const n = list.length;
+      return '<section><div class="sec"><b>' + title + '</b><span>' + sub + '</span></div><div class="grid n' + Math.min(n, 4) + '">' +
+        list.map((g, k) => tile(g, n === 1 ? ' wide' : n % 2 && k === 0 ? ' feat' : '')).join('') + '</div></section>';
+    }).join('');
   };
   render(); window.addEventListener('pageshow', render);
   const chips = () => { document.getElementById('sndChip').classList.toggle('off', !PFX.sound); document.getElementById('buzzChip').classList.toggle('off', !PFX.haptics);
