@@ -66,7 +66,7 @@ header button{width:120px}
 .mm-board{max-width:600px;margin:0 auto}.mm-row{display:flex;align-items:center;gap:6px;margin-bottom:5px;justify-content:center}.mm-row b{width:26px;color:var(--mute)}
 button.mm-peg{width:52px;height:52px;min-height:0;border-radius:50%;padding:0;flex:none;text-shadow:0 1px 3px #000;color:#fff;font-size:20px}
 .mm-peg.cur{border:4px solid #fff}.mm-score{width:150px;font-size:15px}
-.mm-row .mm-peg{width:46px;height:46px}
+.mm-row .mm-peg{width:var(--pg,46px);height:var(--pg,46px)}
 button.sl-tile{min-height:0;padding:0;background:#3a2f8f}button.sl-tile.home{background:#1d6f68}
 button.me-card{aspect-ratio:1;min-height:0;padding:12%;background:repeating-linear-gradient(45deg,#3a2f8f 0 8px,#463aa6 8px 16px)}
 button.me-card.up{background:#fff}button.me-card.got{opacity:.6}.me-card svg{width:100%;height:100%;display:block}
@@ -160,6 +160,9 @@ ol li::before{content:counter(n);flex:none;width:32px;height:32px;border-radius:
 .daily b{display:block;font-size:19px}.daily span{display:block;font-size:14px;font-weight:600;opacity:.8}
 .daily.done{background:linear-gradient(135deg,#5eead4,#23857c);box-shadow:0 5px 0 #0f4f43;color:#06302b}
 @media (max-width:480px){header{gap:6px}header h2{font-size:clamp(18px,5.6vw,26px)}header button{min-width:0;width:auto;font-size:15px;padding:6px 10px;min-height:46px}#menu b{line-height:1.1}}
+.ladbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px auto 4px}
+.lad-t{text-align:center;min-width:190px}.lad-t b{display:block;font-size:24px;color:var(--accent)}.lad-t span{display:block;font-size:14px;color:var(--mute);font-weight:600}
+button.lad-arrow{min-height:46px;width:54px;padding:0;font-size:18px}
 /* playing cards */
 .pc{width:var(--cw,60px);height:calc(var(--cw,60px)*1.4);flex:none;position:relative;border-radius:calc(var(--cw,60px)*.1);background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.45);font-size:calc(var(--cw,60px)*.3);font-weight:800;overflow:hidden}
 .pc svg{width:1em;height:1em;fill:currentColor;display:block}
@@ -311,7 +314,21 @@ const seeded=str=>{let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=M
 function bumpStreak(o){const t=dayKey(),y=new Date();y.setDate(y.getDate()-1);if(o.last===t)return o.n;o.n=o.last===dayKey(y)?(o.n||0)+1:1;o.last=t;return o.n}
 const streakNow=o=>{const y=new Date();y.setDate(y.getDate()-1);return o&&(o.last===dayKey()||o.last===dayKey(y))?o.n:0};
 function dailyCard(parent,title,sub,done,fn){const d=new Date(),b=btn('',fn,parent,'daily'+(done?' done':''));const c=el('span','dd','',b);el('small','',MON[d.getMonth()].toUpperCase(),c);el('i','',d.getDate(),c);const t=el('span','','',b);el('b','',title,t);el('span','',sub,t);return b}
-const WINS=['All matched!','Solved!','Well done!','You made 2048!','You win!','Code cracked!','Field cleared!','You won the game!','Daily solved!','Daily cleared!'];
+/* 300 level ladders: passing a level unlocks the next one */
+const LADN=300,LMAX={c4:6},lmax=k=>LMAX[k]||LADN;
+const ladTop=k=>Math.max(1,Math.min(lmax(k),load('lad-'+k,1)));
+const ladCur=k=>Math.max(1,Math.min(ladTop(k),load('ladc-'+k,ladTop(k))));
+const ladF=n=>(n-1)/(LADN-1);
+function ladBar(root,k,goal,restart){
+ const n=ladCur(k),bar=el('div','ladbar','',root);
+ const p=btn('\u25C0',()=>{store('ladc-'+k,n-1);restart()},bar,'lad-arrow');if(n<=1)p.style.visibility='hidden';
+ const t=el('div','lad-t','',bar);el('b','','Level '+n,t);el('span','',goal,t);
+ const q=btn('\u25B6',()=>{store('ladc-'+k,n+1);restart()},bar,'lad-arrow');if(n>=ladTop(k))q.style.visibility='hidden';if(lmax(k)<LADN)t.firstChild.textContent='Level '+n+' of '+lmax(k);
+ return n;
+}
+function ladWin(k,n){const M=lmax(k);if(n===ladTop(k)&&n<M)store('lad-'+k,n+1);if(n<M)store('ladc-'+k,n+1);return n<M}
+const ladMsg=(n,more,M=LADN)=>n<M?`Level ${n+1} is unlocked.`+(more?' '+more:''):M<LADN?'You beat the strongest computer!':'You finished all 300 levels!';
+const WINS=['Level cleared!','All matched!','Solved!','Well done!','You made 2048!','You win!','Code cracked!','Field cleared!','You won the game!','Daily solved!','Daily cleared!'];
 const snd=(f,d,v,type,slide,at)=>{if(window.PFX)PFX.tone(f,at||0,d,v,type||'triangle',slide)};
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.disabled)snd(b.closest('#menu')?660:1100,.045,.035)},{capture:true,passive:true});
 const ARROWS={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right'};
@@ -360,8 +377,9 @@ const peers=[...Array(81)].map((_,i)=>[...Array(81).keys()].filter(j=>j!==i&&(j%
 function solve(a){let best=-1,o=null;for(let i=0;i<81;i++){if(a[i])continue;const u=new Set(peers[i].map(j=>a[j]));const c=[1,2,3,4,5,6,7,8,9].filter(v=>!u.has(v));if(!o||c.length<o.length){best=i;o=c}if(c.length<2)break}if(best<0)return true;for(const v of o){a[best]=v;if(solve(a))return true}a[best]=0;return false}
 const fmt=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 let data;const save=()=>store(KEY,data);
-function daily(){
- const r=seeded('sudoku'+dayKey()),wk=new Date().getDay(),bank=wk===0||wk===6?PUZZLES.intermediate:PUZZLES.beginner;
+function daily(){const wk=new Date().getDay();return xform('sudoku'+dayKey(),wk===0||wk===6)}
+function xform(seed,hard){
+ const r=seeded(seed),bank=hard?PUZZLES.intermediate:PUZZLES.beginner;
  const src=[...bank[r()*bank.length|0]].map(Number),dig=shuffle([1,2,3,4,5,6,7,8,9].map(v=>[r(),v])).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
  const perm=()=>{const a=[0,1,2];for(let i=2;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
  const bands=perm(),stacks=perm(),rows=[perm(),perm(),perm()],cols=[perm(),perm(),perm()],tr=r()<.5;
@@ -371,15 +389,17 @@ function daily(){
 function menu(root){
  clearGame();data=load(KEY,{level:'beginner',games:{}});
  {const d=data.games['d'+dayKey()],st=streakNow(data.streak);dailyCard(root,'Daily puzzle, '+dayLabel(),d?.done?`Solved in ${fmt(d.best)}${st?'. Streak: '+st+(st>1?' days':' day'):''}`:(d?.g?'Continue today\'s puzzle':'A fresh puzzle every day')+(st?`. Streak: ${st}`:''),d?.done,()=>play(root,'daily',0))}
- chooser(root,Object.keys(PUZZLES).map(l=>[l,`${NAMES[l]} (${PUZZLES[l].filter((_,i)=>data.games[l+i]?.done).length}/${PUZZLES[l].length})`]),data.level,l=>{data.level=l;save();menu(root)});
- const list=el('div','sd-list','',root);
- PUZZLES[data.level].forEach((_,i)=>{const s=data.games[data.level+i],b=btn('',()=>play(root,data.level,i),list,s?.done?'sd-done':'');el('b','',i+1,b);el('span','',s?.done?'Solved '+fmt(s.best):s?.g?'Continue':'New',b)});
+ const n=ladBar(root,'sudoku',ladHard(ladCur('sudoku'))?'Intermediate puzzle':'Beginner puzzle',()=>menu(root)),rec=data.games['L'+n];
+ const big=btn('',()=>play(root,'lad',n),root,'on');big.style.cssText='display:block;margin:10px auto;min-width:240px;min-height:64px;font-size:22px';
+ big.textContent=rec?.done?'Play level '+n+' again':rec?.g?'Continue level '+n:'Play level '+n;
+ el('p','help',`${ladTop('sudoku')-1} of 300 levels solved. Levels get harder as you go. Tap the arrows to replay an earlier one.`,root);
 }
+const ladHard=n=>n>120;
 function play(root,level,num){
  clearGame();
- const isD=level==='daily',dd=isD&&daily(),rk=isD?'d'+dayKey():level+num;
+ const isD=level==='daily',isL=level==='lad',dd=isD&&daily(),rk=isD?'d'+dayKey():isL?'L'+num:level+num;
  if(isD)for(const k in data.games)if(k[0]==='d'&&k!==rk)delete data.games[k];
- const given=[...(isD?dd.str:PUZZLES[level][num])].map(Number),sol=given.slice();solve(sol);
+ const given=[...(isD?dd.str:isL?xform('level'+num,ladHard(num)).str:PUZZLES[level][num])].map(Number),sol=given.slice();solve(sol);
  const rec=data.games[rk]||(data.games[rk]={});
  const fresh=()=>given.map(v=>({v,n:[]}));
  if(!rec.g){rec.g=fresh();rec.t=0}
@@ -401,11 +421,13 @@ function play(root,level,num){
  function place(i,v){g[i]={v,n:[]};peers[i].forEach(j=>g[j].n=g[j].n.filter(x=>x!==v))}
  function enter(n){if(!can())return;msg.textContent='';const c=g[sel];if(notes){if(c.v){msg.textContent='Erase the number first.';return}snap();c.n=c.n.includes(n)?c.n.filter(x=>x!==n):[...c.n,n]}else{snap();if(c.v===n)g[sel]={v:0,n:[]};else place(sel,n)}after()}
  function after(){wrong.clear();save();draw();if(solved())win();else if(g.every(c=>c.v))msg.textContent='Tap Check to find the mistakes.'}
- function win(){if(isD){const first=!rec.done;rec.done=true;rec.best=rec.best===undefined?rec.t:Math.min(rec.best,rec.t);data.streak=data.streak||{};const n=bumpStreak(data.streak);save();
+ function win(){if(isL){rec.done=true;rec.best=rec.best===undefined?rec.t:Math.min(rec.best,rec.t);delete rec.g;const more=ladWin('sudoku',num);save();
+  modal('Well done!',`Level ${num} solved in ${fmt(rec.t)}. `+ladMsg(num),more?[['Next level',()=>play(root,'lad',num+1),true],['All levels',()=>menu(root)]]:[['All levels',()=>menu(root),true]]);return}
+  if(isD){const first=!rec.done;rec.done=true;rec.best=rec.best===undefined?rec.t:Math.min(rec.best,rec.t);data.streak=data.streak||{};const n=bumpStreak(data.streak);save();
   modal('Daily solved!',`${dayLabel()} in ${fmt(rec.best)}. Streak: ${n} ${n>1?'days':'day'}.${first?'':' Already counted today.'} A new puzzle arrives tomorrow.`,[['All puzzles',()=>menu(root),true],['See board',null]]);return}
   rec.done=true;rec.best=rec.best===undefined?rec.t:Math.min(rec.best,rec.t);save();const next=num+1<PUZZLES[level].length;
   modal('Well done!',`${NAMES[level]} ${num+1} solved. Best time: ${fmt(rec.best)}.`,[[next?'Next puzzle':'All puzzles',()=>next?play(root,level,num+1):menu(root),true],['Play again',()=>{rec.g=fresh();rec.t=0;save();play(root,level,num)}]])}
- const time=()=>top.textContent=`${isD?'Daily '+dayLabel()+(dd.hard?' (weekend, harder)':''):NAMES[level]+' '+(num+1)}   |   ${fmt(rec.t)}`;
+ const time=()=>top.textContent=`${isD?'Daily '+dayLabel()+(dd.hard?' (weekend, harder)':''):isL?'Level '+num:NAMES[level]+' '+(num+1)}   |   ${fmt(rec.t)}`;
  function draw(){const sv=sel>=0?g[sel].v:0;cells.forEach((b,i)=>{const c=g[i];let k=given[i]?'given':'';if(sel>=0&&peers[sel].includes(i))k+=' peer';if(sv&&c.v===sv)k+=' same';if(i===sel)k+=' sel';if(!given[i]&&c.v&&(wrong.has(i)||peers[i].some(j=>g[j].v===c.v)))k+=' bad';b.className=k;b.textContent=c.v||'';if(!c.v&&c.n.length){const s=el('span','sd-notes','',b);for(let n=1;n<=9;n++)el('i','',c.n.includes(n)?n:'',s)}});
   pads.forEach((b,k)=>{const left=Math.max(0,9-g.filter(c=>c.v===k+1).length);b.textContent=k+1;el('small','',left+' left',b);b.style.opacity=left?1:.35});
   nb.textContent='Notes: '+(notes?'On':'Off');nb.className=notes?'on':'';ub.disabled=!hist.length;time()}
@@ -1042,9 +1064,9 @@ GAMES.push({name:'Blackjack',rules:[
 const COL=['#e5484d','#2f7de1','#2fa35a','#e8b100','#8e4ec6','#f2711c','#0fa3a3','#d6409f'];
 function start(root){
  clearGame();
- const n=load('arc-mm',6);
- chooser(root,[[6,'6 colours'],[8,'8 colours']],n,v=>{store('arc-mm',v);start(root)});
- const secret=[0,1,2,3].map(()=>rand(n)),rows=[];let guess=[null,null,null,null],pos=0,over=false;
+ const LN=ladCur('mm'),F=ladF(LN),n=4+Math.min(4,Math.floor(F*5)),P=LN<=100?3:LN<=220?4:5,G=10-Math.floor(F*2.99);
+ ladBar(root,'mm',`${P} pegs, ${n} colours, ${G} guesses`,()=>start(root));
+ const blank=()=>Array(P).fill(null),secret=blank().map(()=>rand(n)),rows=[];let guess=blank(),pos=0,over=false;
  const board=el('div','mm-board','',root),info=el('div','info','',root),pal=el('div','bar','',root),bar=el('div','bar','',root);
  const peg=(c,parent,fn)=>{const b=btn(c===null?'':c+1,fn||(()=>{}),parent,'mm-peg');if(c!==null)b.style.background=COL[c];return b};
  for(let i=0;i<n;i++)peg(i,pal,()=>{if(over)return;guess[pos]=i;const nx=guess.indexOf(null);pos=nx<0?pos:nx;draw()});
@@ -1052,43 +1074,44 @@ function start(root){
   if(over||guess.includes(null))return;
   const exact=guess.filter((c,i)=>c===secret[i]).length;
   let total=0;for(let c=0;c<n;c++)total+=Math.min(guess.filter(x=>x===c).length,secret.filter(x=>x===c).length);
-  rows.push({g:guess,exact,near:total-exact});guess=[null,null,null,null];pos=0;
-  over=exact===4||rows.length===10;draw();
-  if(over)modal(exact===4?'Code cracked!':'Out of guesses',exact===4?`Solved in ${rows.length} guesses.`:`The code was ${secret.map(c=>c+1).join(' ')}.`,[['New game',()=>start(root),true],['See board',null]]);
+  rows.push({g:guess,exact,near:total-exact});guess=blank();pos=0;
+  over=exact===P||rows.length===G;draw();
+  if(over){if(exact===P){const more=ladWin('mm',LN);modal('Code cracked!',`Solved in ${rows.length} guesses. `+ladMsg(LN),[[more?'Next level':'New game',()=>start(root),true],['See board',null]])}
+   else modal('Out of guesses',`The code was ${secret.map(c=>c+1).join(' ')}.`,[['Try again',()=>start(root),true],['See board',null]])}
  },bar,'on');
  btn('New game',()=>start(root),bar);
  function draw(){
   board.innerHTML='';
   rows.forEach((r,k)=>{const row=el('div','mm-row','',board);el('b','',k+1,row);r.g.forEach(c=>peg(c,row));const sc=el('span','mm-score','',row);el('span','',`${r.exact} in right spot`,sc).style.color='#5eead4';el('span','',`${r.near} in wrong spot`,sc).style.color='#ffd23f'});
   if(!over){const row=el('div','mm-row','',board);el('b','',rows.length+1,row);guess.forEach((c,i)=>{const p=peg(c,row,()=>{guess[i]=null;pos=i;draw()});if(i===pos)p.classList.add('cur')});el('span','mm-score','your guess',row)}
-  ok.disabled=over||guess.includes(null);info.textContent=`Guesses left: ${10-rows.length}`;
+  ok.disabled=over||guess.includes(null);info.textContent=`Guesses left: ${G-rows.length}`;board.style.setProperty('--pg',P>4?'40px':'46px');
  }
  draw();
 }
-GAMES.push({name:'Mastermind',rules:['Guess the secret code of 4 colours.', 'Pick 4 colours, then tap Submit.', 'Use the clues to crack it in 10 tries.'],start});
+GAMES.push({name:'Mastermind',rules:['Guess the secret code of coloured pegs.', 'Fill every peg, then tap Submit.', 'Use the clues to crack it before your guesses run out.'],start});
 })();
 
 /* Sliding puzzle */
 (()=>{
 function start(root){
  clearGame();
- const n=load('arc-slide',3);
- chooser(root,[[3,'3 x 3'],[4,'4 x 4'],[5,'5 x 5']],n,v=>{store('arc-slide',v);start(root)});
+ const LN=ladCur('slide'),n=LN<=90?3:LN<=210?4:5,band=n===3?(LN-1)/89:n===4?(LN-91)/119:(LN-211)/89,mix=Math.round(n*n*(1.5+band*28));
+ ladBar(root,'slide',`${n} by ${n} board`,()=>start(root));
  const info=el('div','info','',root),g=el('div','grid','',root),bar=el('div','bar','',root);
  const size=fit(290,560);g.style.width=g.style.height=size+'px';g.style.gridTemplate=`repeat(${n},1fr)/repeat(${n},1fr)`;
  const a=[...Array(n*n).keys()].map(i=>(i+1)%(n*n));
  const near=(i,j)=>Math.abs(i%n-j%n)+Math.abs((i/n|0)-(j/n|0))===1;
  const solved=()=>a.every((v,i)=>v===(i+1)%(n*n));
  let e=n*n-1,prev=-1,moves=0;
- do{for(let k=0;k<n*n*30;k++){const o=a.map((_,i)=>i).filter(i=>near(i,e)&&i!==prev);const p=o[rand(o.length)];[a[e],a[p]]=[a[p],a[e]];prev=e;e=p}}while(solved());
+ do{for(let k=0;k<mix;k++){const o=a.map((_,i)=>i).filter(i=>near(i,e)&&i!==prev);const p=o[rand(o.length)];[a[e],a[p]]=[a[p],a[e]];prev=e;e=p}}while(solved());
  function tap(i){
   if(solved()&&moves)return;
   const same=(i/n|0)===(e/n|0)?1:i%n===e%n?n:0;if(!same||i===e)return;
   const step=i>e?same:-same;while(e!==i){a[e]=a[e+step];a[e+step]=0;e+=step;moves++}
-  draw();if(solved())modal('Solved!',`You did it in ${moves} moves.`,[['New puzzle',()=>start(root),true]]);
+  draw();if(solved()){const more=ladWin('slide',LN);modal('Solved!',`You did it in ${moves} moves. `+ladMsg(LN),[[more?'Next level':'New puzzle',()=>start(root),true]])}
  }
  function draw(){g.innerHTML='';a.forEach((v,i)=>{const b=btn(v||'',()=>tap(i),g,'sl-tile'+(v&&v===i+1?' home':''));b.style.fontSize=size/n*.4+'px';if(!v)b.style.visibility='hidden'});info.textContent=`Moves: ${moves}`}
- btn('New puzzle',()=>start(root),bar);draw();
+ btn('Restart',()=>start(root),bar);draw();
 }
 GAMES.push({name:'Sliding Puzzle',rules:['Tap a tile next to the gap to slide it.', 'Put the numbers in order.', 'Leave the gap at the bottom right.'],start});
 })();
@@ -1099,15 +1122,15 @@ const SH=['<circle cx="50" cy="50" r="38"/>','<rect x="14" y="14" width="72" hei
 const CO=['#ff6b7a','#33e0d0','#ffcc33'];
 function start(root){
  clearGame();
- const pairs=load('arc-mem',6);
- chooser(root,[[6,'Easy'],[8,'Medium'],[18,'Hard']],pairs,v=>{store('arc-mem',v);start(root)});
+ const LN=ladCur('mem'),F=ladF(LN),pairs=4+Math.round(F*14),limit=Math.ceil(pairs*(3.2-F*1.4));
+ ladBar(root,'mem',`${pairs} pairs in ${limit} tries`,()=>start(root));
  const info=el('div','info','',root),g=el('div','grid','',root),bar=el('div','bar','',root);
- const cols=pairs===6?3:pairs===8?4:6,rows=pairs*2/cols,s=fit(290,640);
- const w=Math.min(s/cols,(vh()-290)/rows,150);
+ const cols=pairs<=4?4:pairs<=6?4:pairs<=8?4:pairs<=12?(vw()>vh()?6:4):pairs<=15?(vw()>vh()?6:5):6,rows=Math.ceil(pairs*2/cols),s=fit(330,640);
+ const w=Math.min(s/cols,(vh()-330)/rows,150);
  g.style.gridTemplateColumns=`repeat(${cols},${Math.max(46,w-6)}px)`;g.style.justifyContent='center';
  const faces=shuffle([...Array(18).keys()]).slice(0,pairs),deck=shuffle([...faces,...faces]);
  let open=[],found=0,tries=0,lock=false,timer;onClean(()=>clearTimeout(timer));
- const show=()=>info.textContent=`Pairs: ${found}/${pairs}   |   Tries: ${tries}`;
+ const show=()=>info.textContent=`Pairs: ${found}/${pairs}   |   Tries left: ${limit-tries}`;
  deck.forEach(f=>{const b=btn('',()=>{
   if(lock||b.classList.contains('up'))return;
   b.classList.add('up');b.innerHTML=`<svg viewBox="0 0 100 100" fill="${CO[f/6|0]}">${SH[f%6]}</svg>`;open.push([b,f]);
@@ -1115,11 +1138,12 @@ function start(root){
   tries++;const [[x,p],[y,q]]=open;open=[];
   if(p===q){found++;x.classList.add('got');y.classList.add('got')}
   else{lock=true;timer=setTimeout(()=>{for(const c of [x,y]){c.classList.remove('up');c.innerHTML=''}lock=false},900)}
-  show();if(found===pairs)modal('All matched!',`You needed ${tries} tries.`,[['Play again',()=>start(root),true]]);
+  show();if(found===pairs){const more=ladWin('mem',LN);modal('All matched!',`You needed ${tries} tries. `+ladMsg(LN),[[more?'Next level':'Play again',()=>start(root),true]])}
+  else if(tries>=limit){lock=true;modal('Out of tries',`You found ${found} of ${pairs} pairs.`,[['Try again',()=>start(root),true]])}
  },g,'me-card')});
- btn('New game',()=>start(root),bar);show();
+ btn('Restart',()=>start(root),bar);show();
 }
-GAMES.push({name:'Memory Match',rules:['Tap two cards to flip them.', 'Matching pairs stay open.', 'Find all the pairs.'],start});
+GAMES.push({name:'Memory Match',rules:['Tap two cards to flip them.', 'Matching pairs stay open.', 'Find all the pairs before your tries run out.'],start});
 })();
 
 /* 2048 */
@@ -1160,10 +1184,11 @@ const LV={easy:[8,8,10],medium:[10,10,18],hard:[12,12,30],daily:[10,10,17]};
 function start(root,dailyMode){
  clearGame();
  const DK='arc-mine-daily',dl=load(DK,{});
- const lv=dailyMode?'daily':load('arc-mine','easy'),[w,h,m]=LV[lv];
+ const LN=dailyMode?0:ladCur('mine'),F=ladF(LN||1),side=6+Math.round(F*7),dens=.11+F*.1;
+ const [w,h,m]=dailyMode?LV.daily:[side,side,Math.round(side*side*dens)];
  if(dailyMode){const bar=el('div','bar','',root);btn('Back to normal games',()=>start(root),bar)}
  else{const td=dl.day===dayKey()&&dl.done,st=streakNow(dl.streak);dailyCard(root,'Daily field, '+dayLabel(),td?`Cleared in ${dl.best} seconds${st?'. Streak: '+st+(st>1?' days':' day'):''}`:'Same field for everyone today. Safe start shown.'+(st?` Streak: ${st}`:''),td,()=>start(root,true));
-  chooser(root,[['easy','Easy'],['medium','Medium'],['hard','Hard']],lv,v=>{store('arc-mine',v);start(root)})}
+  ladBar(root,'mine',`${w} by ${w} field, ${m} mines`,()=>start(root))}
  const info=el('div','info','',root),g=el('div','grid ms','',root),bar=el('div','bar','',root);
  const size=fit(290,620);g.style.width=g.style.height=size+'px';g.style.gap='3px';g.style.gridTemplate=`repeat(${h},minmax(0,1fr))/repeat(${w},minmax(0,1fr))`;
  let mines=null,open=new Set(),flags=new Set(),flagMode=false,over=false,t=0;
@@ -1181,7 +1206,8 @@ function start(root,dailyMode){
   if(over&&dailyMode){if(over==='won'){if(dl.day!==dayKey()){dl.day=dayKey();dl.done=false;dl.best=undefined}const first=!dl.done;dl.done=true;dl.best=dl.best===undefined?t:Math.min(dl.best,t);dl.streak=dl.streak||{};const n=bumpStreak(dl.streak);store(DK,dl);
     modal('Daily cleared!',`${dayLabel()} in ${t} seconds. Streak: ${n} ${n>1?'days':'day'}.${first?'':' Already counted today.'}`,[['Back to games',()=>start(root),true],['See board',null]])}
    else modal('Boom!','That one was a mine. The daily field stays the same all day, so you can try again.',[['Try again',()=>start(root,true),true],['See board',null]]);return}
-  if(over)modal(over==='won'?'Field cleared!':'Boom!',over==='won'?`Time: ${t} seconds.`:'You tapped a mine.',[['New game',()=>start(root),true],['See board',null]]);
+  if(over==='won'){const more=ladWin('mine',LN);modal('Field cleared!',`Level ${LN} done in ${t} seconds. `+ladMsg(LN),[[more?'Next level':'New game',()=>start(root),true],['See board',null]])}
+  else if(over)modal('Boom!','You tapped a mine. Try the level again.',[['Try again',()=>start(root),true],['See board',null]]);
  }
  const cells=[...Array(w*h)].map((_,i)=>{
   const b=el('button','ms-c','',g);let timer,long=false;
@@ -1192,7 +1218,7 @@ function start(root,dailyMode){
   onClean(()=>clearTimeout(timer));return b;
  });
  const fb=btn('',()=>{flagMode=!flagMode;draw()},bar);
- btn('New game',()=>start(root),bar);
+ btn('Restart',()=>start(root,dailyMode),bar);
  const status=()=>info.textContent=`Mines left: ${m-flags.size}   |   Time: ${t}`;
  function draw(){cells.forEach((b,i)=>{const o=open.has(i),boom=over&&mines.has(i);b.className='ms-c'+(o?' open':'')+(flags.has(i)?' flag':'')+(boom?' mine':'');const n=o&&!boom?count(i):0;if(boom)b.innerHTML=MINE;else if(flags.has(i))b.innerHTML=FLAG;else b.textContent=n||'';b.style.color=n?['#7aa7ff','#8be36b','#ff6b7a','#d58bff','#ffcc33','#33e0d0','#fff','#fff'][n-1]:'';b.style.fontSize=size/w*.5+'px'});
   fb.textContent='Flag mode: '+(flagMode?'On':'Off');fb.className=flagMode?'on':'';status()}
@@ -1213,8 +1239,8 @@ GAMES.push({name:'Minesweeper',rules:['Tap a square to open it.', 'Numbers show 
 const D={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]},N=17;
 function start(root){
  clearGame();
- const speed=load('arc-snake-speed',260);
- chooser(root,[[260,'Slow'],[190,'Normal'],[120,'Fast']],speed,v=>{store('arc-snake-speed',v);start(root)});
+ const LN=ladCur('snake'),F=ladF(LN),speed=Math.round(280-F*170),goal=5+Math.round(F*25);
+ ladBar(root,'snake',`Eat ${goal} dots`,()=>start(root));
  const info=el('div','info','',root),cv=el('canvas','stage-canvas','',root),pad=el('div','dpad','',root);
  const size=vw()>vh()&&vh()>=500?Math.max(280,Math.min(vh()-200,vw()-580,560)):fit(430,560);cv.width=cv.height=N*32;cv.style.width=cv.style.height=size+'px';
  const c=cv.getContext('2d');
@@ -1226,15 +1252,16 @@ function start(root){
   if(queue.length)dir=queue.shift();
   const h=[s[0][0]+D[dir][0],s[0][1]+D[dir][1]],eat=h[0]===food[0]&&h[1]===food[1];
   const body=eat?s:s.slice(0,-1);
-  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||body.some(p=>p[0]===h[0]&&p[1]===h[1])){dead=true;snd(180,.35,.06,'sawtooth',60);modal('Game over',`Score: ${score}`,[['Play again',()=>start(root),true]]);return}
-  s.unshift(h);if(eat){score++;snd(660,.09,.06,'triangle',1000);if(score>best){best=score;store('arc-snake',best)}drop()}else s.pop();
+  if(h[0]<0||h[1]<0||h[0]>=N||h[1]>=N||body.some(p=>p[0]===h[0]&&p[1]===h[1])){dead=true;snd(180,.35,.06,'sawtooth',60);modal('Game over',`You ate ${score} of ${goal} dots.`,[['Try again',()=>start(root),true]]);return}
+  s.unshift(h);if(eat){score++;snd(660,.09,.06,'triangle',1000);if(score>best){best=score;store('arc-snake',best)}drop();
+   if(score>=goal){dead=true;show();const more=ladWin('snake',LN);modal('Level cleared!',`You ate ${goal} dots. `+ladMsg(LN,more?'It is a little faster.':''),[[more?'Next level':'Play again',()=>start(root),true]]);return}}else s.pop();
   show();
  }
  function show(){
   c.fillStyle='#1b1740';c.fillRect(0,0,cv.width,cv.height);
   c.fillStyle='#ff6b7a';c.beginPath();c.arc(food[0]*32+16,food[1]*32+16,12,0,7);c.fill();
   s.forEach((p,i)=>{c.fillStyle=i?'#33e0d0':'#ffcc33';c.fillRect(p[0]*32+2,p[1]*32+2,28,28)});
-  info.textContent=`Score: ${score}   |   Best: ${best}`+(run?'':'   |   Swipe or tap an arrow to start');
+  info.textContent=`Dots: ${score} of ${goal}`+(run?'':'   |   Swipe or tap an arrow to start');
  }
  for(const d of ['up','left','down','right']){const b=btn('',()=>{},pad,'d-'+d);b.innerHTML=svg(`<path d="M24 8 42 36H6Z" transform="rotate(${{up:0,right:90,down:180,left:270}[d]} 24 24)"/>`);b.setAttribute('aria-label',d);b.addEventListener('pointerdown',()=>turn(d))}
  swipe(cv,turn);
@@ -1307,8 +1334,9 @@ const C4={
 (()=>{
 function start(root){
  clearGame();
- const mode=load('arc-c4','easy');
- chooser(root,[['easy','Easy computer'],['hard','Hard computer'],['two','2 players']],mode,v=>{store('arc-c4',v);start(root)});
+ const mode=load('arc-c4','cpu')==='two'?'two':'cpu';
+ chooser(root,[['cpu','Vs computer'],['two','2 players']],mode,v=>{store('arc-c4',v);start(root)});
+ const LN=mode==='two'?0:ladBar(root,'c4','Win to make the computer stronger',()=>start(root)),depth=[1,2,3,4,5,6][(LN||1)-1],slip=[.4,.25,.12,.05,0,0][(LN||1)-1];
  const info=el('div','info','',root),g=el('div','grid c4','',root),bar=el('div','bar','',root);
  const w=fit(290,640),h=Math.min(w*6/7,vh()-290);g.style.width=Math.max(280,h*7/6)+'px';
  const b=Array(42).fill(0);let turn=1,over=false,timer;onClean(()=>clearTimeout(timer));
@@ -1317,15 +1345,15 @@ function start(root){
  function drop(c){
   const r=C4.row(b,c);if(r<0)return;
   b[r*7+c]=turn;const line=C4.win(b);
-  if(line||b.every(Boolean)){over=true;draw();line&&line.forEach(i=>cells[i].classList.add('win'));const msg=!line?'It is a draw':mode==='two'?name(turn)+' wins!':turn===1?'You win!':'Computer wins';info.textContent=msg;timer=setTimeout(()=>modal(msg,'Play another round?',[['New game',()=>start(root),true],['See board',null]]),700);return}
+  if(line||b.every(Boolean)){over=true;draw();line&&line.forEach(i=>cells[i].classList.add('win'));const msg=!line?'It is a draw':mode==='two'?name(turn)+' wins!':turn===1?'You win!':'Computer wins';const won=mode!=='two'&&line&&turn===1,more=won&&ladWin('c4',LN);info.textContent=msg;timer=setTimeout(()=>won?modal('You win!',ladMsg(LN,more?'The computer will play a little better.':'',6),[[more?'Next level':'New game',()=>start(root),true],['See board',null]]):modal(msg,'Play another round?',[[mode==='two'?'New game':'Try again',()=>start(root),true],['See board',null]]),700);return}
   turn=3-turn;draw();
   if(mode!=='two'&&turn===2)timer=setTimeout(ai,450);
  }
  function ai(){
   if(paused){timer=setTimeout(ai,300);return}
   const open=[0,1,2,3,4,5,6].filter(c=>C4.row(b,c)>=0);
-  let m=C4.search(b,2,mode==='hard'?6:2,-Infinity,Infinity)[1];
-  if(mode==='easy'&&Math.random()<.3)m=open[rand(open.length)];
+  let m=C4.search(b,2,depth,-Infinity,Infinity)[1];
+  if(Math.random()<slip)m=open[rand(open.length)];
   drop(m<0?open[0]:m);
  }
  function draw(){cells.forEach((c,i)=>c.className='c4-c p'+b[i]);info.textContent=mode==='two'?name(turn)+"'s turn":turn===1?'Your turn (yellow)':'Computer is thinking'}

@@ -206,7 +206,7 @@ const BP={
     if(G.have>=G.n){const add=10,pts=150*this.stage;this.score+=pts;this.time=Math.min(this.maxTime+30,this.time+add);
       floatText(W/2,250,'Stage '+this.stage+' complete! +'+add+'s','#ffd166');floatText(W/2,280,'+'+pts,'#fff');ring(W/2,260,140,'#ffd166');
       [660,880,1100].forEach((f,i)=>setTimeout(()=>beep(f,.15,'triangle',.08),i*90));window.PFX&&PFX.buzz(20);
-      this.stage++;this.newGoal()}
+      this.stage++;this.newGoal();if(this.need&&this.stage>this.need)setTimeout(()=>{if(cur===this&&state==='play')finish('Level cleared!')},700)}
   },
   lay(){this.FW=this.COLS*this.R*2;this.X0=(W-this.FW)/2;this.SX=W/2;this.SY=592;this.NX=this.SX-80},
   cells(r){return this.COLS-((r+this.shift)&1)},
@@ -449,6 +449,7 @@ const BW={
     this.shots=this.shots.filter(s=>s.l>0&&s.y>0&&s.x>-20&&s.x<W+20);
     this.b=this.b.filter(o=>!o.dead);
     if(this.hp<=0){this.hp=0;finish('Base overrun on wave '+this.wave);return}
+    if(this.phase==='run'&&!this.queue.length&&!this.b.length&&this.need&&this.wave>=this.need){this.score+=this.wave*20;finish('Level cleared! '+this.wave+' waves held.');return}
     if(this.phase==='run'&&!this.queue.length&&!this.b.length){this.score+=this.wave*20;floatText(W/2,H/2-120,'Wave cleared +'+this.wave*20,'#ffd166');this.offer()}
   },
   down(x,y){
@@ -563,7 +564,7 @@ const BB={
   name:'Bubble Blitz',key:'bb',dur:60,level:3,icon:'⚡',tag:'Tap groups, chase combos',
   how:'Tap a group of 3 or more touching bubbles of the same colour to pop it.<br>Bigger groups score more and add bonus time.<br>Pop 7 or more to earn a bomb. Pop 10 or more to earn a colour blast.<br>Keep popping quickly to build a combo.',
   CW:8,CH:11,CS:42,GX:12,GY:96,NC:4,
-  init(){fxReset();const P=BBL[this.level];this.NC=P.nc;this.score=0;this.time=this.maxTime=P.dur;this.combo=0;this.comboT=0;
+  init(){fxReset();this.extra=0;const P=BBL[this.level];this.NC=P.nc;this.score=0;this.time=this.maxTime=P.dur;this.combo=0;this.comboT=0;
     this.CW=clamp(Math.round(W/45),8,16);this.lay();this.shuffle()},
   lay(){this.CS=Math.min((W-24)/this.CW,(H-142)/this.CH);this.GX=(W-this.CW*this.CS)/2;this.GY=98+((H-142)-this.CH*this.CS)/2},
   shuffle(){
@@ -600,9 +601,9 @@ const BB={
     for(const p of gr){const q=this.g[p[0]][p[1]],z=this.cxy(p[0],p[1]);burst(z[0],z[1],q<5?q:1,5);this.g[p[0]][p[1]]=-1}
     if(leave>=0){this.g[r][c]=leave;floatText(cx,cy+22,leave===8?'Colour blast!':'Bomb!','#ffd166')}
     this.combo=this.comboT>0?this.combo+1:1;this.comboT=2.2;
-    const mult=1+Math.min(this.combo-1,8)*.25,pts=Math.round((n*10+(n-3)*(n-3)*5)*mult);this.score+=pts;
+    const mult=1+Math.min(this.combo-1,8)*.25,sp=v>=7,pts=Math.round((sp?n*12:n*10+(Math.min(n,18)-3)**2*5)*mult);this.score+=pts;
     floatText(cx,cy,'+'+pts);if(n>=6)ring(cx,cy,this.CS*1.3,'#fff');
-    const bonus=n>=12?3:n>=9?2:n>=6?1:0;
+    const bonus=sp?0:n>=12?3:n>=9?2:n>=6?1:0;
     if(bonus)this.bonus(bonus,cx,cy);
     if(this.used)this.used();
     for(let cc=0;cc<this.CW;cc++){
@@ -614,7 +615,7 @@ const BB={
     beep(480+Math.min(n,10)*50+Math.min(this.combo,8)*30,.1,'sine',.09);
     if(!this.has()){this.shuffle();floatText(W/2,300,'Reshuffle!','#ffd166')}
   },
-  bonus(b,cx,cy){this.time=Math.min(this.maxTime+30,this.time+b);floatText(cx,cy-24,'+'+b+'s','#4ade80')},
+  bonus(b,cx,cy){this.extra=this.extra||0;if(this.extra>=30)return;b=Math.min(b,30-this.extra);this.extra+=b;this.time=Math.min(this.maxTime+30,this.time+b);floatText(cx,cy-24,'+'+b+'s','#4ade80')},
   move(){},up(){},
   update(dt){
     if(this.moves===undefined){this.time-=dt;if(this.time<=0){this.time=0;finish("Time's up!");return}}
@@ -1187,9 +1188,9 @@ const GM={
       ctx.fillStyle=on?'#fff':'#6b78b0';ctx.font='800 15px '+FONT;ctx.textAlign='center';ctx.fillText(b[4],b[0]+b[2]/2,b[1]+b[3]/2);
     });
     ctx.fillStyle='#7f8dc4';ctx.font='600 11px '+FONT;
-    if(wide){ctx.textAlign='left';['Level '+(this.level+1)+' '+LVN[this.level],'','Get 5 in a row.','Block their 3s','and 4s.','','Undo and Hint','cost 100 points','each.'].forEach((t,i)=>ctx.fillText(t,14,130+i*17))}
+    if(wide){ctx.textAlign='left';['Level '+(this.lad||1),'','Get 5 in a row.','Block their 3s','and 4s.','','Undo and Hint','cost 100 points','each.'].forEach((t,i)=>ctx.fillText(t,14,130+i*17))}
     else{const y=this.btn[0][1]+66;ctx.textAlign='center';
-      ctx.fillText('Undo and Hint each cost 100 points. Level '+(this.level+1)+' '+LVN[this.level],W/2,y);
+      ctx.fillText('Undo and Hint each cost 100 points. Level '+(this.lad||1),W/2,y);
       ctx.fillText('Get 5 in a row. Block their 3s and 4s.',W/2,y+20)}
   }
 };
@@ -1481,9 +1482,9 @@ const WG={
       ctx.fillStyle=lab[i][1]?'#fff':'#6b78b0';ctx.font='800 15px '+FONT;ctx.textAlign='center';ctx.fillText(lab[i][0],b[0]+b[2]/2,b[1]+b[3]/2);
     });
     ctx.fillStyle='#7f8dc4';ctx.font='600 11px '+FONT;
-    if(wide){ctx.textAlign='left';['Level '+(this.level+1)+' '+LVN[this.level],'','Fence in an area','with only your','pieces to claim it.','','Each hint costs','100 points.'].forEach((t,i)=>ctx.fillText(t,14,110+i*17))}
+    if(wide){ctx.textAlign='left';['Level '+(this.lad||1),'','Fence in an area','with only your','pieces to claim it.','','Each hint costs','100 points.'].forEach((t,i)=>ctx.fillText(t,14,110+i*17))}
     else{const y=this.btn[0][1]+66;ctx.textAlign='center';
-      ctx.fillText('Each hint costs 100 points. Level '+(this.level+1)+' '+LVN[this.level],W/2,y);
+      ctx.fillText('Each hint costs 100 points. Level '+(this.lad||1),W/2,y);
       ctx.fillText('Fence in an area with only your pieces to claim it.',W/2,y+20)}
   }
 };
@@ -1499,7 +1500,7 @@ function buildMenu(){
   const l=$('list');l.innerHTML='';
   for(const g of GAMES){
     const b=document.createElement('button');b.className='gb';
-    b.innerHTML='<b>'+g.icon+' '+g.name+'</b><span>'+g.tag+' \u00b7 <i>Lv '+(g.level+1)+' best '+store.get('best_'+g.key+'_'+g.level)+'</i></span>';
+    b.innerHTML='<b>'+g.icon+' '+g.name+'</b><span>'+g.tag+' \u00b7 <i>Level '+ladTop(g)+' of '+maxOf(g)+'</i></span>';
     b.onclick=()=>{unlock();showReady(g)};l.appendChild(b);
   }
   $('sndbtn').textContent='Sound: '+(snd?'On':'Off');
@@ -1507,25 +1508,45 @@ function buildMenu(){
   $('tip').textContent=standalone?'':'Tip: on your phone, tap Share, then Add to Home Screen, and open it once online. It then works in airplane mode.';
 }
 function openMenu(){state='menu';cur=null;buildMenu();show('menu')}
+/* 300 level ladder: each game gets harder step by step, passing a level unlocks the next */
+const STAGES=300;
+const STEPS={bw:7,gc:7,gm:7,wg:7},maxOf=g=>STEPS[g.key]||STAGES;
+const tierOf=(n,g)=>g&&STEPS[g.key]?n-1:Math.min(6,Math.floor((n-1)*7/STAGES));
+const within=n=>{const t=tierOf(n),a=Math.floor(t*STAGES/7)+1,b=Math.floor((t+1)*STAGES/7);return Math.min(1,(n-a)/Math.max(1,b-a))};
+const nice=v=>{const m=v>=100000?5000:v>=20000?1000:v>=5000?250:50;return Math.max(m,Math.round(v/m)*m)};
+const SBASE={bb:[300000,280000,46000,58000,44000,17000,13000],bm:[180000,175000,45000,26000,18000,5000,10000]};
+const goalFor=(g,n)=>{const w=within(n),t=tierOf(n);
+  if(g.key==='bp'){const k=1+Math.round(w*3);return{need:k,text:'Complete '+k+(k>1?' stage goals':' stage goal'),pass:()=>g.stage>k}}
+  if(g.key==='bw'){const k=8;return{need:k,text:'Hold back '+k+' waves to unlock the next level',pass:()=>g.wave>=k&&g.hp>0}}
+  if(SBASE[g.key]){const k=nice(SBASE[g.key][t]*(.28+.3*w));return{text:'Score '+k.toLocaleString('en')+' to pass',pass:()=>g.score>=k}}
+  return{text:'Win to face a stronger computer',pass:msg=>/^You win|You win!/.test(msg)}};
+const ladTop=g=>Math.max(1,Math.min(maxOf(g),store.get('lad_'+g.key)||1));
+function setLad(g,n){g.lad=Math.max(1,Math.min(ladTop(g),n));g.level=tierOf(g.lad,g);g.lg=goalFor(g,g.lad);g.need=g.lg.need||0}
 function showReady(g){
   cur=g;g.init();state='ready';$('rt').textContent=g.name;$('rd').innerHTML=g.how;
   const o=$('opts');o.innerHTML='';
-  const sel=()=>{[...o.children].forEach((b,i)=>b.style.background=i===g.level?'#3b5bff':'transparent');$('lvname').textContent='Level '+(g.level+1)+' \u00b7 '+LVN[g.level]};
-  for(let i=0;i<7;i++){
-    const b=document.createElement('button');b.className='ghost';b.style.minWidth='0';b.style.padding='.45em .8em';b.textContent=i+1;
-    b.onclick=()=>{g.level=i;try{localStorage.setItem('lv7_'+g.key,i)}catch(e){}g.init();sel()};o.appendChild(b);
-  }
-  sel();
+  if(g.lad===undefined||g.lad>ladTop(g))setLad(g,ladTop(g));
+  const mk=(t,f)=>{const b=document.createElement('button');b.className='ghost';b.style.minWidth='0';b.style.padding='.35em .9em';b.textContent=t;b.onclick=f;o.appendChild(b);return b};
+  const prev=mk('\u25C0',()=>{setLad(g,g.lad-1);g.init();sel()});
+  const lab=document.createElement('div');lab.style.cssText='font-weight:800;font-size:1.5em;min-width:5.5em;text-align:center;align-self:center';o.appendChild(lab);
+  const next=mk('\u25B6',()=>{setLad(g,g.lad+1);g.init();sel()});
+  const sel=()=>{lab.textContent='Level '+g.lad+(maxOf(g)<STAGES?' of '+maxOf(g):'');prev.style.visibility=g.lad>1?'':'hidden';next.style.visibility=g.lad<ladTop(g)?'':'hidden';
+    $('lvname').textContent=g.lg.text+'  \u00b7  '+(maxOf(g)<STAGES?LVN[g.level]:ladTop(g)>=STAGES?'All 300 unlocked':ladTop(g)+' of 300 unlocked')};
+  g.init();sel();
   show('ready');
 }
-function begin(g){cur=g;g.init();state='play';hideAll();$('pause').classList.remove('hidden')}
+function begin(g){cur=g;if(g.lad===undefined)setLad(g,ladTop(g));g.init();state='play';hideAll();$('pause').classList.remove('hidden')}
 function finish(msg){
   if(state!=='play')return;
   state='over';const k='best_'+cur.key+'_'+cur.level,best=store.get(k),sc=cur.score,nb=sc>best;
   if(nb)store.set(k,sc);
-  if(cur.stage)msg+=' Reached stage '+cur.stage+'.';
-  if(nb&&sc>0&&window.PFX)setTimeout(()=>PFX.win(),650);
-  $('et').textContent=msg;$('es').textContent=sc;$('eb').textContent=nb&&sc>0?'New best!':'Best: '+Math.max(best,sc);
+  const g=cur,passed=!!(g.lg&&g.lg.pass(msg));
+  const M=maxOf(g);if(passed&&g.lad===ladTop(g)&&g.lad<M)store.set('lad_'+g.key,g.lad+1);
+  if(passed&&window.PFX)setTimeout(()=>PFX.win(),650);
+  $('et').textContent=passed?'Level '+g.lad+' cleared!':msg;$('es').textContent=sc;
+  $('eb').textContent=passed?(g.lad<M?'Level '+(g.lad+1)+' is ready.':M<STAGES?'You beat the strongest level!':'You finished all 300 levels!'):(g.lg?g.lg.text+' on level '+g.lad+'.':'');
+  $('again').textContent=passed&&g.lad<M?'Next level':'Play again';
+  $('again').onclick=()=>{if(passed&&g.lad<M)setLad(g,g.lad+1);begin(g)};
   beep(nb?880:220,.4,'triangle',.1);
   setTimeout(()=>{if(state==='over')show('end')},650);
 }
@@ -1535,7 +1556,6 @@ $('rb').onclick=openMenu;
 $('pause').onclick=pause;
 $('resume').onclick=()=>{state='play';hideAll();$('pause').classList.remove('hidden')};
 $('quit').onclick=openMenu;
-$('again').onclick=()=>begin(cur);
 $('emenu').onclick=openMenu;
 $('sndbtn').onclick=()=>{snd=!snd;try{localStorage.setItem('snd',snd?'1':'0')}catch(e){}unlock();buildMenu()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
