@@ -91,6 +91,33 @@ export function create() {
       const sw = new THREE.Group(); sw.position.set(0, -0.44, 0.05); sw.rotation.x = 1.3; u.armR.add(sw);
       add(sw, box(0.08, 0.85, 0.02), mat('#f4f7fb', 0.12, 1), 0, 0.5, 0); add(sw, box(0.3, 0.05, 0.06), GOLD(), 0, 0.07, 0); add(sw, sph(0.05), GOLD(), 0, -0.08, 0);
       return u.g; },
+    bow(f) { const u = figure({ body: '#e3ecd6', dark: '#4a5a34', band: '#4f8a3c', armR: -1.2, armL: -1.0 }, f);
+      add(u.g, cone(0.26, 0.34, 10), mat('#4f8a3c', 0.8), 0, 1.5, -0.02);
+      const bw = new THREE.Group(); bw.position.set(0, -0.44, 0.08); u.armL.add(bw);
+      add(bw, new THREE.TorusGeometry(0.38, 0.025, 6, 16, Math.PI), WOOD(), 0, 0, 0.05, 0, Math.PI / 2, Math.PI / 2);
+      add(u.g, cyl(0.07, 0.07, 0.45, 8), mat('#7a4a22', 0.8), -0.12, 0.95, -0.27, 0.3); return u.g; },
+    mage(f) { const u = figure({ body: '#8a5ad6', dark: '#3a2466', armR: -0.6 }, f);
+      add(u.g, cone(0.36, 0.7, 14), mat('#7448c4', 0.75), 0, 0.42, 0);
+      add(u.g, cone(0.27, 0.55, 12), mat('#5b34a8', 0.75), 0, 1.68, 0, -0.15); add(u.g, cyl(0.33, 0.33, 0.04, 16), mat('#5b34a8', 0.75), 0, 1.44, 0);
+      const st = add(u.armR, cyl(0.025, 0.025, 1.4, 6), WOOD(), 0, -0.3, 0.1, 1.3); add(st, sph(0.11), mat('#8fe8ff', 0.15, 0.2), 0, 0.75, 0); return u.g; },
+    knight(f) { const u = figure({ body: '#cfd7e2', metal: 0.7, dark: '#4a5260', helm: '#b8c2cf', helmMetal: 0.8, pad: '#b8c2cf', plume: '#3274dc', armR: -0.9 }, f);
+      const sh = new THREE.Group(); sh.position.set(0.36, 0.85, 0.2); u.g.add(sh);
+      add(sh, box(0.08, 0.6, 0.45), mat('#2456b8', 0.6), 0, 0, 0); add(sh, box(0.09, 0.4, 0.08), GOLD(), 0.01, 0, 0);
+      const sw = new THREE.Group(); sw.position.set(0, -0.44, 0.05); sw.rotation.x = 1.4; u.armR.add(sw);
+      add(sw, box(0.06, 0.65, 0.015), mat('#eef2f7', 0.15, 1), 0, 0.38, 0); add(sw, box(0.2, 0.04, 0.05), GOLD(), 0, 0.05, 0); return u.g; },
+    shaman(f) { const u = figure({ body: '#7b3fa0', dark: '#2a1238', armR: -0.7 }, f);
+      add(u.g, cone(0.34, 0.65, 12), mat('#6a3390', 0.8), 0, 0.42, 0);
+      for (let i = 0; i < 5; i++) add(u.g, cone(0.05, 0.3, 5), mat('#efe6d2', 0.6), Math.cos(i * 1.25) * 0.16, 1.62, Math.sin(i * 1.25) * 0.16 - 0.04, Math.sin(i * 1.25) * 0.5, 0, -Math.cos(i * 1.25) * 0.5);
+      const st = add(u.armR, cyl(0.025, 0.03, 1.3, 6), WOOD(), 0, -0.3, 0.1, 1.3); add(st, sph(0.1), mat('#7dff8a', 0.2, 0.2), 0, 0.7, 0); return u.g; },
+    rarcher(f) { const u = figure({ body: '#c2452e', dark: '#5a1a14', band: '#8a2a1a', armR: -1.2, armL: -1.0 }, f);
+      add(u.g, cone(0.26, 0.34, 10), mat('#8a2a1a', 0.8), 0, 1.5, -0.02);
+      const bw = new THREE.Group(); bw.position.set(0, -0.44, 0.08); u.armL.add(bw);
+      add(bw, new THREE.TorusGeometry(0.36, 0.025, 6, 16, Math.PI), DWOOD(), 0, 0, 0.05, 0, Math.PI / 2, Math.PI / 2); return u.g; },
+    boss(f) { const u = figure({ body: '#7a1010', dark: '#2d0606', helm: '#1e1a1a', helmMetal: 0.6, horns: 1, bareArms: 1, pad: '#1e1a1a', cape: '#3a0a0a', armR: -1.5 }, f);
+      add(u.g, sph(0.32, 16, 12), mat('#7a1010', 0.7), 0, 0.72, 0.12, 0, 0, 0, [1, 0.9, 0.8]);
+      for (let i = 0; i < 5; i++) add(u.head, cone(0.04, 0.14, 5), GOLD(), Math.cos(i * 1.25) * 0.17, 0.27, Math.sin(i * 1.25) * 0.17);
+      const ax = add(u.armR, cyl(0.04, 0.04, 1.0, 8), DWOOD(), 0, -0.5, 0.3, 1.2); add(ax, box(0.06, 0.32, 0.4), STEEL(), 0, 0.42, 0.14);
+      return u.g; },
   };
   // kind, frame, sprite box and scale (k is the game's size factor for that kind)
   function unit(kind, frame, k, s) {
@@ -163,9 +190,58 @@ export function create() {
     add(g, box(0.12, 0.8, 0.12), DWOOD(), -0.2, 0.4, 0.45); add(g, box(0.12, 0.8, 0.12), DWOOD(), 0.3, 0.4, 0.45); add(g, box(0.7, 0.12, 0.14), DWOOD(), 0.05, 0.82, 0.45);
     return g;
   }
-  const BOX = { castle: [-80, 80, -170, 45], archer: [-32, 32, -95, 22], cannon: [-34, 34, -42, 22], barracks: [-52, 52, -80, 28], mine: [-34, 34, -46, 22] };
+  function hall(lv, roof, troop) {
+    const g = new THREE.Group(), s = 1 + lv * 0.1; g.scale.setScalar(s);
+    add(g, box(2.3, 1.0, 1.6), mat(troop === 'knight' ? '#c9c3b6' : '#e9e3d4', 0.9), 0, 0.5, 0);
+    for (const x of [-1.1, 1.1]) for (const z of [-0.75, 0.75]) add(g, box(0.14, 1.05, 0.14), troop === 'knight' ? DSTONE() : WOOD(), x, 0.52, z);
+    const r = add(g, cone(1.7, 0.95, 4), mat(roof, 0.6), 0, 1.45, 0, 0, Math.PI / 4); r.scale.set(1, 1, 0.7);
+    add(g, box(0.45, 0.65, 0.05), mat('#3a2a1a', 0.85), 0, 0.32, 0.81);
+    flag(g, troop === 'knight' ? '#2456b8' : '#ffcc33', 1.0, 1.0, 0.55, 1.4);
+    if (troop === 'bow') { const t = new THREE.Group(); t.position.set(-1.0, 0.55, 1.15); g.add(t); add(t, cyl(0.03, 0.03, 0.9, 6), WOOD(), 0.2, -0.1, 0, 0, 0, 0.3); for (const [rr, c] of [[0.32, '#f4f0e6'], [0.22, '#d33'], [0.12, '#f4f0e6'], [0.05, '#d33']]) add(t, cyl(rr, rr, 0.04 + (0.32 - rr) * 0.05, 18), mat(c, 0.7), 0, 0.25, 0.02, Math.PI / 2); }
+    if (troop === 'knight') for (const sx of [-0.55, 0.55]) { add(g, box(0.36, 0.44, 0.06), mat('#2456b8', 0.6), sx, 0.62, 0.82); add(g, box(0.08, 0.3, 0.07), GOLD(), sx, 0.62, 0.83); }
+    return g;
+  }
+  function guild(lv) {
+    const g = new THREE.Group(), h = 1.7 + lv * 0.25;
+    add(g, cyl(0.75, 0.85, h, 18), STONE(), 0, h / 2, 0);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; add(g, box(0.22, 0.25, 0.22), STONE(), Math.cos(a) * 0.72, h + 0.12, Math.sin(a) * 0.72, 0, -a); }
+    add(g, cone(0.95, 1.4, 18), mat('#6b3fc0', 0.55), 0, h + 0.85, 0);
+    add(g, sph(0.2), mat('#8fe8ff', 0.1, 0.3), 0, h + 1.75, 0);
+    add(g, box(0.35, 0.6, 0.06), mat('#3a2a1a', 0.85), 0, 0.3, 0.8); add(g, box(0.22, 0.32, 0.05), mat('#8fe8ff', 0.2, 0.3), 0, h * 0.7, 0.79);
+    for (let i = 0; i < lv; i++) add(g, sph(0.07), GOLD(), -0.15 + i * 0.15, 0.85, 0.82);
+    return g;
+  }
+  function frost(lv) {
+    const g = new THREE.Group(), h = 1.3 + lv * 0.25;
+    add(g, cyl(0.55, 0.7, h, 6), mat('#b8c6d6', 0.85), 0, h / 2, 0);
+    add(g, cyl(0.7, 0.7, 0.15, 6), mat('#9fb0c4', 0.85), 0, h, 0);
+    add(g, new THREE.OctahedronGeometry(0.45 + lv * 0.04), mat('#9fe6ff', 0.1, 0.2), 0, h + 0.65, 0, 0, 0.4, 0, [0.8, 1.4, 0.8]);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.4; add(g, new THREE.OctahedronGeometry(0.15), mat('#c9f2ff', 0.1, 0.2), Math.cos(a) * 0.55, h + 0.25, Math.sin(a) * 0.55, 0, 0, 0, [0.7, 1.6, 0.7]); }
+    return g;
+  }
+  function shrine(lv) {
+    const g = new THREE.Group();
+    add(g, cyl(0.95, 1.05, 0.25, 20), DSTONE(), 0, 0.12, 0); add(g, cyl(0.75, 0.85, 0.2, 20), STONE(), 0, 0.33, 0);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.785; add(g, cyl(0.09, 0.1, 0.9 + lv * 0.1, 8), STONE(), Math.cos(a) * 0.72, 0.45 + (0.9 + lv * 0.1) / 2, Math.sin(a) * 0.72); }
+    add(g, new THREE.OctahedronGeometry(0.32 + lv * 0.03), mat('#7dff9a', 0.15, 0.2), 0, 1.0 + lv * 0.08, 0, 0, 0.3, 0, [0.8, 1.3, 0.8]);
+    add(g, new THREE.TorusGeometry(0.75, 0.05, 8, 24), GOLD(), 0, 1.35 + lv * 0.1, 0, Math.PI / 2);
+    return g;
+  }
+  function camp() {
+    const g = new THREE.Group();
+    const t = add(g, cone(1.1, 1.5, 4), mat('#a8301f', 0.8), 0, 0.75, 0, 0, Math.PI / 4); t.scale.set(1, 1, 0.8);
+    add(g, box(0.4, 0.7, 0.05), mat('#3a1a10', 0.9), 0, 0.35, 0.62);
+    flag(g, '#2a2a2a', 0.7, 0.2, 0.6, 1.8);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; add(g, box(0.28, 0.2, 0.2), DSTONE(), Math.cos(a) * 0.35 - 1.2, 0.1, Math.sin(a) * 0.35 + 0.6); }
+    add(g, cone(0.25, 0.5, 8), mat('#ff8a2a', 0.4), -1.2, 0.35, 0.6);
+    for (let i = 0; i < 3; i++) add(g, cyl(0.04, 0.04, 1.4, 6), DWOOD(), 1.0, 0.7, -0.5 + i * 0.35, 0, 0, 0.25);
+    return g;
+  }
+  const BOX = { castle: [-80, 80, -170, 45], archer: [-32, 32, -95, 22], cannon: [-34, 34, -42, 22], barracks: [-52, 52, -80, 28], mine: [-34, 34, -46, 22],
+    range: [-56, 56, -82, 30], hall: [-58, 58, -86, 30], guild: [-34, 34, -118, 22], frost: [-30, 30, -100, 20], shrine: [-38, 38, -72, 22], camp: [-56, 44, -70, 24] };
   function bld(kind, lv, s, yaw = 0) {
-    const g = kind === 'castle' ? castle(lv) : kind === 'archer' ? tower(lv) : kind === 'cannon' ? cannon(lv, yaw) : kind === 'barracks' ? barracks(lv) : mine(lv);
+    const g = kind === 'castle' ? castle(lv) : kind === 'archer' ? tower(lv) : kind === 'cannon' ? cannon(lv, yaw) : kind === 'barracks' ? barracks(lv)
+      : kind === 'range' ? hall(lv, '#4f8a3c', 'bow') : kind === 'hall' ? hall(lv, '#b03a2e', 'knight') : kind === 'guild' ? guild(lv) : kind === 'frost' ? frost(lv) : kind === 'shrine' ? shrine(lv) : kind === 'camp' ? camp() : mine(lv);
     return shoot(g, BOX[kind], s);
   }
 

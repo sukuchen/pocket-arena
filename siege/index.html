@@ -45,6 +45,23 @@
   .perk button:disabled { background: rgba(255,255,255,.12); opacity: .6; }
   .pips { letter-spacing: 2px; color: #ffd166; font-size: 12px; }
   p.how { margin: 6px 0; line-height: 1.45; opacity: .9; font-size: 15px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs button { flex: 1; padding: 9px 2px; font-size: 12.5px; background: rgba(255,255,255,.1); border: 2px solid transparent; }
+  .tabs button.sel { border-color: #ffd166; background: rgba(255,209,102,.18); }
+  .tabs button.lock { opacity: .35; }
+  .cdesc { font-size: 13px; opacity: .75; margin: 0 0 10px; line-height: 1.4; }
+  .endl { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .endl b { font-size: 20px; }
+  .endl button { min-width: 56px; font-size: 20px; padding: 10px; }
+  .mis { font-size: 13.5px; padding: 4px 0; display: flex; justify-content: space-between; gap: 8px; opacity: .92; }
+  .mis.ok { color: #9dffb0; }
+  .grp { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #ffd166; margin: 14px 0 2px; }
+  .grp:first-child { margin-top: 0; }
+  .rate { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 11.5px; margin-top: 4px; color: #cfe0ff; }
+  .rate span { white-space: nowrap; }
+  .rate i { font-style: normal; color: #ffd166; letter-spacing: .5px; font-size: 10px; }
+  .gold { font-size: 12px; color: #ffd166; opacity: .9; white-space: nowrap; }
+  .chest { color: #ffd166; font-weight: 800; }
   .stars { font-size: 40px; color: #ffd166; letter-spacing: 6px; margin: 6px 0 10px; }
 </style>
 </head>
@@ -56,12 +73,20 @@
   <h1>Pocket Siege</h1>
   <div class="sub">Hold the fort against a sea of red raiders. Gather gold, build defences, and lead your own little army.</div>
   <button class="big" id="playBtn">Play</button>
-  <div class="card"><h3><span>Battles</span><span id="crownTop"></span></h3><div class="lvls" id="lvls"></div></div>
-  <div class="card"><h3><span>Royal upgrades</span><span id="crownShop"></span></h3><div id="perks"></div></div>
+  <div class="card"><h3><span>Battles</span><span id="sceneTop"></span></h3>
+    <div class="tabs" id="tabs"></div>
+    <p class="cdesc" id="campDesc"></p>
+    <div class="lvls" id="lvls"></div>
+    <div class="endl" id="endl"><button class="ghost" id="enPrev">◀</button><div style="text-align:center"><b id="enName"></b><div class="cdesc" id="enBest" style="margin:2px 0 0"></div></div><button class="ghost" id="enNext">▶</button></div>
+    <div class="grp" style="margin-top:14px">Missions this battle</div><div id="missList"></div>
+  </div>
+  <div class="card"><h3><span>Armoury</span><span class="chest" id="chestTop"></span></h3><div id="armoury"></div></div>
+  <div class="card"><h3><span>Know your raiders</span></h3><div id="foes"></div></div>
   <div class="card"><h3><span>How to play</span></h3>
     <p class="how">Drag anywhere to walk your hero. Your hero and soldiers fight on their own when raiders come close.</p>
-    <p class="how">Raiders drop gold. Walk over it to pick it up, then stand on a build square to spend it. Squares build archer towers, cannons, barracks for more soldiers, a gold mine, and stronger castle walls. Stand on them again later to upgrade.</p>
-    <p class="how">Raiders squeeze through the gaps in the fence. Defend the gaps and keep the castle standing until the last wave falls. Win battles for crowns and spend them on royal upgrades.</p>
+    <p class="how">Raiders drop gold. Walk over it to pick it up, then stand on a build square to spend it. Stand on a square again later to upgrade what is on it.</p>
+    <p class="how">Gold you have left when you win goes home to your war chest, along with rewards for missions and first wins. Spend the war chest in the Armoury on blueprints for new buildings and lasting upgrades.</p>
+    <p class="how">Each building trains or does something different. The ratings show damage, toughness and range out of five, so you can choose what suits the raiders you face.</p>
   </div>
   <div class="card" style="display:flex;gap:8px">
     <button class="ghost" id="sndBtn" style="flex:1">Sound: on</button>
@@ -72,6 +97,7 @@
 <div class="screen dim" id="pause">
   <h2>Paused</h2>
   <div class="sub" id="pauseInfo"></div>
+  <div class="card" id="pauseMiss" style="max-width:420px;background:rgba(10,14,30,.72)"></div>
   <button class="big" id="resumeBtn">Resume</button>
   <button class="big ghost" id="quitBtn">Leave battle</button>
 </div>
@@ -80,6 +106,7 @@
   <h2 id="overTitle"></h2>
   <div class="stars" id="overStars"></div>
   <div class="sub" id="overInfo"></div>
+  <div class="card" id="overChest" style="max-width:420px;background:rgba(10,14,30,.72)"></div>
   <button class="big" id="nextBtn">Next battle</button>
   <button class="big ghost" id="retryBtn">Play again</button>
   <button class="big ghost" id="menuBtn">Menu</button>
@@ -93,38 +120,96 @@ const wrap = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Mat
 const cv = $('cv'), cx = cv.getContext('2d');
 
 // ---------- world constants ----------
-const R = 440, WR = 1120, SPAWN = 1010, CASTLE_R = 50, GA = 52 / R, NL = 12, MAXE = 700;
+const R = 440, WR = 1120, SPAWN = 1010, CASTLE_R = 50, GA = 52 / R, MAXE = 700;
 const SCENES = [
   { name: 'Desert Fort', out: '#a3a85c', out2: '#8e944d', inn: '#e6c88e', inn2: '#d6b273', path: '#f2ddae', deco: 'desert', dark: 0 },
   { name: 'Green Valley', out: '#5f9e48', out2: '#548d3f', inn: '#b2d675', inn2: '#9cc561', path: '#e2cf9f', deco: 'grass', dark: 0 },
   { name: 'Frost Pass', out: '#cbd8e4', out2: '#b6c6d6', inn: '#f1f5f9', inn2: '#e1e9f1', path: '#cfd9e2', deco: 'snow', dark: 0 },
   { name: 'Ember Hills', out: '#5d4b45', out2: '#4c3c37', inn: '#9a836a', inn2: '#86705a', path: '#bba17f', deco: 'ember', dark: .28 },
 ];
-const cfg = L => ({ waves: Math.min(8, 4 + (L >> 1)), gaps: Math.min(4, 2 + Math.floor(L / 3)), scene: SCENES[Math.floor(L / 3) % 4], mult: 1 + L * .07 });
+// campaigns: Beginner 1 to 12, Intermediate 13 to 24, Advanced 25 to 36, then Endless forever
+const CAMPS = [
+  { name: 'Beginner', from: 0, d: 'Learn the ropes. Grunts, runners, shield bearers and brutes.' },
+  { name: 'Intermediate', from: 12, d: 'Shamans heal raiders, raider archers shoot back, and raider camps appear outside the walls.' },
+  { name: 'Advanced', from: 24, d: 'Battering rams smash buildings, bats fly over the fence, more gaps, and a Warlord.' },
+  { name: 'Endless', from: 36, d: 'No end. Every battle is a little harder than the last, with a Warlord every fifth battle.' },
+];
+const tierOf = L => L < 12 ? 0 : L < 24 ? 1 : L < 36 ? 2 : 3;
+const lvlName = L => L < 36 ? CAMPS[tierOf(L)].name + ' ' + (L - CAMPS[tierOf(L)].from + 1) : 'Endless ' + (L - 35);
+const cfg = L => {
+  const tr = tierOf(L), x = L <= 35 ? Math.max(0, L - 11) : 24 + (L - 35) * .6; // Endless climbs more gently, but never stops
+  return { waves: Math.min(8, 4 + (L >> 1)), gaps: Math.min(tr >= 2 && L >= 28 ? 5 : 4, 2 + Math.floor(L / 3)) + (tr === 3 && L >= 46 ? 1 : 0), scene: SCENES[Math.floor(L / 3) % 4],
+    mult: 1 + Math.min(L, 11) * .07 + x * .06, hpk: 1 + x * .02, dmgk: 1 + x * .015, tier: tr,
+    boss: (tr === 1 || tr === 2) && L % 12 === 11 || tr === 3 && (L - 36) % 5 === 4, camps: tr >= 1 ? Math.min(4, 2 + (tr >= 2 ? 1 : 0) + (tr === 3 && L >= 50 ? 1 : 0)) : 0 };
+};
 
 const ET = {
-  grunt:  { hp: 1,  spd: 52, dmg: 1, cd: .9,  r: 7,  coin: 1 },
-  runner: { hp: 1,  spd: 92, dmg: 1, cd: .7,  r: 6,  coin: 1 },
-  shield: { hp: 4,  spd: 40, dmg: 1, cd: 1,   r: 8,  coin: 2 },
-  brute:  { hp: 45, spd: 34, dmg: 6, cd: 1.3, r: 16, coin: 15 },
-  ally:   { hp: 6,  spd: 150, dmg: 1, cd: .6, r: 7 },
+  grunt:   { hp: 1,  spd: 52, dmg: 1, cd: .9,  r: 7,  coin: 1 },
+  runner:  { hp: 1,  spd: 92, dmg: 1, cd: .7,  r: 6,  coin: 1 },
+  shield:  { hp: 4,  spd: 40, dmg: 1, cd: 1,   r: 8,  coin: 2 },
+  brute:   { hp: 45, spd: 34, dmg: 6, cd: 1.3, r: 16, coin: 15, big: 1 },
+  shaman:  { hp: 4,  spd: 44, dmg: 1, cd: 1.2, r: 7,  coin: 2, heal: 1 },
+  rarcher: { hp: 2,  spd: 50, dmg: 1, cd: 1.7, r: 7,  coin: 2, rng: 135 },
+  ram:     { hp: 40, spd: 30, dmg: 12, cd: 1.6, r: 15, coin: 10, big: 1, sieger: 1 },
+  bat:     { hp: 2,  spd: 105, dmg: 1, cd: .8, r: 6,  coin: 1, fly: 1 },
+  boss:    { hp: 380, spd: 30, dmg: 14, cd: 1.4, r: 24, coin: 40, big: 1 },
+  // your side
+  ally:    { hp: 6,  spd: 150, dmg: 1, cd: .6,  r: 7 },
+  bow:     { hp: 4,  spd: 150, dmg: 1, cd: 1.1, r: 7, rng: 165 },
+  mage:    { hp: 4,  spd: 145, dmg: 2, cd: 1.9, r: 7, rng: 150, splash: 36 },
+  knight:  { hp: 24, spd: 160, dmg: 3, cd: .8,  r: 9 },
 };
-const BS = { castle: { hp: 240, r: 50 }, archer: { hp: 60, r: 16 }, cannon: { hp: 70, r: 17 }, barracks: { hp: 80, r: 22 }, mine: { hp: 50, r: 17 } };
-const BASECOST = { archer: 15, cannon: 28, barracks: 18, mine: 12, wall: 20 };
-const NAMES = { archer: 'ARCHERS', cannon: 'CANNON', barracks: 'BARRACKS', mine: 'GOLD MINE', wall: 'WALLS' };
-const costOf = (k, lv) => Math.round(BASECOST[k] * [1, 2, 3.5][lv - 1]);
+// buildings. squad: soldiers it keeps at each level. rate: damage, toughness, range out of 5
+const BD = {
+  archer:   { name: 'ARCHERS', full: 'Archer tower', cost: 15, hp: 60, r: 16, rate: [2, 2, 4], d: 'Picks off single raiders from afar. Cheap and steady.' },
+  cannon:   { name: 'CANNON', full: 'Cannon', cost: 28, hp: 70, r: 17, rate: [4, 3, 3], d: 'Splash damage on crowds. Cannot hit bats.' },
+  barracks: { name: 'BARRACKS', full: 'Barracks · swordsmen', cost: 18, hp: 80, r: 22, troop: 'ally', squad: [5, 9, 14, 18, 23], rate: [2, 2, 1], d: 'Cheap swordsmen in numbers. They hold the gaps.' },
+  mine:     { name: 'GOLD MINE', full: 'Gold mine', cost: 12, hp: 50, r: 17, d: 'Makes gold while you fight. Pays for itself in about a minute.' },
+  wall:     { name: 'WALLS', full: 'Castle walls', cost: 20, d: 'A tougher castle.' },
+  range:    { name: 'ARCHERY RANGE', full: 'Archery range · bowmen', cost: 22, hp: 70, r: 20, troop: 'bow', squad: [3, 5, 8, 10, 13], bp: 150, rate: [2, 1, 4], d: 'Bowmen shoot from behind your swordsmen. Best against shamans and raider archers.' },
+  spikes:   { name: 'SPIKES', full: 'Spike traps', cost: 14, hp: 1, r: 0, flat: 1, bp: 225, rate: [3, 5, 1], d: 'Hurt every raider walking through a gap, and can never be destroyed. No effect on bats.' },
+  frost:    { name: 'FROST TOWER', full: 'Frost tower', cost: 24, hp: 55, r: 16, bp: 350, rate: [1, 2, 4], d: 'Slows raiders so everything else hits them longer. Best partner for cannons and spikes.' },
+  guild:    { name: 'MAGE GUILD', full: 'Mage guild · mages', cost: 34, hp: 60, r: 18, troop: 'mage', squad: [2, 3, 5, 6, 8], bp: 450, rate: [4, 1, 3], d: 'Mages blast whole groups at once. Fragile, so keep them behind the line. Best against big crowds.' },
+  shrine:   { name: 'SHRINE', full: 'Healing shrine', cost: 30, hp: 60, r: 16, bp: 550, rate: [0, 2, 3], d: 'Heals your hero, soldiers and nearby buildings. Your damage control.' },
+  hall:     { name: 'KNIGHT HALL', full: 'Knight hall · knights', cost: 45, hp: 110, r: 22, troop: 'knight', squad: [1, 2, 3, 4, 6], bp: 750, rate: [4, 5, 1], d: 'Few knights, but very tough and hard hitting. Best against brutes, rams and the Warlord.' },
+};
+const NAMES = {}; for (const k in BD) NAMES[k] = BD[k].name;
+const LVK = [1, 2, 3.5, 5.5, 8];
+const costOf = (k, lv) => Math.round(BD[k].cost * LVK[lv - 1]);
+const maxLv = () => 3 + (SV.eng || 0);
+// the Armoury: permanent upgrades bought with the war chest
 const PERKS = [
-  { id: 'sword', name: 'Royal sword', d: 'Hero hits harder' },
-  { id: 'armor', name: 'Armour', d: 'Hero has more health' },
-  { id: 'magnet', name: 'Gold magnet', d: 'Pick up gold from further away' },
-  { id: 'gold', name: 'Treasury', d: 'Start each battle with more gold' },
-  { id: 'banner', name: 'Banner', d: 'Two more soldiers from the start' },
+  { id: 'sword', grp: 'Hero', name: 'Royal sword', d: 'Your hero hits harder' },
+  { id: 'armor', grp: 'Hero', name: 'Armour', d: 'Your hero has more health' },
+  { id: 'magnet', grp: 'Hero', name: 'Gold magnet', d: 'Pick up gold from further away' },
+  { id: 'banner', grp: 'Army', name: 'Banner', d: 'Two more swordsmen from the start' },
+  { id: 'drill', grp: 'Army', name: 'Drill', d: 'All soldiers have 15% more health' },
+  { id: 'weapons', grp: 'Army', name: 'Better weapons', d: 'All soldiers hit 12% harder' },
+  { id: 'masonry', grp: 'Buildings', name: 'Masonry', d: 'Towers and buildings are 15% tougher' },
+  { id: 'gold', grp: 'Treasury', name: 'Treasury', d: 'Start each battle with more gold' },
+  { id: 'bounty', grp: 'Treasury', name: 'Bounty', d: 'Raiders drop gold more often' },
+  { id: 'mines', grp: 'Treasury', name: 'Deep mines', d: 'Gold mines make 20% more' },
 ];
+const PMAX = 10, perkCost = l => Math.round(50 * Math.pow(l + 1, 1.4) / 5) * 5;
+const ENG = [{ lv: 4, cost: 900 }, { lv: 5, cost: 2200 }];
+const MISS = [
+  { id: 'safe', d: () => 'Lose no buildings' },
+  { id: 'castle', d: () => 'Keep the castle above 80%' },
+  { id: 'hero', d: () => 'Your hero never falls' },
+  { id: 'rich', d: L => 'Finish with ' + richN(L) + ' gold to spare' },
+  { id: 'army', d: L => 'Lead ' + armyN(L) + ' soldiers at once' },
+  { id: 'hunter', d: L => 'Your hero defeats ' + huntN(L) + ' raiders' },
+];
+const richN = L => 30 + Math.min(L, 60) * 4, armyN = L => Math.min(45, 10 + Math.round(L * .7)), huntN = L => Math.min(600, 50 + L * 9);
+const missionsFor = L => { const a = (L * 7 + 3) % MISS.length; let b = (L * 5 + 1) % MISS.length; if (b === a) b = (b + 1) % MISS.length; const m = [MISS[a], MISS[b]]; if (cfg(L).camps) m.push({ id: 'camps', d: () => 'Burn every raider camp' }); return m; };
+const missPay = L => 25 + 5 * Math.min(L, 80);
 
 // ---------- save ----------
-let SV = { un: 0, st: [], cr: 0, pk: { sword: 0, armor: 0, magnet: 0, gold: 0, banner: 0 }, snd: 1, w: 0, l: 0 };
-try { const s = JSON.parse(localStorage.getItem('pocketSiegeSave1')); if (s) SV = Object.assign(SV, s, { pk: Object.assign(SV.pk, s.pk || {}) }); } catch (e) {}
+let SV = { un: 0, st: [], cr: 0, pk: { sword: 0, armor: 0, magnet: 0, gold: 0, banner: 0, drill: 0, weapons: 0, masonry: 0, bounty: 0, mines: 0 }, snd: 1, w: 0, l: 0, ch: 0, bp: {}, eng: 0, md: {}, best: 0 };
+try { const s = JSON.parse(localStorage.getItem('pocketSiegeSave1')); if (s) SV = Object.assign(SV, s, { pk: Object.assign(SV.pk, s.pk || {}), bp: s.bp || {}, md: s.md || {} }); } catch (e) {}
+if (!SV.conv) { SV.ch = (SV.ch || 0) + SV.cr * 40; SV.st.forEach((v, L) => { if (v) SV.ch += 40 + 10 * L; }); SV.cr = 0; SV.conv = 1; } // old crowns and past wins become war chest coins
 function save() { try { localStorage.setItem('pocketSiegeSave1', JSON.stringify(SV)); } catch (e) {} }
+save();
 
 // ---------- sound ----------
 let AC = null; const sndT = {};
@@ -175,6 +260,12 @@ const UT = {
   brute:  { col: '#d32f2f', dark: '#7f1010', helm: '#3a2a2a', skin: '#e3a77a', leg: '#3d0b0b', wpn: 'club', k: 2.1, horns: 1 },
   ally:   { col: '#f6f2e8', dark: '#c9c0ad', helm: '#e9e1cf', skin: '#f1c49a', leg: '#6b5a44', wpn: 'sword', k: 1, hair: '#8a5a2b' },
   hero:   { col: '#3274dc', dark: '#1d3f86', helm: '#ffcc33', skin: '#f1c49a', leg: '#2a2a3a', wpn: 'bigsword', k: 1.3, cape: '#2456b8', crown: 1 },
+  bow:    { col: '#e3ecd6', dark: '#7d9460', helm: '#4f8a3c', skin: '#f1c49a', leg: '#4a5a34', wpn: 'bow', k: 1, hood: 1 },
+  mage:   { col: '#8a5ad6', dark: '#4b2a8a', helm: '#5b34a8', skin: '#f1c49a', leg: '#3a2466', wpn: 'staff', orb: '#8fe8ff', k: 1, hat: 1 },
+  knight: { col: '#cfd7e2', dark: '#7d8796', helm: '#b8c2cf', skin: '#f1c49a', leg: '#4a5260', wpn: 'sword', k: 1.25, plume: '#3274dc', kshield: 1 },
+  shaman: { col: '#7b3fa0', dark: '#3d1a55', helm: '#5a2a7a', skin: '#e3b48a', leg: '#2a1238', wpn: 'staff', orb: '#7dff8a', k: 1, hat: 1 },
+  rarcher:{ col: '#c2452e', dark: '#6a1a14', helm: '#8a2a1a', skin: '#f1c49a', leg: '#5a1a14', wpn: 'bow', k: .95, hood: 1 },
+  boss:   { col: '#7a1010', dark: '#2d0606', helm: '#1e1a1a', skin: '#d39a6e', leg: '#2d0606', wpn: 'club', k: 3.1, horns: 1 },
 };
 function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); g.fill(); }
 function circ(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
@@ -198,8 +289,13 @@ function paintUnit(g, o, f) {
     g.fillStyle = '#6b3d1e'; g.beginPath(); g.arc(.2, -22, 5.3, Math.PI * .95, TAU * .98); g.closePath(); g.fill();
     g.fillStyle = '#ffcc33'; g.beginPath(); g.moveTo(-4, -24.5); g.lineTo(-4, -29); g.lineTo(-2, -26.5); g.lineTo(.4, -30.2); g.lineTo(2.6, -26.5); g.lineTo(4.8, -29); g.lineTo(4.8, -24.5); g.closePath(); g.fill();
     g.fillStyle = '#e8413a'; circ(g, .4, -26.4, .9);
+  } else if (o.hat) {
+    g.fillStyle = o.helm; g.beginPath(); g.moveTo(-6, -23); g.lineTo(1.5, -36); g.lineTo(7.5, -23); g.closePath(); g.fill(); g.fillRect(-6.5, -24, 14.5, 2);
+  } else if (o.hood) {
+    g.fillStyle = o.helm; g.beginPath(); g.arc(.6, -21.6, 5.9, Math.PI * .9, TAU * 1.02); g.lineTo(-5, -17); g.closePath(); g.fill();
   } else {
     g.fillStyle = o.helm; g.beginPath(); g.arc(.6, -22.2, 5.5, Math.PI * 1.02, TAU * .99); g.closePath(); g.fill(); g.fillRect(-5, -22.6, 11.4, 1.7);
+    if (o.plume) { g.fillStyle = o.plume; g.beginPath(); g.moveTo(-1, -27); g.quadraticCurveTo(-6, -33, -9, -27); g.lineTo(-2, -25.5); g.closePath(); g.fill(); }
     g.fillStyle = 'rgba(255,255,255,.25)'; ell(g, -1.4, -25.4, 1.6, 1);
     if (o.horns) { g.fillStyle = '#efe6d2'; g.beginPath(); g.moveTo(-4.4, -25); g.quadraticCurveTo(-8, -28, -7, -31); g.lineTo(-3.2, -26.6); g.closePath(); g.fill(); g.beginPath(); g.moveTo(5.4, -25); g.quadraticCurveTo(9, -28, 8, -31); g.lineTo(4.2, -26.6); g.closePath(); g.fill(); }
   }
@@ -208,6 +304,9 @@ function paintUnit(g, o, f) {
   if (o.wpn === 'sword') { g.strokeStyle = '#dfe3ea'; g.lineWidth = 1.7; line(g, 5.5, -10, 10.5, -21); g.strokeStyle = '#c9952c'; g.lineWidth = 1.5; line(g, 4, -11.5, 7.5, -9.8); }
   if (o.wpn === 'bigsword') { g.strokeStyle = '#eef2f7'; g.lineWidth = 2.3; line(g, 5.5, -10, 12.5, -26); g.strokeStyle = '#ffcc33'; g.lineWidth = 1.8; line(g, 3.6, -12, 8, -9.6); }
   if (o.wpn === 'club') { g.strokeStyle = '#6b4a2b'; g.lineWidth = 2.2; line(g, 5, -8, 10, -22); g.fillStyle = '#5a3b20'; circ(g, 10.4, -23.5, 3); }
+  if (o.wpn === 'bow') { g.strokeStyle = '#7a4a22'; g.lineWidth = 1.6; g.beginPath(); g.arc(4, -12, 8, -1.2, 1.2); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = .6; line(g, 4 + Math.cos(-1.2) * 8, -12 + Math.sin(-1.2) * 8, 4 + Math.cos(1.2) * 8, -12 + Math.sin(1.2) * 8); }
+  if (o.wpn === 'staff') { g.strokeStyle = '#6b4a2b'; g.lineWidth = 1.5; line(g, 5.5, -2, 7.5, -30); g.fillStyle = o.orb; circ(g, 7.6, -31.5, 2.6); g.fillStyle = 'rgba(255,255,255,.7)'; circ(g, 6.9, -32.3, .9); }
+  if (o.kshield) { g.fillStyle = '#2456b8'; rr(g, -8.5, -17, 6, 10, 2.5); g.fillStyle = '#ffcc33'; g.fillRect(-6.2, -15.5, 1.4, 7); }
   g.fillStyle = o.skin; circ(g, 5.2, -9.6, 1.9);
   if (o.wpn === 'shield') { g.fillStyle = '#5a0c0c'; circ(g, 5.2, -11, 5.4); g.fillStyle = '#d9b44a'; circ(g, 5.2, -11, 4.3); g.fillStyle = '#8e1515'; circ(g, 5.2, -11, 3.4); g.fillStyle = '#d9b44a'; circ(g, 5.2, -11, 1.2); }
   g.restore();
@@ -238,8 +337,10 @@ function queue3D() {
   const bJob = (k, lv) => () => { B3[k + lv] = S3D.bld(k, lv, s); };
   for (const k of ['hero', 'grunt', 'ally']) JOBS.push(unitJob(k));
   JOBS.push(bJob('castle', 1));
-  for (const k of ['runner', 'shield', 'brute']) JOBS.push(unitJob(k));
-  for (const lv of [1, 2, 3]) for (const k of ['archer', 'barracks', 'mine']) JOBS.push(bJob(k, lv));
+  for (const k of ['runner', 'shield', 'brute', 'bow', 'mage', 'knight', 'shaman', 'rarcher', 'boss']) JOBS.push(unitJob(k));
+  for (const lv of [1, 2, 3]) for (const k of ['archer', 'barracks', 'mine', 'range', 'guild', 'hall', 'frost', 'shrine']) JOBS.push(bJob(k, lv));
+  JOBS.push(bJob('camp', 1));
+  for (const lv of [4, 5]) for (const k of ['archer', 'barracks', 'mine', 'range', 'guild', 'hall', 'frost', 'shrine']) JOBS.push(bJob(k, lv));
   for (const lv of [1, 2, 3]) for (let d = 0; d < 16; d++) JOBS.push(() => { const a = d / 16 * TAU; B3['cannon' + lv + '_' + d] = S3D.bld('cannon', lv, s, Math.atan2(Math.cos(a), Math.sin(a))); });
   JOBS.push(bJob('castle', 2), bJob('castle', 3));
   if (G) queueProps(G.sc.deco);
@@ -255,15 +356,16 @@ function run3D() {
 }
 function draw3B(b) {
   if (!S3D) return false;
-  let key = b.kind + b.lv, k = b.kind;
-  if (k === 'cannon') key = 'cannon' + b.lv + '_' + ((Math.round(((b.ang % TAU) + TAU) % TAU / TAU * 16)) % 16);
+  const k = b.kind; let key = k + (k === 'castle' ? Math.min(3, b.lv) : b.lv);
+  if (k === 'cannon') key = 'cannon' + Math.min(3, b.lv) + '_' + ((Math.round(((b.ang % TAU) + TAU) % TAU / TAU * 16)) % 16);
   const c = B3[key]; if (!c) return false;
   const bx = S3D.BOX[k], rec = k === 'cannon' && b.fire > 0 ? -3 : 0;
   at(b.x + Math.cos(b.ang || 0) * rec, b.y + Math.sin(b.ang || 0) * rec * .6); cx.drawImage(c, bx[0], bx[2], bx[1] - bx[0], bx[3] - bx[2]);
-  const top = { castle: 150 + b.lv * 6, archer: 92 + b.lv * 6, cannon: 46, barracks: 70 + b.lv * 8, mine: 44 }[k];
+  const top = { castle: 150 + Math.min(3, b.lv) * 6, archer: 92 + b.lv * 6, cannon: 46, barracks: 70 + b.lv * 8, mine: 44, range: 70 + b.lv * 8, hall: 74 + b.lv * 8, guild: 100 + b.lv * 6, frost: 90 + b.lv * 6, shrine: 60 + b.lv * 4, camp: 64 }[k] || 60;
+  if (b.lv > 1 && k !== 'castle') { scr(); cx.fillStyle = '#ffcc33'; cx.font = '800 ' + Math.round(10 * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillText('★'.repeat(b.lv - 1), sx(b.x), sy(b.y) + 14 * Z); at(b.x, b.y); }
   if (b.hit > 0) { cx.fillStyle = 'rgba(255,80,60,.28)'; ell(cx, 0, -top * .45, (bx[1] - bx[0]) * .4, top * .5); }
   if (k === 'castle') { scr(); hpBar(sx(b.x), sy(b.y) - (top + 8) * Z, 80 * Z, b.hp / b.max, b.hp / b.max > .4 ? '#6be06b' : '#ff6b5a'); }
-  else if (b.hp < b.max) { scr(); hpBar(sx(b.x), sy(b.y) - (top + 6) * Z, 34 * Z, b.hp / b.max, '#6be06b'); }
+  else if (b.hp < b.max) { scr(); hpBar(sx(b.x), sy(b.y) - (top + 6) * Z, 34 * Z, b.hp / b.max, b.camp ? '#ff6b5a' : '#6be06b'); }
   return true;
 }
 function drawProp(o) {
@@ -305,21 +407,21 @@ function groundTex(sc) {
 // ---------- spatial grid ----------
 const CS = 48, GN = 52, GO = 26, grid = []; for (let i = 0; i < GN * GN; i++) grid.push([]);
 const gc = v => clamp(Math.floor(v / CS) + GO, 0, GN - 1);
-function findFoe(x, y, side, rad) {
+function findFoe(x, y, side, rad, nf) {
   let best = null, bd = rad * rad;
   const x0 = gc(x - rad), x1 = gc(x + rad), y0 = gc(y - rad), y1 = gc(y + rad);
   for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
     const cell = grid[gy * GN + gx];
-    for (let i = 0; i < cell.length; i++) { const o = cell[i]; if (o.side === side || o.dead || o.down > 0) continue; const dx = o.x - x, dy = o.y - y, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = o; } }
+    for (let i = 0; i < cell.length; i++) { const o = cell[i]; if (o.side === side || o.dead || o.down > 0 || nf && o.t.fly) continue; const dx = o.x - x, dy = o.y - y, d2 = dx * dx + dy * dy; if (d2 < bd) { bd = d2; best = o; } }
   }
   return best;
 }
-function foesIn(x, y, side, rad, out) {
+function foesIn(x, y, side, rad, out, nf) {
   out.length = 0; const r2 = rad * rad;
   const x0 = gc(x - rad), x1 = gc(x + rad), y0 = gc(y - rad), y1 = gc(y + rad);
   for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) {
     const cell = grid[gy * GN + gx];
-    for (let i = 0; i < cell.length; i++) { const o = cell[i]; if (o.side === side || o.dead || o.down > 0) continue; const dx = o.x - x, dy = o.y - y, d2 = dx * dx + dy * dy; if (d2 < r2) { o._d = d2; out.push(o); } }
+    for (let i = 0; i < cell.length; i++) { const o = cell[i]; if (o.side === side || o.dead || o.down > 0 || nf && o.t.fly) continue; const dx = o.x - x, dy = o.y - y, d2 = dx * dx + dy * dy; if (d2 < r2) { o._d = d2; out.push(o); } }
   }
   return out;
 }
@@ -343,28 +445,55 @@ function route(x, y, tx, ty) {
 
 // ---------- setup ----------
 function addB(kind, x, y, lv) {
-  const s = BS[kind], b = { kind, x, y, lv, max: s.hp * (1 + .5 * (lv - 1)), r: s.r, cd: 1, ang: -Math.PI / 2, hit: 0, fire: 0 };
+  const s = BD[kind] || { hp: 240, r: 50 }, tough = kind === 'castle' ? 1 : 1 + .15 * SV.pk.masonry;
+  const b = { kind, x, y, lv, max: s.hp * (1 + .5 * (lv - 1)) * tough, r: s.r, cd: 1, ang: -Math.PI / 2, hit: 0, fire: 0, cnt: 0, flat: s.flat };
   b.hp = b.max; G.B.push(b); return b;
 }
 function addPad(kind, x, y) { G.P.push({ kind, x, y, hx: x, hy: y, lv: 1, cost: costOf(kind, 1), paid: 0, b: null, done: 0, glow: 0 }); }
 function mkUnit(tk, x, y, side) {
-  const t = ET[tk], m = side ? G.c.mult : 1;
-  return { tk, t, x, y, vx: 0, vy: 0, side, hp: Math.ceil(t.hp * (tk === 'brute' ? m : 1)), max: 0, r: t.r, cd: Math.random() * t.cd, tg: null, tgT: Math.random() * .3, fa: 1, walk: Math.random() * 9, dead: 0, down: 0, slot: 0 };
+  const t = ET[tk], c = G.c;
+  let hp;
+  if (side) { hp = t.big ? t.hp * c.mult : t.hp * c.hpk; hp = Math.max(1, Math.floor(hp) + (Math.random() < hp % 1 ? 1 : 0)); }
+  else hp = t.hp * (1 + .15 * SV.pk.drill);
+  return { tk, t, x, y, vx: 0, vy: 0, side, hp, max: hp, r: t.r, dmg: side ? t.dmg * c.dmgk : t.dmg * (1 + .12 * SV.pk.weapons),
+    cd: Math.random() * t.cd, tg: null, tgT: Math.random() * .3, fa: 1, walk: Math.random() * 9, dead: 0, down: 0, slot: 0, slowT: 0, slowK: 0, home: null };
 }
+const angDist = (a, b) => Math.abs(wrap(a - b));
 function start(L) {
   const c = cfg(L), pk = SV.pk;
-  G = { L, c, sc: c.scene, t: 0, coins: 20 + 4 * L + 12 * pk.gold, U: [], B: [], P: [], coinsL: [], proj: [], fx: [], txt: [],
+  G = { L, c, sc: c.scene, t: 0, coins: 20 + 4 * Math.min(L, 40) + 12 * pk.gold, U: [], B: [], P: [], coinsL: [], proj: [], fx: [], txt: [], camps: [],
     wave: -1, waveT: 15, queue: [], qi: 0, state: 'prep', over: 0, overT: 0, gaps: [], deco: [], stakes: [], dirs: [], warnT: 0,
-    ne: 0, na: 0, kills: 0, built: 0, respT: 0, paused: 0, mineT: 0, wsize: 0 };
+    ne: 0, na: 0, kills: 0, built: 0, respT: 0, paused: 0, mineT: 0, wsize: 0,
+    lostB: 0, heroFell: 0, heroKills: 0, maxArmy: 0, miss: missionsFor(L), told: {}, campsMade: 0, bossT: 0 };
   const off = Math.random() * TAU;
   for (let i = 0; i < c.gaps; i++) G.gaps.push(wrap(off + i * TAU / c.gaps + rnd(-.18, .18)));
   G.castle = addB('castle', 0, 0, 1);
   const h = G.hero = mkUnit('ally', 0, CASTLE_R + 34, 0);
   Object.assign(h, { hero: 1, tk: 'hero', r: 10, max: 40 + 12 * pk.armor, hurtT: 9, swing: 0 }); h.hp = h.max;
   G.U.push(h);
-  for (let i = 0; i < 3 + 2 * pk.banner; i++) { const u = mkUnit('ally', rnd(-30, 30), CASTLE_R + 50 + rnd(0, 20), 0); u.hp = 6; G.U.push(u); }
-  for (const g of G.gaps) { addPad('archer', Math.cos(g + .2) * (R - 92), Math.sin(g + .2) * (R - 92)); addPad('cannon', Math.cos(g - .2) * (R - 92), Math.sin(g - .2) * (R - 92)); }
-  ['barracks', 'mine', 'wall', 'barracks'].forEach((k, i) => { const a = off + Math.PI / 4 + i * Math.PI / 2; addPad(k, Math.cos(a) * 140, Math.sin(a) * 140); });
+  for (let i = 0; i < 3 + 2 * pk.banner; i++) G.U.push(mkUnit('ally', rnd(-30, 30), CASTLE_R + 50 + rnd(0, 20), 0));
+  // build squares: two by every gap, more for the defences you have blueprints for
+  for (const g of G.gaps) {
+    addPad('archer', Math.cos(g + .2) * (R - 92), Math.sin(g + .2) * (R - 92)); addPad('cannon', Math.cos(g - .2) * (R - 92), Math.sin(g - .2) * (R - 92));
+    if (SV.bp.spikes) addPad('spikes', Math.cos(g) * (R - 40), Math.sin(g) * (R - 40));
+  }
+  ['barracks', 'mine', 'wall', SV.bp.range ? 'range' : 'barracks'].forEach((k, i) => { const a = off + Math.PI / 4 + i * Math.PI / 2; addPad(k, Math.cos(a) * 140, Math.sin(a) * 140); });
+  // the outer ring sits between the gaps
+  const ring = [SV.bp.frost && 'frost', SV.bp.guild && 'guild', SV.bp.hall && 'hall', SV.bp.shrine && 'shrine', (SV.bp.range || c.tier >= 1) && 'barracks', SV.bp.frost && c.gaps >= 4 && 'frost'].filter(Boolean);
+  const used = [];
+  for (const k of ring) {
+    let best = 0, bs = -1;
+    for (let a = 0; a < TAU; a += .05) { let sc = Math.min(...G.gaps.map(g => angDist(a, g) * 1.6), ...used.map(u => angDist(a, u))); if (sc > bs) { bs = sc; best = a; } }
+    used.push(best); addPad(k, Math.cos(best) * 262, Math.sin(best) * 262);
+  }
+  // raider camps outside the fence
+  for (let i = 0, tries = 0; i < c.camps && tries < 400; tries++) {
+    const a = Math.random() * TAU, d = rnd(690, 860);
+    if (G.gaps.some(g => angDist(a, g) < .3) || G.camps.some(q => Math.hypot(q.x - Math.cos(a) * d, q.y - Math.sin(a) * d) < 380)) continue;
+    const hp = Math.round(55 * c.mult);
+    G.camps.push({ camp: 1, kind: 'camp', lv: 1, x: Math.cos(a) * d, y: Math.sin(a) * d, hp, max: hp, r: 30, hit: 0, sp: rnd(3, 6), ang: 0 }); i++;
+  }
+  G.campsMade = G.camps.length;
   // fence stakes
   const n = Math.round(TAU * R / 11);
   for (let i = 0; i < n; i++) {
@@ -380,12 +509,12 @@ function start(L) {
     G.deco.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, k: Math.random(), s: rnd(.7, 1.4) });
   }
   for (let i = 0; i < 70; i++) { const a = Math.random() * TAU, d = rnd(R + 60, WR + 250); G.deco.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, k: -1, s: rnd(40, 110) }); }
-  // trees and rocky outcrops outside the fence, clear of the paths
+  // trees and rocky outcrops outside the fence, clear of the paths and camps
   G.props = [];
   for (let i = 0, tries = 0; i < 110 && tries < 2000; tries++) {
-    const a = Math.random() * TAU, d = rnd(R + 120, WR + 320);
-    if (G.gaps.some(g => Math.abs(wrap(a - g)) * d < 120)) continue;
-    const rock = Math.random() < .3; G.props.push({ prop: 1, kind: rock ? 'rock' : 'tree', v: Math.floor(Math.random() * (rock ? 4 : 6)), x: Math.cos(a) * d, y: Math.sin(a) * d, s: rnd(.85, 1.25) }); i++;
+    const a = Math.random() * TAU, d = rnd(R + 120, WR + 320), x = Math.cos(a) * d, y = Math.sin(a) * d;
+    if (G.gaps.some(g => Math.abs(wrap(a - g)) * d < 120) || G.camps.some(q => Math.hypot(q.x - x, q.y - y) < 110)) continue;
+    const rock = Math.random() < .3; G.props.push({ prop: 1, kind: rock ? 'rock' : 'tree', v: Math.floor(Math.random() * (rock ? 4 : 6)), x, y, s: rnd(.85, 1.25) }); i++;
   }
   G.tex = groundTex(G.sc); queueProps(G.sc.deco);
   cam.x = h.x; cam.y = h.y;
@@ -393,57 +522,72 @@ function start(L) {
 
 // ---------- waves ----------
 function startWave() {
-  const c = G.c, L = G.L; G.wave++;
-  const w = G.wave, last = w === c.waves - 1;
-  const n = Math.round((16 + 15 * w + 6 * L) * (1 + L * .06) * 1.8 * (w === 0 ? .6 : 1));
-  const nd = 1 + (w > 1 ? 1 : 0) + (L > 5 && w > 2 ? 1 : 0);
+  const c = G.c, L = G.L, tr = c.tier; G.wave++;
+  const w = G.wave, last = w === c.waves - 1, Lc = Math.min(L, 11) + Math.max(0, L - 11) * .12;
+  const n = Math.min(620, Math.round((16 + 15 * w + 6 * Lc) * (1 + Lc * .06) * 1.8 * (w === 0 ? (tr ? .45 : .6) : w === 1 && tr ? .8 : 1)));
+  const nd = 1 + (w > 1 ? 1 : 0) + (Lc > 5 && w > 2 ? 1 : 0) + (tr >= 2 && w > 4 ? 1 : 0);
   G.dirs = []; for (let i = 0; i < nd; i++) G.dirs.push(Math.random() * TAU);
   G.queue = []; G.qi = 0; G.wsize = n;
   const spread = 10 + n * .06;
   for (let i = 0; i < n; i++) {
     let tk = 'grunt'; const r = Math.random();
     if (L >= 1 && r < .14) tk = 'runner'; else if (L >= 3 && r < .28) tk = 'shield';
+    else if (tr >= 1 && r < .35) tk = 'rarcher'; else if (tr >= 1 && r < .39) tk = 'shaman';
+    else if (tr >= 2 && w >= 2 && r < (L >= 27 ? .46 : .43)) tk = 'bat';
     G.queue.push({ t: G.t + Math.random() * spread, a: G.dirs[i % nd] + rnd(-.28, .28), tk });
   }
-  const nb = last ? 1 + Math.floor(L / 3) : (L >= 6 && w >= 2 ? 1 : 0);
+  const nb = (last ? 1 + Math.floor(Lc / 3) : (Lc >= 6 && w >= 2 ? 1 : 0)) + (tr >= 1 && w >= 3 ? 1 : 0);
   for (let i = 0; i < nb; i++) G.queue.push({ t: G.t + spread * (.4 + .5 * i / Math.max(1, nb)), a: G.dirs[i % nd], tk: 'brute' });
+  if (tr >= 2 && w >= (L >= 30 ? 2 : 3)) for (let i = 0; i < 1 + Math.floor(w / 3); i++) G.queue.push({ t: G.t + spread * rnd(.2, .8), a: G.dirs[i % nd], tk: 'ram' });
+  if (c.boss && last) { G.queue.push({ t: G.t + spread * .45, a: G.dirs[0], tk: 'boss' }); G.bossT = 5; }
   G.queue.sort((a, b) => a.t - b.t);
   G.state = 'wave'; G.warnT = 4; SFX.horn();
 }
 function spawnFromQueue() {
   while (G.qi < G.queue.length && G.queue[G.qi].t <= G.t && G.ne < MAXE) {
     const q = G.queue[G.qi++], d = rnd(SPAWN - 20, SPAWN + 60);
-    const u = mkUnit(q.tk, Math.cos(q.a) * d, Math.sin(q.a) * d, 1); u.max = u.hp; G.U.push(u); G.ne++;
+    const u = mkUnit(q.tk, Math.cos(q.a) * d, Math.sin(q.a) * d, 1); G.U.push(u); G.ne++;
   }
 }
 
 // ---------- combat ----------
 function hurt(t, dmg, src) {
-  if (t.kind) { t.hp -= dmg; t.hit = .12; if (t.hp <= 0 && !t.gone) destroyB(t); return; }
+  if (t.camp) { if (t.gone) return; t.hp -= dmg; t.hit = .12; if (t.hp <= 0) burnCamp(t); return; }
+  if (t.kind) { if (t.flat || t.gone) return; if (window.__dbg) { const k = t.kind + '<' + (src ? src.tk : '?'); G.dl = G.dl || {}; G.dl[k] = (G.dl[k] || 0) + dmg; } t.hp -= dmg; t.hit = .12; if (t.hp <= 0) destroyB(t); return; }
   if (t.dead || t.down > 0) return;
   t.hp -= dmg;
-  if (t.hero) { t.hurtT = 0; SFX.hurt(); if (t.hp <= 0) { t.down = 5; t.hp = 0; G.txt.push({ x: t.x, y: t.y - 40, s: 'Back at the castle soon', c: '#fff', t: 2 }); } return; }
-  if (t.side === 1 && t.tk === 'brute') G.txt.push({ x: t.x + rnd(-8, 8), y: t.y - 44, s: '' + dmg, c: '#fff', t: .6 });
-  if (t.hp <= 0) die(t);
+  if (t.hero) { t.hurtT = 0; SFX.hurt(); if (t.hp <= 0) { t.down = 5; t.hp = 0; G.heroFell++; G.txt.push({ x: t.x, y: t.y - 40, s: 'Back at the castle soon', c: '#fff', t: 2 }); } return; }
+  if (t.side === 1 && t.t.big) G.txt.push({ x: t.x + rnd(-8, 8), y: t.y - 44 * (t.tk === 'boss' ? 2 : 1), s: '' + Math.round(dmg), c: '#fff', t: .6 });
+  if (t.hp <= 0) { die(t); if (src && src.hero && t.side) G.heroKills++; }
 }
+function dropGold(x, y, n, v) { for (let i = 0; i < n; i++) G.coinsL.push({ x: x + rnd(-6, 6), y: y + rnd(-6, 6), vx: rnd(-50, 50), vy: rnd(-50, 50), z: 0, vz: rnd(60, 110), v, t: 30, fly: 0 }); }
 function die(u) {
   u.dead = 1;
-  const col = u.side ? UT[u.tk].col : '#f3efe4';
-  for (let i = 0; i < (u.tk === 'brute' ? 16 : 4); i++) G.fx.push({ p: 1, x: u.x, y: u.y, z: 10, vx: rnd(-60, 60), vy: rnd(-60, 60), vz: rnd(40, 120), t: rnd(.4, .8), c: col, s: rnd(1.5, 3) });
+  const col = u.side ? (UT[u.tk] ? UT[u.tk].col : u.tk === 'bat' ? '#3a2a44' : '#8a5a2b') : '#f3efe4';
+  for (let i = 0; i < (u.t.big ? 16 : 4); i++) G.fx.push({ p: 1, x: u.x, y: u.y, z: u.t.fly ? 30 : 10, vx: rnd(-60, 60), vy: rnd(-60, 60), vz: rnd(40, 120), t: rnd(.4, .8), c: col, s: rnd(1.5, 3) });
   G.fx.push({ puff: 1, x: u.x, y: u.y, t: .35, T: .35, r: u.r * 1.6 });
   if (u.side) {
     G.ne--; G.kills++;
-    const t = u.t; if (u.tk === 'brute' || Math.random() < (u.tk === 'grunt' ? .38 : .7)) {
-      const n = u.tk === 'brute' ? 8 : 1, v = u.tk === 'brute' ? 2 : t.coin;
-      for (let i = 0; i < n; i++) G.coinsL.push({ x: u.x + rnd(-6, 6), y: u.y + rnd(-6, 6), vx: rnd(-50, 50), vy: rnd(-50, 50), z: 0, vz: rnd(60, 110), v, t: 30, fly: 0 });
-    }
+    const t = u.t, bk = 1 + .1 * SV.pk.bounty;
+    if (u.tk === 'boss') { dropGold(u.x, u.y, 24, 2); G.txt.push({ x: u.x, y: u.y - 90, s: 'The Warlord is defeated!', c: '#ffe27a', t: 3 }); }
+    else if (u.tk === 'brute') dropGold(u.x, u.y, 8, 2);
+    else if (u.tk === 'ram') dropGold(u.x, u.y, 5, 2);
+    else if (Math.random() < Math.min(.95, (u.tk === 'grunt' ? .38 : u.tk === 'bat' ? .45 : .7) * bk)) dropGold(u.x, u.y, 1, t.coin);
   }
+}
+function burnCamp(cp) {
+  cp.gone = 1; cp.hp = 0; G.camps.splice(G.camps.indexOf(cp), 1);
+  for (let i = 0; i < 24; i++) G.fx.push({ p: 1, x: cp.x, y: cp.y, z: 15, vx: rnd(-90, 90), vy: rnd(-90, 90), vz: rnd(60, 160), t: rnd(.5, 1), c: i % 2 ? '#ff8a2a' : '#5a3a2a', s: rnd(2, 4) });
+  G.fx.push({ boom: 1, x: cp.x, y: cp.y, t: .6, T: .6, r: 60 }); SFX.boom(); cam.shake = .3;
+  dropGold(cp.x, cp.y, 8, 2);
+  G.txt.push({ x: cp.x, y: cp.y - 60, s: G.camps.length ? 'Camp burned, ' + G.camps.length + ' left' : 'Every camp burned!', c: '#ffe27a', t: 2.4 });
 }
 function destroyB(b) {
   b.gone = 1; b.hp = 0;
   for (let i = 0; i < 20; i++) G.fx.push({ p: 1, x: b.x, y: b.y, z: 15, vx: rnd(-90, 90), vy: rnd(-90, 90), vz: rnd(60, 160), t: rnd(.5, 1), c: i % 2 ? '#7a5a3a' : '#9aa3ad', s: rnd(2, 4) });
   G.fx.push({ boom: 1, x: b.x, y: b.y, t: .5, T: .5, r: 50 }); SFX.boom(); cam.shake = .3;
   if (b.kind === 'castle') { finish(false); return; }
+  G.lostB++;
   G.B.splice(G.B.indexOf(b), 1);
   const p = b.pad; if (p) { p.b = null; p.lv = 1; p.cost = costOf(p.kind, 1); p.paid = 0; p.done = 0; p.x = p.hx; p.y = p.hy; }
   G.txt.push({ x: b.x, y: b.y - 50, s: NAMES[b.kind] + ' lost', c: '#ff8a7a', t: 2 });
@@ -451,18 +595,32 @@ function destroyB(b) {
 function build(p) {
   const c = G.castle;
   if (p.kind === 'wall') { c.lv++; c.max += 120; c.hp = Math.min(c.max, c.hp + 120); }
-  else if (!p.b) { p.b = addB(p.kind, p.hx, p.hy, 1); p.b.pad = p; if (p.kind === 'barracks') p.b.cd = .5; }
-  else { const b = p.b; b.lv++; b.max = BS[b.kind].hp * (1 + .5 * (b.lv - 1)); b.hp = b.max; }
+  else if (!p.b) { p.b = addB(p.kind, p.hx, p.hy, 1); p.b.pad = p; if (BD[p.kind].troop) p.b.cd = .5; }
+  else { const b = p.b; b.lv++; b.max = BD[b.kind].hp * (1 + .5 * (b.lv - 1)) * (1 + .15 * SV.pk.masonry); b.hp = b.max; }
   const where = p.b || c;
   G.txt.push({ x: where.x, y: where.y - 60, s: NAMES[p.kind] + (p.lv > 1 ? ' level ' + p.lv : ' built'), c: '#ffe27a', t: 1.8 });
   for (let i = 0; i < 18; i++) G.fx.push({ p: 1, x: where.x, y: where.y, z: 5, vx: rnd(-70, 70), vy: rnd(-70, 70), vz: rnd(80, 170), t: rnd(.5, .9), c: i % 2 ? '#ffd23a' : '#fff6c8', s: rnd(1.5, 3) });
   SFX.build(); G.built++;
   p.lv++; p.paid = 0;
-  if (p.lv > 3) { p.done = 1; return; }
+  if (p.lv > maxLv()) { p.done = 1; return; }
   p.cost = costOf(p.kind, p.lv);
   if (p.kind !== 'wall' && p.x === p.hx && p.y === p.hy) { const d = Math.hypot(p.hx, p.hy); p.x = p.hx - p.hx / d * 46; p.y = p.hy - p.hy / d * 46; }
 }
-function allyCap() { let c = 3 + 2 * SV.pk.banner; for (const b of G.B) if (b.kind === 'barracks') c += [0, 5, 9, 14][b.lv]; return c; }
+const TROOPCD = { ally: [2.2, .3], bow: [2.8, .3], mage: [3.6, .4], knight: [6, .7] };
+// missions: which are met right now
+function missOk(m) {
+  const L = G.L, c = G.castle;
+  switch (m.id) {
+    case 'safe': return G.lostB === 0;
+    case 'castle': return c.hp / c.max >= .8;
+    case 'hero': return !G.heroFell;
+    case 'rich': return G.coins >= richN(L);
+    case 'army': return G.maxArmy >= armyN(L);
+    case 'hunter': return G.heroKills >= huntN(L);
+    case 'camps': return G.campsMade > 0 && G.camps.length === 0;
+  }
+  return false;
+}
 
 // ---------- update ----------
 const inp = { x: 0, y: 0, on: 0, sx: 0, sy: 0, px: 0, py: 0, id: -1 }, keys = {};
@@ -472,11 +630,13 @@ function botInput(h) {
   if (h.hp < h.max * .3) { tx = 0; ty = CASTLE_R + 30; }
   if (tx === null) { let bd = 1e9; for (const p of G.P) if (!p.done && p.cost - p.paid <= G.coins + .01) { const d = Math.hypot(p.x - h.x, p.y - h.y); if (d < bd) { bd = d; tx = p.x; ty = p.y; } } }
   if (tx === null) { let bd = 500; for (const c of G.coinsL) { const d = Math.hypot(c.x - h.x, c.y - h.y); if (d < bd && Math.hypot(c.x, c.y) < R + 260) { bd = d; tx = c.x; ty = c.y; } } }
-  if (tx === null) { let bd = R + 160; for (const u of G.U) if (u.side && !u.dead) { const d = Math.hypot(u.x, u.y); if (d < bd) { bd = d; tx = u.x; ty = u.y; } } }
+  if (tx === null) { let bd = R + 160; for (const u of G.U) if (u.side && !u.dead && !u.t.fly) { const d = Math.hypot(u.x, u.y); if (d < bd) { bd = d; tx = u.x; ty = u.y; } } }
+  if (tx === null && G.state !== 'wave' && G.camps.length && AUTO > 1) { const q = G.camps[0]; tx = q.x; ty = q.y; }
   if (tx === null) { tx = 0; ty = CASTLE_R + 40; }
   const [ax, ay] = route(h.x, h.y, tx, ty), dx = ax - h.x, dy = ay - h.y, d = Math.hypot(dx, dy);
   return d < 8 ? [0, 0] : [dx / d, dy / d];
 }
+function shoot(u, k, dmg, z0, T, rad) { const t = u.tg; G.proj.push({ k, foe: u.side, src: u, x0: u.x, y0: u.y, z0, x1: t.x, y1: t.y, tg: t, t: 0, T, dmg, rad }); }
 function update(dt) {
   if (!G || G.over && G.overT > 3) return;
   G.t += dt; if (G.over) G.overT += dt;
@@ -492,11 +652,21 @@ function update(dt) {
       }
     }
   }
-  G.warnT -= dt;
-  // grid
+  G.warnT -= dt; G.bossT -= dt;
+  // camps send raiders while a wave is on
+  if (!G.over && G.state === 'wave' && G.wave >= 1 && G.qi < G.queue.length) for (const q of G.camps) {
+    q.sp -= dt; if (q.sp <= 0 && G.ne < MAXE) { q.sp = rnd(4, 7); const u = mkUnit(Math.random() < .3 ? 'shield' : 'grunt', q.x + rnd(-20, 20), q.y + rnd(-20, 20), 1); G.U.push(u); G.ne++; }
+  }
+  for (const q of G.camps) q.hit -= dt;
+  // grid and head counts
   for (let i = 0; i < grid.length; i++) grid[i].length = 0;
-  let ai = 0; G.na = 0;
-  for (const u of U) { if (u.dead || u.down > 0) continue; grid[gc(u.y) * GN + gc(u.x)].push(u); if (!u.side && !u.hero) { u.slot = ai++; G.na++; } }
+  for (const b of G.B) b.cnt = 0;
+  let ai = 0, base = 0; G.na = 0;
+  for (const u of U) {
+    if (u.dead || u.down > 0) continue; grid[gc(u.y) * GN + gc(u.x)].push(u);
+    if (!u.side && !u.hero) { u.slot = ai++; G.na++; if (u.home && !u.home.gone) u.home.cnt++; else base++; }
+  }
+  if (G.na > G.maxArmy) G.maxArmy = G.na;
   // hero
   if (h.down > 0) {
     h.down -= dt;
@@ -515,13 +685,14 @@ function update(dt) {
     h.cd -= dt; h.swing -= dt; h.hurtT += dt;
     if (h.cd <= 0) {
       foesIn(h.x, h.y, 0, 44, TMP);
+      const dmg = 2 + SV.pk.sword;
+      const camp = G.camps.find(q => Math.hypot(q.x - h.x, q.y - h.y) < q.r + 26);
       if (TMP.length) {
         TMP.sort((a, b) => a._d - b._d);
-        const dmg = 2 + SV.pk.sword;
         h.fa = TMP[0].x > h.x ? 1 : -1;
         for (let i = 0; i < Math.min(3, TMP.length); i++) hurt(TMP[i], dmg, h);
         h.cd = .34; h.swing = .2; SFX.slash();
-      }
+      } else if (camp) { h.fa = camp.x > h.x ? 1 : -1; hurt(camp, dmg, h); h.cd = .34; h.swing = .2; SFX.slash(); }
     }
     if (h.hurtT > 3) h.hp = Math.min(h.max, h.hp + 5 * dt);
     // pads
@@ -549,35 +720,49 @@ function update(dt) {
     if (c.t <= 0) G.coinsL.splice(i, 1);
   }
   // units
-  const cap = allyCap();
   for (const u of U) {
     if (u.dead || u.hero) continue;
-    const t = u.t; u.cd -= dt; u.tgT -= dt;
+    const t = u.t; u.cd -= dt; u.tgT -= dt; u.slowT -= dt;
     if (u.tg && (u.tg.dead || u.tg.down > 0 || u.tg.gone)) u.tg = null;
-    let tx, ty, spd = t.spd, attackR = 0;
+    let tx, ty, spd = t.spd * (u.slowT > 0 ? 1 - u.slowK : 1), attackR = 0;
     if (u.side) {
       if (u.tgT <= 0) {
         u.tgT = .25 + Math.random() * .15;
-        let f = findFoe(u.x, u.y, 1, 70 + u.r);
-        if (!f) for (const b of G.B) { const d = Math.hypot(b.x - u.x, b.y - u.y); if (d < b.r + u.r + (b.kind === 'castle' ? 10 : 16)) { f = b; break; } }
+        let f = null;
+        if (t.sieger) { let bd = 1e9; for (const b of G.B) { if (b.flat) continue; const d = Math.hypot(b.x - u.x, b.y - u.y); if (d < bd) { bd = d; f = b; } } }
+        else if (t.fly) f = findFoe(u.x, u.y, 1, 80) || G.castle;
+        else {
+          f = findFoe(u.x, u.y, 1, (t.rng || 70) + u.r);
+          if (!f) for (const b of G.B) { if (b.flat) continue; const d = Math.hypot(b.x - u.x, b.y - u.y); if (d < b.r + u.r + (b.kind === 'castle' ? 10 : 16) + (t.rng || 0)) { f = b; break; } }
+        }
         u.tg = f;
       }
-      if (u.tg) { tx = u.tg.x; ty = u.tg.y; attackR = u.r + u.tg.r + 4; }
+      if (u.tg) { tx = u.tg.x; ty = u.tg.y; attackR = t.rng ? t.rng : u.r + u.tg.r + 4; }
       else { tx = 0; ty = 0; }
+      if (t.heal) { u.hl = (u.hl || 0) - dt; if (u.hl <= 0) { u.hl = 2; foesIn(u.x, u.y, 0, 75, TMP); let n = 0; for (const o of TMP) if (o !== u && o.hp < o.max) { o.hp = Math.min(o.max, o.hp + 1.5 * G.c.hpk); n++; } if (n) G.fx.push({ ring: 1, x: u.x, y: u.y, t: .5, T: .5, r: 75, c: '125,255,140' }); } }
     } else {
-      const hd = Math.hypot(h.x - u.x, h.y - u.y);
-      if (u.tgT <= 0) { u.tgT = .2 + Math.random() * .1; u.tg = h.down > 0 || hd < 200 ? findFoe(u.x, u.y, 0, 110) : null; }
+      const hd = Math.hypot(h.x - u.x, h.y - u.y), rng = t.rng || 0;
+      if (u.tgT <= 0) {
+        u.tgT = .2 + Math.random() * .1;
+        u.tg = h.down > 0 || hd < 200 ? findFoe(u.x, u.y, 0, rng ? rng : 110) : null;
+        if (!u.tg && !rng && h.down <= 0 && G.camps.length) u.tg = G.camps.find(q => Math.hypot(q.x - u.x, q.y - u.y) < 90) || null;
+      }
       if (u.tg && h.down <= 0 && Math.hypot(u.tg.x - h.x, u.tg.y - h.y) > 230) u.tg = null;
-      if (u.tg) { tx = u.tg.x; ty = u.tg.y; attackR = u.r + u.tg.r + 4; }
+      if (u.tg) { tx = u.tg.x; ty = u.tg.y; attackR = rng ? rng : u.r + u.tg.r + 4; }
       else if (h.down > 0) { tx = 0; ty = CASTLE_R + 40; }
-      else { const a = u.slot * 2.4, rad = 24 + 7.5 * Math.sqrt(u.slot); tx = h.x + Math.cos(a) * rad; ty = h.y + Math.sin(a) * rad * .8; spd = hd > 90 ? 175 : t.spd; }
+      else { const a = u.slot * 2.4, rad = 24 + 7.5 * Math.sqrt(u.slot) + (rng ? 14 : 0); tx = h.x + Math.cos(a) * rad; ty = h.y + Math.sin(a) * rad * .8; spd = hd > 90 ? Math.max(175, t.spd) : t.spd; }
     }
     const dx0 = tx - u.x, dy0 = ty - u.y, dd = Math.hypot(dx0, dy0);
     let mx = 0, my = 0;
     if (attackR && dd <= attackR) {
-      if (u.cd <= 0) { u.cd = t.cd; hurt(u.tg, t.dmg, u); u.fa = dx0 > 0 ? 1 : -1; u.atk = .15; }
+      if (u.cd <= 0) {
+        u.cd = t.cd; u.fa = dx0 > 0 ? 1 : -1; u.atk = .15;
+        if (t.splash) shoot(u, 'bolt', u.dmg, 18, .45, t.splash);
+        else if (t.rng) shoot(u, 'arrow', u.dmg, 14, .35);
+        else hurt(u.tg, u.dmg, u);
+      }
     } else if (dd > 3) {
-      const [ax, ay] = route(u.x, u.y, tx, ty), dx = ax - u.x, dy = ay - u.y, d = Math.hypot(dx, dy) || 1;
+      const [ax, ay] = t.fly ? [tx, ty] : route(u.x, u.y, tx, ty), dx = ax - u.x, dy = ay - u.y, d = Math.hypot(dx, dy) || 1;
       const s = spd * Math.min(1, dd / 12); mx = dx / d * s; my = dy / d * s;
     }
     const k = Math.min(1, dt * 8); u.vx += (mx - u.vx) * k; u.vy += (my - u.vy) * k;
@@ -600,7 +785,8 @@ function update(dt) {
       for (let i = 0; i < cell.length; i++) {
         const a = cell[i];
         for (let j = n === 0 ? i + 1 : 0; j < c2.length; j++) {
-          const b = c2[j], dx = b.x - a.x, dy = b.y - a.y, rs = a.r + b.r, d2 = dx * dx + dy * dy;
+          const b = c2[j]; if (a.t.fly !== b.t.fly) continue;
+          const dx = b.x - a.x, dy = b.y - a.y, rs = a.r + b.r, d2 = dx * dx + dy * dy;
           if (d2 >= rs * rs || d2 < .0001) continue;
           const d = Math.sqrt(d2), ov = (rs - d) / d * .5;
           let wa = b.r / rs, wb = a.r / rs;
@@ -610,14 +796,20 @@ function update(dt) {
       }
     }
   }
-  // fence, buildings, bounds
+  // fence, buildings, camps, bounds
   for (const u of U) {
     if (u.dead || u.down > 0) continue;
     let d = Math.hypot(u.x, u.y);
+    if (d > WR + 120) { u.x = u.x / d * (WR + 120); u.y = u.y / d * (WR + 120); d = WR + 120; }
+    if (u.t.fly) continue;
     if (Math.abs(d - R) < u.r + 5) { const a = Math.atan2(u.y, u.x); if (!inGap(a)) { const nd = d > R ? R + u.r + 5 : R - u.r - 5; u.x = u.x / d * nd; u.y = u.y / d * nd; d = nd; } }
-    if (d > WR + 120) { u.x = u.x / d * (WR + 120); u.y = u.y / d * (WR + 120); }
     for (const b of G.B) {
+      if (b.flat) continue;
       const dx = u.x - b.x, dy = u.y - b.y, rr2 = b.r + u.r - (b.kind === 'castle' ? 6 : 2), d2 = dx * dx + dy * dy;
+      if (d2 < rr2 * rr2 && d2 > .01) { const dd = Math.sqrt(d2); u.x = b.x + dx / dd * rr2; u.y = b.y + dy / dd * rr2; }
+    }
+    for (const b of G.camps) {
+      const dx = u.x - b.x, dy = u.y - b.y, rr2 = b.r + u.r - 4, d2 = dx * dx + dy * dy;
       if (d2 < rr2 * rr2 && d2 > .01) { const dd = Math.sqrt(d2); u.x = b.x + dx / dd * rr2; u.y = b.y + dy / dd * rr2; }
     }
   }
@@ -625,39 +817,59 @@ function update(dt) {
   const archerFire = (b, range, dmg, n) => {
     foesIn(b.x, b.y, 0, range, TMP); if (!TMP.length) return false;
     TMP.sort((a, c) => a._d - c._d);
-    for (let i = 0; i < Math.min(n, TMP.length); i++) { const t = TMP[i]; G.proj.push({ k: 'arrow', x0: b.x, y0: b.y, z0: b.kind === 'castle' ? 70 : 46, x1: t.x, y1: t.y, tg: t, t: 0, T: .3, dmg }); }
+    for (let i = 0; i < Math.min(n, TMP.length); i++) { const t = TMP[i]; G.proj.push({ k: 'arrow', foe: 0, x0: b.x, y0: b.y, z0: b.kind === 'castle' ? 70 : 46, x1: t.x, y1: t.y, tg: t, t: 0, T: .3, dmg }); }
     SFX.arrow(); return true;
   };
   for (const b of G.B) {
     b.cd -= dt; b.hit -= dt; b.fire -= dt;
-    if (b.kind === 'archer' && b.cd <= 0) { if (archerFire(b, 250 + 20 * b.lv, b.lv >= 3 ? 2 : 1, b.lv)) b.cd = .6 - .08 * b.lv; }
-    else if (b.kind === 'castle' && b.cd <= 0) { if (archerFire(b, 230, 1, b.lv + 1)) b.cd = .8; }
+    const lv = b.lv, bd = BD[b.kind];
+    if (b.kind === 'archer' && b.cd <= 0) { if (archerFire(b, 250 + 20 * lv, 1 + Math.floor((lv - 1) / 2), lv)) b.cd = Math.max(.28, .6 - .08 * lv); }
+    else if (b.kind === 'castle' && b.cd <= 0) { if (archerFire(b, 230, 1, Math.min(6, b.lv + 1))) b.cd = .8; }
     else if (b.kind === 'cannon') {
-      const t = findFoe(b.x, b.y, 0, 230 + 20 * b.lv);
+      const t = findFoe(b.x, b.y, 0, 230 + 20 * lv, 1);
       if (t) b.ang += wrap(Math.atan2(t.y - b.y, t.x - b.x) - b.ang) * Math.min(1, dt * 8);
       if (t && b.cd <= 0) {
-        b.cd = 2.1 - .3 * b.lv; b.fire = .2;
-        const lead = .55; G.proj.push({ k: 'ball', x0: b.x + Math.cos(b.ang) * 22, y0: b.y + Math.sin(b.ang) * 22, z0: 16, x1: t.x + t.vx * lead, y1: t.y + t.vy * lead, t: 0, T: .6, dmg: 1 + b.lv, rad: 44 + 6 * b.lv });
+        b.cd = Math.max(.6, 2.1 - .3 * lv); b.fire = .2;
+        const lead = .55; G.proj.push({ k: 'ball', x0: b.x + Math.cos(b.ang) * 22, y0: b.y + Math.sin(b.ang) * 22, z0: 16, x1: t.x + t.vx * lead, y1: t.y + t.vy * lead, t: 0, T: .6, dmg: 1 + lv, rad: 44 + 6 * lv });
         G.fx.push({ puff: 1, x: b.x + Math.cos(b.ang) * 26, y: b.y + Math.sin(b.ang) * 26 - 16, t: .3, T: .3, r: 12 }); SFX.boom();
       }
-    } else if (b.kind === 'barracks' && b.cd <= 0) {
-      b.cd = 2.2 - .3 * b.lv;
-      if (G.na < cap) { const u = mkUnit('ally', b.x + rnd(-10, 10), b.y + b.r + 8, 0); U.push(u); G.na++; }
+    } else if (bd && bd.troop && b.cd <= 0) {
+      const [c0, c1] = TROOPCD[bd.troop]; b.cd = Math.max(.6, c0 - c1 * lv);
+      if (b.cnt < bd.squad[lv - 1]) { const u = mkUnit(bd.troop, b.x + rnd(-10, 10), b.y + b.r + 8, 0); u.home = b; U.push(u); G.na++; b.cnt++; }
     } else if (b.kind === 'mine' && b.cd <= 0) {
-      b.cd = 2.5; G.coins += b.lv; G.txt.push({ x: b.x, y: b.y - 40, s: '+' + b.lv, c: '#ffd23a', t: .9 });
+      const v = lv * (1 + .2 * SV.pk.mines); b.cd = 2.5; G.coins += v; G.txt.push({ x: b.x, y: b.y - 40, s: '+' + (Math.round(v * 10) / 10), c: '#ffd23a', t: .9 });
+    } else if (b.kind === 'frost' && b.cd <= 0) {
+      foesIn(b.x, b.y, 0, 170 + 15 * lv, TMP);
+      if (TMP.length) {
+        b.cd = 1.5; TMP.sort((a, c) => a._d - c._d);
+        for (let i = 0; i < Math.min(14 + 5 * lv, TMP.length); i++) { const o = TMP[i]; o.slowT = 2.2; o.slowK = Math.min(.7, .4 + .05 * lv); hurt(o, .3 * lv); }
+        G.fx.push({ ring: 1, x: b.x, y: b.y, t: .6, T: .6, r: 170 + 15 * lv, c: '150,225,255' });
+      }
+    } else if (b.kind === 'spikes' && b.cd <= 0) {
+      b.cd = 1; foesIn(b.x, b.y, 0, 24 + 3 * lv, TMP, 1);
+      for (const o of TMP.slice()) hurt(o, .4 * lv);
+    } else if (b.kind === 'shrine' && b.cd <= 0) {
+      b.cd = 1; const hv = 1 + .5 * lv;
+      if (h.down <= 0 && Math.hypot(h.x - b.x, h.y - b.y) < 170) h.hp = Math.min(h.max, h.hp + hv * 2);
+      for (const u of U) if (!u.side && !u.dead && !u.hero && u.hp < u.max && Math.abs(u.x - b.x) < 170 && Math.abs(u.y - b.y) < 170) u.hp = Math.min(u.max, u.hp + hv);
+      for (const o of G.B) if (!o.flat && o.hp < o.max && Math.hypot(o.x - b.x, o.y - b.y) < 220) o.hp = Math.min(o.max, o.hp + (o.kind === 'castle' ? .3 : 1.5) * lv);
+      if (G.t % 3 < 1) G.fx.push({ ring: 1, x: b.x, y: b.y, t: .7, T: .7, r: 170, c: '125,255,154' });
     }
   }
-  // free soldier trickle from the castle when no barracks stand
+  // free soldier trickle from the castle when no troop building stands
   G.respT -= dt;
-  if (G.respT <= 0) { G.respT = 5; if (G.na < cap && !G.B.some(b => b.kind === 'barracks')) { U.push(mkUnit('ally', rnd(-20, 20), CASTLE_R + 20, 0)); G.na++; } }
+  if (G.respT <= 0) { G.respT = 5; if (base < 3 + 2 * SV.pk.banner && !G.B.some(b => BD[b.kind] && BD[b.kind].troop)) { U.push(mkUnit('ally', rnd(-20, 20), CASTLE_R + 20, 0)); G.na++; } }
   // projectiles
   for (let i = G.proj.length - 1; i >= 0; i--) {
     const p = G.proj[i]; p.t += dt;
-    if (p.k === 'arrow' && p.tg && !p.tg.dead) { p.x1 = p.tg.x; p.y1 = p.tg.y; }
+    if (p.k !== 'ball' && p.tg && !p.tg.dead && !p.tg.gone) { p.x1 = p.tg.x; p.y1 = p.tg.y; }
     if (p.t >= p.T) {
-      if (p.k === 'arrow') { if (p.tg && !p.tg.dead) hurt(p.tg, p.dmg); }
-      else {
+      if (p.k === 'arrow') { if (p.tg && !p.tg.dead && !p.tg.gone) hurt(p.tg, p.dmg, p.src); }
+      else if (p.k === 'bolt') {
         foesIn(p.x1, p.y1, 0, p.rad, TMP); for (const t of TMP.slice()) hurt(t, p.dmg);
+        G.fx.push({ ring: 1, x: p.x1, y: p.y1, t: .35, T: .35, r: p.rad, c: '180,140,255' });
+      } else {
+        foesIn(p.x1, p.y1, 0, p.rad, TMP, 1); for (const t of TMP.slice()) hurt(t, p.dmg);
         G.fx.push({ boom: 1, x: p.x1, y: p.y1, t: .4, T: .4, r: p.rad });
         for (let j = 0; j < 8; j++) G.fx.push({ p: 1, x: p.x1, y: p.y1, z: 4, vx: rnd(-80, 80), vy: rnd(-80, 80), vz: rnd(60, 140), t: rnd(.3, .6), c: j % 2 ? '#ffb02e' : '#5b4a3a', s: rnd(1.5, 3) });
         if (Math.hypot(p.x1 - cam.x, p.y1 - cam.y) < 400) cam.shake = Math.max(cam.shake, .12);
@@ -665,6 +877,8 @@ function update(dt) {
       G.proj.splice(i, 1);
     }
   }
+  // missions you can see happen during the battle
+  for (const m of G.miss) if ((m.id === 'army' || m.id === 'hunter' || m.id === 'camps') && !G.told[m.id] && missOk(m)) { G.told[m.id] = 1; G.txt.push({ x: h.x, y: h.y - 70, s: 'Mission done: ' + m.d(G.L), c: '#9dffb0', t: 3 }); if (window.PFX) PFX.jingle && PFX.jingle(); }
   // fx, text
   for (let i = G.fx.length - 1; i >= 0; i--) {
     const f = G.fx[i]; f.t -= dt;
@@ -683,13 +897,17 @@ function update(dt) {
 function finish(win) {
   if (G.over) return;
   G.over = win ? 1 : 2; G.overT = 0;
-  const c = G.castle, ratio = c.hp / c.max;
+  const c = G.castle, ratio = c.hp / c.max, L = G.L;
   G.stars = win ? (ratio >= .8 ? 3 : ratio >= .4 ? 2 : 1) : 0;
+  const ch = { carry: Math.floor(G.coins + 1e-6), miss: [], pay: 0, first: 0 };
   if (win) {
-    SV.st[G.L] = Math.max(SV.st[G.L] || 0, G.stars); SV.cr += G.stars; SV.w++;
-    if (G.L + 1 > SV.un && G.L + 1 < NL) SV.un = G.L + 1;
+    if (!SV.st[L]) ch.first = 40 + 10 * Math.min(L, 80);
+    SV.st[L] = Math.max(SV.st[L] || 0, G.stars); SV.w++;
+    if (L + 1 > SV.un) SV.un = L + 1;
+    for (const m of G.miss) { const ok = missOk(m), key = L + ':' + m.id, v = ok ? (SV.md[key] ? Math.round(missPay(L) * .2) : missPay(L)) : 0; if (ok) SV.md[key] = 1; ch.miss.push({ d: m.d(L), ok, v }); ch.pay += v; }
     SFX.win();
-  } else { SV.l++; SFX.lose(); }
+  } else { ch.carry = Math.floor(G.coins * .5); for (const m of G.miss) ch.miss.push({ d: m.d(L), ok: false, v: 0 }); SV.l++; SFX.lose(); }
+  G.chest = ch; SV.ch += ch.carry + ch.pay + ch.first; SV.best = Math.max(SV.best || 0, win ? L + 1 : 0);
   save();
   if (!AUTO) setTimeout(showOver, 1600);
 }
@@ -736,6 +954,8 @@ function drawGround() {
     else if (s.deco === 'snow') { cx.fillStyle = '#ffffff'; ell(cx, 0, 0, 6, 3); }
     else { cx.fillStyle = ['#ffd84a', '#ff7aa8', '#ffffff'][Math.floor(d.k * 30) % 3]; circ(cx, 0, -1, 1.6); }
   }
+  // spike traps lie flat on the ground
+  for (const b of G.B) if (b.flat && onScreen(b.x, b.y, 60)) drawSpikes(b);
   // pads
   for (const p of G.P) { if (p.done || !onScreen(p.x, p.y, 60)) continue; drawPad(p); }
   // hero ring
@@ -756,8 +976,9 @@ function drawPad(p) {
   cx.font = 'bold 18px -apple-system, sans-serif'; cx.lineWidth = 3; cx.strokeStyle = 'rgba(40,25,10,.8)';
   const n = '' + Math.ceil(p.cost - p.paid - 1e-6); cx.strokeText(n, 0, -4); cx.fillStyle = '#fff'; cx.fillText(n, 0, -4);
   cx.fillStyle = '#ffcf3a'; circ(cx, 0, 11, 4.6); cx.fillStyle = '#e0a51c'; circ(cx, 0, 11, 2.6);
-  cx.font = 'bold 8px -apple-system, sans-serif'; cx.fillStyle = 'rgba(30,20,10,.85)'; rr(cx, -26, -36, 52, 12, 4);
-  cx.fillStyle = '#fff'; cx.fillText(NAMES[p.kind] + (p.lv > 1 ? ' ' + p.lv : ''), 0, -30);
+  cx.font = 'bold 8px -apple-system, sans-serif'; const lb = NAMES[p.kind] + (p.lv > 1 ? ' ' + p.lv : ''), lw = Math.max(52, cx.measureText(lb).width + 10);
+  cx.fillStyle = 'rgba(30,20,10,.85)'; rr(cx, -lw / 2, -36, lw, 12, 4);
+  cx.fillStyle = '#fff'; cx.fillText(lb, 0, -30);
 }
 function drawStake(s) {
   at(s.x, s.y);
@@ -857,6 +1078,50 @@ function drawMine(b) {
   if (b.hit > 0) { cx.fillStyle = 'rgba(255,80,60,.3)'; circ(cx, 0, -8, 20); }
   if (b.hp < b.max) { scr(); hpBar(sx(b.x), sy(b.y) - 40 * Z, 30 * Z, b.hp / b.max, '#6be06b'); }
 }
+function drawSpikes(b) {
+  at(b.x, b.y); const r = 24 + 3 * b.lv;
+  cx.fillStyle = 'rgba(60,40,20,.28)'; ell(cx, 0, 0, r, r * .62);
+  cx.fillStyle = '#8b9099';
+  for (let i = 0; i < 10 + b.lv * 3; i++) { const a = i * 2.39996, d = Math.sqrt((i + .5) / (10 + b.lv * 3)) * r * .85, x = Math.cos(a) * d, y = Math.sin(a) * d * .62;
+    cx.beginPath(); cx.moveTo(x - 2.2, y); cx.lineTo(x, y - 7); cx.lineTo(x + 2.2, y); cx.closePath(); cx.fill(); }
+  cx.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 6; i++) { const a = i * 1.3; circ(cx, Math.cos(a) * r * .5, Math.sin(a) * r * .3 - 5, .8); }
+}
+function drawHut(b, roof, wall) {
+  at(b.x, b.y); const s = 1 + b.lv * .1;
+  cx.fillStyle = 'rgba(0,0,0,.22)'; ell(cx, 4, 4, 28 * s, 12 * s); cx.scale(s, s);
+  cx.fillStyle = wall; cx.fillRect(-20, -18, 40, 20); cx.fillStyle = 'rgba(0,0,0,.12)'; cx.fillRect(6, -18, 14, 20);
+  cx.fillStyle = roof; cx.beginPath(); cx.moveTo(-25, -16); cx.lineTo(0, -38); cx.lineTo(25, -16); cx.closePath(); cx.fill();
+  cx.fillStyle = '#3a2a1a'; rr(cx, -5, -12, 10, 14, 3);
+  if (b.hit > 0) { cx.fillStyle = 'rgba(255,80,60,.3)'; circ(cx, 0, -14, 24); }
+  if (b.hp < b.max) { scr(); hpBar(sx(b.x), sy(b.y) - 50 * Z, 36 * Z, b.hp / b.max, b.camp ? '#ff6b5a' : '#6be06b'); }
+}
+function drawSpire(b, body, top, gem) {
+  at(b.x, b.y); const h = 30 + b.lv * 5;
+  cx.fillStyle = 'rgba(0,0,0,.22)'; ell(cx, 3, 3, 18, 8);
+  cx.fillStyle = body; rr(cx, -11, -h, 22, h + 2, 4); cx.fillStyle = 'rgba(255,255,255,.18)'; cx.fillRect(-11, -h, 6, h);
+  cx.fillStyle = top; cx.beginPath(); cx.moveTo(-14, -h); cx.lineTo(0, -h - 22); cx.lineTo(14, -h); cx.closePath(); cx.fill();
+  cx.fillStyle = gem; circ(cx, 0, -h - 26, 4 + Math.sin(G.t * 4) * .6);
+  if (b.hit > 0) { cx.fillStyle = 'rgba(255,80,60,.3)'; circ(cx, 0, -h / 2, 18); }
+  if (b.hp < b.max) { scr(); hpBar(sx(b.x), sy(b.y) - (h + 40) * Z, 30 * Z, b.hp / b.max, '#6be06b'); }
+}
+const DRAW2 = { castle: drawCastle, archer: drawTower, cannon: drawCannon, barracks: drawBarracks, mine: drawMine,
+  range: b => drawHut(b, '#4f8a3c', '#e9e3d4'), hall: b => drawHut(b, '#b03a2e', '#c9c3b6'), camp: b => drawHut(b, '#a8301f', '#6b4a2b'),
+  guild: b => drawSpire(b, '#cfc8ba', '#6b3fc0', '#8fe8ff'), frost: b => drawSpire(b, '#b8c6d6', '#7fb6d9', '#c9f2ff'), shrine: b => drawSpire(b, '#d3cbbb', '#3f9a5a', '#7dff9a') };
+function drawRam(o) {
+  at(o.x, o.y); cx.scale(o.fa, 1);
+  cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 2, 24, 8);
+  cx.fillStyle = '#5a3b20'; rr(cx, -22, -20, 40, 14, 6); cx.fillStyle = '#7a5230'; rr(cx, -22, -20, 40, 6, 3);
+  cx.fillStyle = '#9aa3ad'; rr(cx, 14, -22, 12, 18, 5); cx.fillStyle = '#7d868f'; circ(cx, 24, -13, 4);
+  cx.fillStyle = '#a8301f'; cx.beginPath(); cx.moveTo(-18, -20); cx.lineTo(-4, -34); cx.lineTo(10, -20); cx.closePath(); cx.fill();
+  cx.fillStyle = '#2a1a10'; for (const x of [-14, 8]) { circ(cx, x, -4, 6); } cx.fillStyle = '#8a6a3f'; for (const x of [-14, 8]) circ(cx, x, -4, 2.4);
+  scr(); hpBar(sx(o.x), sy(o.y) - 44 * Z, 36 * Z, o.hp / o.max, '#ff6b5a');
+}
+function drawBat(o) {
+  const fl = Math.sin(G.t * 22 + o.walk) * 7, z = 30 + Math.sin(G.t * 3 + o.walk) * 4;
+  at(o.x, o.y); cx.fillStyle = 'rgba(0,0,0,.18)'; ell(cx, 0, 0, 7, 2.5);
+  cx.fillStyle = '#3a2a44'; cx.beginPath(); cx.moveTo(0, -z); cx.quadraticCurveTo(-8, -z - 6 - fl, -15, -z - 2 - fl); cx.quadraticCurveTo(-9, -z + 1, 0, -z + 3); cx.quadraticCurveTo(9, -z + 1, 15, -z - 2 - fl); cx.quadraticCurveTo(8, -z - 6 - fl, 0, -z); cx.fill();
+  cx.fillStyle = '#4b3658'; circ(cx, 0, -z, 4); cx.fillStyle = '#ff5a4a'; circ(cx, -1.5, -z - 1, .9); circ(cx, 1.5, -z - 1, .9);
+}
 const DL = [];
 function draw() {
   scr(); cx.clearRect(0, 0, W, H);
@@ -865,14 +1130,17 @@ function draw() {
   DL.length = 0;
   for (const u of G.U) if (!u.dead && u.down <= 0 && onScreen(u.x, u.y, 60)) DL.push(u);
   for (const s of G.stakes) if (onScreen(s.x, s.y, 40)) DL.push(s);
-  for (const b of G.B) if (onScreen(b.x, b.y, 140)) DL.push(b);
+  for (const b of G.B) if (!b.flat && onScreen(b.x, b.y, 140)) DL.push(b);
+  for (const b of G.camps) if (onScreen(b.x, b.y, 140)) DL.push(b);
   if (S3D && G.props) for (const p of G.props) if (onScreen(p.x, p.y, 120)) DL.push(p);
   DL.sort((a, b) => (a.y + (a.kind === 'castle' ? 18 : 0)) - (b.y + (b.kind === 'castle' ? 18 : 0)));
   for (const o of DL) {
     if (o.st) { drawStake(o); continue; }
     if (o.prop) { drawProp(o); continue; }
     if (o.kind && draw3B(o)) continue;
-    if (o.kind) { ({ castle: drawCastle, archer: drawTower, cannon: drawCannon, barracks: drawBarracks, mine: drawMine })[o.kind](o); continue; }
+    if (o.kind) { DRAW2[o.kind](o); continue; }
+    if (o.tk === 'ram') { drawRam(o); continue; }
+    if (o.tk === 'bat') { drawBat(o); continue; }
     scr();
     const moving = Math.abs(o.vx) + Math.abs(o.vy) > 12, fr = moving ? (Math.floor(o.walk * 2) & 1) : 0;
     const sp = SPR[o.tk][fr][o.fa < 0 ? 1 : 0], bob = moving ? Math.abs(Math.sin(o.walk * Math.PI)) * 1.6 * Z : 0;
@@ -881,7 +1149,8 @@ function draw() {
     if (o.hero) {
       if (o.swing > 0) { at(o.x, o.y); cx.scale(o.fa, 1); cx.strokeStyle = `rgba(255,255,255,${o.swing * 4})`; cx.lineWidth = 4; cx.beginPath(); cx.arc(6, -14, 26, -1.3 + (1 - o.swing * 5) * 1.6, -.2 + (1 - o.swing * 5) * 1.6); cx.stroke(); scr(); }
       hpBar(X, Y - 48 * Z, 34 * Z, o.hp / o.max, '#6be06b');
-    } else if (o.tk === 'brute') hpBar(X, Y - 82 * Z, 40 * Z, o.hp / o.max, '#ff6b5a');
+    } else if (o.t.big) hpBar(X, Y - 39 * UT[o.tk].k * Z, (o.tk === 'boss' ? 70 : 40) * Z, o.hp / o.max, '#ff6b5a');
+    else if (o.slowT > 0) { cx.fillStyle = 'rgba(150,225,255,.55)'; ell(cx, X, Y, 9 * Z, 4 * Z); }
   }
   // projectiles
   for (const p of G.proj) {
@@ -890,7 +1159,10 @@ function draw() {
     if (p.k === 'arrow') {
       const z = p.z0 * (1 - f) + 10 * f + Math.sin(f * Math.PI) * 18, f2 = Math.min(1, f + .08);
       const x2 = p.x0 + (p.x1 - p.x0) * f2, y2 = p.y0 + (p.y1 - p.y0) * f2, z2 = p.z0 * (1 - f2) + 10 * f2 + Math.sin(f2 * Math.PI) * 18;
-      scr(); cx.strokeStyle = '#4a3020'; cx.lineWidth = 1.5 * Z; line(cx, sx(x), sy(y) - z * Z, sx(x2), sy(y2) - z2 * Z);
+      scr(); cx.strokeStyle = p.foe ? '#8a1a10' : '#4a3020'; cx.lineWidth = 1.5 * Z; line(cx, sx(x), sy(y) - z * Z, sx(x2), sy(y2) - z2 * Z);
+    } else if (p.k === 'bolt') {
+      const z = p.z0 * (1 - f) + 8 * f + Math.sin(f * Math.PI) * 12; at(x, y);
+      cx.fillStyle = 'rgba(180,140,255,.35)'; circ(cx, 0, -z, 7); cx.fillStyle = '#d9c4ff'; circ(cx, 0, -z, 3.4);
     } else {
       const z = p.z0 * (1 - f) + Math.sin(f * Math.PI) * 70;
       at(x, y); cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 0, 5, 2.5); cx.fillStyle = '#222'; circ(cx, 0, -z, 4.5); cx.fillStyle = '#666'; circ(cx, -1.4, -z - 1.4, 1.6);
@@ -902,6 +1174,7 @@ function draw() {
     at(f.x, f.y);
     if (f.p) { cx.globalAlpha = Math.min(1, f.t * 3); cx.fillStyle = f.c; cx.fillRect(-f.s / 2, -f.z - f.s / 2, f.s, f.s); }
     else if (f.puff) { const k = 1 - f.t / f.T; cx.globalAlpha = (1 - k) * .55; cx.fillStyle = '#fff'; circ(cx, 0, -6, f.r * (.5 + k)); }
+    else if (f.ring) { const k = 1 - f.t / f.T; cx.globalAlpha = (1 - k) * .75; cx.strokeStyle = 'rgba(' + f.c + ',1)'; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(0, 0, f.r * (.75 + .25 * k), f.r * (.75 + .25 * k) * .62, 0, 0, TAU); cx.stroke(); cx.fillStyle = 'rgba(' + f.c + ',.10)'; cx.fill(); }
     else if (f.boom) { const k = 1 - f.t / f.T; cx.globalAlpha = 1 - k; cx.fillStyle = 'rgba(255,170,50,.55)'; ell(cx, 0, 0, f.r * (.4 + k * .7), f.r * (.25 + k * .4)); cx.strokeStyle = '#fff3c0'; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(0, 0, f.r * (.5 + k * .6), f.r * (.3 + k * .36), 0, 0, TAU); cx.stroke(); cx.fillStyle = 'rgba(90,80,70,.5)'; circ(cx, 0, -10 - k * 20, 12 * (1 - k * .5)); }
     cx.globalAlpha = 1;
   }
@@ -942,6 +1215,8 @@ function drawHud() {
   let wt = G.state === 'wave' ? `Wave ${G.wave + 1} of ${G.c.waves}  ·  ${G.ne + (G.queue.length - G.qi)} raiders` : `${G.wave < 0 ? 'First wave' : 'Next wave'} in ${Math.ceil(Math.max(0, G.waveT))}`;
   cx.fillStyle = 'rgba(10,14,30,.5)'; const ww = cx.measureText(wt).width + 24; rr(cx, W / 2 - ww / 2, T + 44, ww, 24, 12);
   cx.fillStyle = '#fff'; cx.fillText(wt, W / 2, T + 56);
+  { const done = G.miss.filter(missOk).length, mt = 'Missions ' + done + ' of ' + G.miss.length + (G.camps.length ? '  ·  ' + G.camps.length + ' camp' + (G.camps.length > 1 ? 's' : '') : '');
+    cx.font = '700 12px -apple-system, sans-serif'; const mw = cx.measureText(mt).width + 20; cx.fillStyle = 'rgba(10,14,30,.42)'; rr(cx, W / 2 - mw / 2, T + 72, mw, 20, 10); cx.fillStyle = '#c9ffd4'; cx.fillText(mt, W / 2, T + 82); }
   // castle bar
   const c = G.castle, bw = Math.min(170, W * .3);
   cx.fillStyle = 'rgba(10,14,30,.6)'; rr(cx, Lp, T, bw + 16, 38, 12);
@@ -961,6 +1236,7 @@ function drawHud() {
   for (const u of G.U) { if (!u.side || u.dead) continue; if ((n++ & 1) && G.ne > 150) continue; cx.fillRect(mx + u.x * ms - 1, my + u.y * ms - 1, 2, 2); }
   cx.fillStyle = '#7fb0ff'; for (const b of G.B) cx.fillRect(mx + b.x * ms - 2, my + b.y * ms - 2, 4, 4);
   cx.fillStyle = '#ffd23a'; for (const p of G.P) if (!p.done && p.cost - p.paid <= G.coins) cx.fillRect(mx + p.x * ms - 1.5, my + p.y * ms - 1.5, 3, 3);
+  cx.fillStyle = '#ff8a2a'; for (const q of G.camps) { cx.beginPath(); cx.moveTo(mx + q.x * ms, my + q.y * ms - 4); cx.lineTo(mx + q.x * ms + 4, my + q.y * ms + 3); cx.lineTo(mx + q.x * ms - 4, my + q.y * ms + 3); cx.closePath(); cx.fill(); }
   const h = G.hero; if (h.down <= 0) { cx.fillStyle = '#d6ff78'; circ(cx, mx + h.x * ms, my + h.y * ms, 3.2); }
   // stick
   if (inp.on && !AUTO) {
@@ -973,9 +1249,16 @@ function drawHud() {
     const s = G.wave === G.c.waves - 1 ? 'Final wave!' : 'Wave ' + (G.wave + 1);
     cx.strokeText(s, W / 2, H * .3); cx.fillStyle = '#ffdfd8'; cx.fillText(s, W / 2, H * .3); cx.globalAlpha = 1;
   }
-  if (G.state === 'prep' && G.waveT > 9) {
-    cx.font = '700 16px -apple-system, sans-serif'; cx.fillStyle = 'rgba(10,14,30,.6)';
-    const s = 'Walk onto a square to build with your gold'; const w = cx.measureText(s).width + 26; rr(cx, W / 2 - w / 2, H * .72, w, 34, 17); cx.fillStyle = '#fff'; cx.fillText(s, W / 2, H * .72 + 17);
+  if (G.bossT > 0 && G.state === 'wave') {
+    cx.globalAlpha = Math.min(1, G.bossT); cx.font = '900 28px -apple-system, sans-serif'; cx.lineWidth = 6; cx.strokeStyle = 'rgba(60,0,0,.8)';
+    cx.strokeText('The Warlord approaches!', W / 2, H * .38); cx.fillStyle = '#ffb4a8'; cx.fillText('The Warlord approaches!', W / 2, H * .38); cx.globalAlpha = 1;
+  }
+  if (G.state === 'prep' && G.waveT > 4) {
+    const lines = [G.waveT > 9 ? 'Walk onto a square to build with your gold' : 'Missions for the war chest:'].concat(G.waveT > 9 ? [] : G.miss.map(m => (missOk(m) && m.id !== 'safe' && m.id !== 'hero' && m.id !== 'castle' ? '✓ ' : '· ') + m.d(G.L)));
+    cx.font = '700 15px -apple-system, sans-serif';
+    const w = Math.max(...lines.map(l => cx.measureText(l).width)) + 28, hh = lines.length * 22 + 14, y0 = H * .7;
+    cx.fillStyle = 'rgba(10,14,30,.62)'; rr(cx, W / 2 - w / 2, y0, w, hh, 16);
+    lines.forEach((l, i) => { cx.fillStyle = i ? '#c9ffd4' : '#fff'; cx.fillText(l, W / 2, y0 + 18 + i * 22); });
   }
   if (h.down > 0) { cx.font = '800 20px -apple-system, sans-serif'; cx.fillStyle = '#fff'; cx.fillText('Your hero returns in ' + Math.ceil(h.down), W / 2, H * .4); }
 }
@@ -1002,47 +1285,101 @@ addEventListener('keyup', e => { keys[e.code] = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over && !G.paused) pause(); });
 
 // ---------- screens ----------
-let selL = Math.min(SV.un, NL - 1);
+let selL = SV.un;
 const show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
+const dots = n => '●'.repeat(n) + '○'.repeat(5 - n);
+const FOES = [
+  ['Beginner', 'Grunts and runners', 'Many and weak. Archer towers, spikes and cannons mow them down.'],
+  ['Beginner', 'Shield bearers', 'Take four hits. Cannons and mages break them fastest.'],
+  ['Beginner', 'Brutes', 'Huge and hit buildings hard. Knights and your hero should meet them early.'],
+  ['Intermediate', 'Shamans', 'Heal the raiders around them. Bowmen and archer towers pick them off from range.'],
+  ['Intermediate', 'Raider archers', 'Shoot your soldiers and towers from afar. Send bowmen or mages, or charge them with your hero.'],
+  ['Intermediate', 'Raider camps', 'Tents outside the fence that keep sending raiders. Walk out with your hero to burn them for a mission reward.'],
+  ['Advanced', 'Battering rams', 'Ignore soldiers and smash buildings. Knights and cannons stop them. A shrine repairs the damage.'],
+  ['Advanced', 'Bats', 'Fly straight over the fence. Cannons and spikes cannot touch them, so keep archer towers and bowmen near the castle.'],
+  ['Advanced', 'The Warlord', 'A giant boss at the end of each campaign and every fifth Endless battle. Slow him with frost, then hit him with everything.'],
+];
 function renderMenu() {
+  const tab = tierOf(selL), C = CAMPS[tab];
+  // campaign tabs
+  const tb = $('tabs'); tb.innerHTML = '';
+  CAMPS.forEach((c, i) => { const b = document.createElement('button'), lock = SV.un < c.from; b.className = (i === tab ? 'sel ' : '') + (lock ? 'lock' : ''); b.textContent = c.name;
+    b.onclick = () => { if (lock) return; selL = i === 3 ? Math.max(36, Math.min(SV.un, selL >= 36 ? selL : SV.un)) : Math.min(SV.un, c.from + 11, Math.max(c.from, i === tab ? selL : SV.un)); renderMenu(); }; tb.appendChild(b); });
+  $('campDesc').textContent = C.d;
   const lv = $('lvls'); lv.innerHTML = '';
-  for (let i = 0; i < NL; i++) {
+  lv.style.display = tab < 3 ? '' : 'none'; $('endl').style.display = tab === 3 ? '' : 'none';
+  if (tab < 3) for (let i = C.from; i < C.from + 12; i++) {
     const b = document.createElement('button'), st = SV.st[i] || 0, lock = i > SV.un;
     b.className = (i === selL ? 'sel ' : '') + (lock ? 'lock' : '');
-    b.innerHTML = (i + 1) + '<small>' + (st ? '★'.repeat(st) + '☆'.repeat(3 - st) : lock ? '' : 'new') + '</small>';
+    b.innerHTML = (i - C.from + 1) + '<small>' + (st ? '★'.repeat(st) + '☆'.repeat(3 - st) : lock ? '' : 'new') + '</small>';
     b.onclick = () => { if (lock) return; selL = i; renderMenu(); };
     lv.appendChild(b);
+  } else {
+    $('enName').textContent = lvlName(selL) + (cfg(selL).boss ? ' · Warlord' : '');
+    $('enBest').textContent = SV.un > 36 ? 'Furthest reached: Endless ' + (SV.un - 35) : 'Win to unlock the next one';
+    $('enPrev').disabled = selL <= 36; $('enNext').disabled = selL >= SV.un;
   }
-  $('crownTop').textContent = cfg(selL).scene.name;
-  $('crownShop').textContent = SV.cr + ' crowns';
-  const pk = $('perks'); pk.innerHTML = '';
+  $('sceneTop').textContent = cfg(selL).scene.name;
+  // missions for the chosen battle
+  $('missList').innerHTML = missionsFor(selL).map(m => { const done = SV.md[selL + ':' + m.id]; return '<div class="mis' + (done ? ' ok' : '') + '"><span>' + (done ? '✓ ' : '') + m.d(selL) + '</span><span>' + (done ? Math.round(missPay(selL) * .2) : missPay(selL)) + ' coins</span></div>'; }).join('')
+    + '<div class="mis"><span>' + (SV.st[selL] ? 'Win again' : 'First win bonus') + '</span><span>' + (SV.st[selL] ? 'gold you keep' : (40 + 10 * Math.min(selL, 80)) + ' coins + gold you keep') + '</span></div>';
+  // armoury
+  $('chestTop').textContent = 'War chest ' + SV.ch;
+  const ar = $('armoury'); ar.innerHTML = '';
+  const grp = t => { const d = document.createElement('div'); d.className = 'grp'; d.textContent = t; ar.appendChild(d); };
+  const row = (title, sub, btnTxt, can, buy) => {
+    const r = document.createElement('div'); r.className = 'perk'; r.innerHTML = '<div>' + title + '<small>' + sub + '</small></div>';
+    const b = document.createElement('button'); b.textContent = btnTxt; b.disabled = !can; b.onclick = () => { if (!can) return; buy(); save(); tone(660, .15, 'triangle', .06); renderMenu(); };
+    r.appendChild(b); ar.appendChild(r);
+  };
+  grp('Buildings');
+  for (const k of ['archer', 'cannon', 'barracks', 'mine', 'range', 'spikes', 'frost', 'guild', 'shrine', 'hall']) {
+    const d = BD[k], own = !d.bp || SV.bp[k];
+    const rt = d.rate ? '<span class="rate"><span>Damage <i>' + dots(d.rate[0]) + '</i></span><span>Toughness <i>' + dots(d.rate[1]) + '</i></span><span>Range <i>' + dots(d.rate[2]) + '</i></span></span>' : '';
+    row(d.full + ' <span class="gold">· ' + d.cost + ' gold</span>', d.d + rt, own ? 'Ready' : d.bp + ' coins', !own && SV.ch >= d.bp, () => { SV.ch -= d.bp; SV.bp[k] = 1; });
+  }
+  grp('Engineering');
+  const en = ENG[SV.eng || 0];
+  row('Building levels <span class="pips">up to ' + maxLv() + '</span>', en ? 'Lets every building go up to level ' + en.lv + '. Higher levels hit harder, train more soldiers and last longer.' : 'Every building can reach level 5.', en ? en.cost + ' coins' : 'Maxed', !!en && SV.ch >= en.cost, () => { SV.ch -= en.cost; SV.eng = (SV.eng || 0) + 1; });
+  let lastG = '';
   for (const p of PERKS) {
-    const l = SV.pk[p.id], cost = (l + 1) * 2, row = document.createElement('div'); row.className = 'perk';
-    row.innerHTML = `<div>${p.name} <span class="pips">${'●'.repeat(l)}${'○'.repeat(5 - l)}</span><small>${p.d}</small></div>`;
-    const b = document.createElement('button'); b.textContent = l >= 5 ? 'Maxed' : cost + ' crowns'; b.disabled = l >= 5 || SV.cr < cost;
-    b.onclick = () => { if (SV.cr < cost || l >= 5) return; SV.cr -= cost; SV.pk[p.id]++; save(); tone(660, .15, 'triangle', .06); renderMenu(); };
-    row.appendChild(b); pk.appendChild(row);
+    if (p.grp !== lastG) { grp(p.grp === 'Buildings' ? 'Defences' : p.grp); lastG = p.grp; }
+    const l = SV.pk[p.id] || 0, cost = perkCost(l);
+    row(p.name + ' <span class="pips">' + '●'.repeat(l) + '○'.repeat(PMAX - l) + '</span>', p.d, l >= PMAX ? 'Maxed' : cost + ' coins', l < PMAX && SV.ch >= cost, () => { SV.ch -= cost; SV.pk[p.id] = l + 1; });
   }
-  $('playBtn').textContent = 'Play battle ' + (selL + 1);
+  $('foes').innerHTML = FOES.map(f => '<div class="perk"><div>' + f[1] + ' <span class="pips" style="color:#cfe0ff">' + f[0] + '</span><small>' + f[2] + '</small></div></div>').join('');
+  $('playBtn').textContent = 'Play ' + lvlName(selL);
   $('sndBtn').textContent = 'Sound: ' + (SV.snd ? 'on' : 'off');
 }
+$('enPrev').onclick = () => { if (selL > 36) { selL--; renderMenu(); } };
+$('enNext').onclick = () => { if (selL < SV.un) { selL++; renderMenu(); } };
 function play(L) { start(L); show(''); inp.id = -1; inp.on = 0; last = performance.now(); }
-function pause() { if (!G || G.over) return; G.paused = 1; $('pauseInfo').textContent = `Battle ${G.L + 1}, ${G.sc.name}. Wave ${Math.max(1, G.wave + 1)} of ${G.c.waves}.`; show('pause'); }
+const missHtml = (list) => list.map(m => '<div class="mis' + (m.ok ? ' ok' : '') + '"><span>' + (m.ok ? '✓ ' : '· ') + m.d + '</span><span>' + (m.v ? '+' + m.v : '') + '</span></div>').join('');
+function pause() {
+  if (!G || G.over) return; G.paused = 1;
+  $('pauseInfo').textContent = `${lvlName(G.L)}, ${G.sc.name}. Wave ${Math.max(1, G.wave + 1)} of ${G.c.waves}.`;
+  $('pauseMiss').innerHTML = '<div class="grp">Missions</div>' + missHtml(G.miss.map(m => ({ d: m.d(G.L), ok: missOk(m) })));
+  show('pause');
+}
 function resume() { if (!G) return; G.paused = 0; show(''); last = performance.now(); }
 function showOver() {
-  const win = G.over === 1;
+  const win = G.over === 1, ch = G.chest;
   $('overTitle').textContent = win ? 'Victory!' : 'The castle has fallen';
   $('overStars').textContent = win ? '★'.repeat(G.stars) + '☆'.repeat(3 - G.stars) : '';
-  $('overInfo').textContent = win ? `${G.kills} raiders defeated. You earned ${G.stars} crown${G.stars > 1 ? 's' : ''}.` : `You held out to wave ${G.wave + 1} of ${G.c.waves} and defeated ${G.kills} raiders. Try building cannons by the busiest gaps.`;
-  $('nextBtn').style.display = win && G.L + 1 < NL ? '' : 'none';
+  $('overInfo').textContent = win ? `${lvlName(G.L)} won. ${G.kills} raiders defeated.` : `You held out to wave ${G.wave + 1} of ${G.c.waves} and defeated ${G.kills} raiders. Half your gold still goes home.`;
+  $('overChest').innerHTML = '<div class="grp">War chest</div>' + missHtml(ch.miss)
+    + '<div class="mis"><span>Gold carried home</span><span>+' + ch.carry + '</span></div>'
+    + (ch.first ? '<div class="mis"><span>First win bonus</span><span>+' + ch.first + '</span></div>' : '')
+    + '<div class="mis" style="font-weight:800;color:#ffd166"><span>War chest now</span><span>' + SV.ch + '</span></div>';
+  $('nextBtn').style.display = win ? '' : 'none'; $('nextBtn').textContent = 'Next: ' + lvlName(G.L + 1);
   show('over');
 }
 $('playBtn').onclick = () => play(selL);
 $('resumeBtn').onclick = resume;
 $('quitBtn').onclick = () => { G = null; renderMenu(); show('menu'); };
-$('nextBtn').onclick = () => { selL = Math.min(NL - 1, G.L + 1); play(selL); };
+$('nextBtn').onclick = () => { selL = G.L + 1; play(selL); };
 $('retryBtn').onclick = () => play(G.L);
-$('menuBtn').onclick = () => { selL = Math.min(SV.un, NL - 1); G = null; renderMenu(); show('menu'); };
+$('menuBtn').onclick = () => { if (G && G.over === 1) selL = Math.min(SV.un, G.L + 1); G = null; renderMenu(); show('menu'); };
 $('sndBtn').onclick = () => { SV.snd = SV.snd ? 0 : 1; save(); renderMenu(); };
 
 // ---------- loop ----------
@@ -1058,8 +1395,8 @@ try { const tc = document.createElement('canvas'); if (tc.getContext('webgl2') |
 
 // test hooks
 window.__hs = {
-  get G() { return G; }, SV, start, update, setAuto: v => { AUTO = v; },
-  sim(L, maxSec) { AUTO = 1; start(L); let t = 0; while (!G.over && t < maxSec) { update(1 / 30); t += 1 / 30; } const r = { over: G.over, t: Math.round(t), wave: G.wave + 1, of: G.c.waves, castle: Math.round(G.castle.hp), cmax: G.castle.max, built: G.built, kills: G.kills, coins: Math.floor(G.coins), allies: G.na, stars: G.stars }; AUTO = 0; return r; },
+  get G() { return G; }, get SV() { return SV; }, mkUnit, addB, start, update, setAuto: v => { AUTO = v; }, cfg, missOk, BD, ET, renderMenu, finish,
+  sim(L, maxSec) { AUTO = 1; start(L); let t = 0; while (!G.over && t < maxSec) { update(1 / 30); t += 1 / 30; } const r = { over: G.over, t: Math.round(t), wave: G.wave + 1, of: G.c.waves, castle: Math.round(G.castle.hp), cmax: G.castle.max, built: G.built, kills: G.kills, coins: Math.floor(G.coins), allies: G.na, stars: G.stars, miss: G.miss.map(m => m.id + ':' + (missOk(m) ? 1 : 0)).join(' '), camps: G.camps.length, lost: G.lostB, chest: G.chest, dl: G.dl }; AUTO = 0; return r; },
 };
 </script>
 <script src="../fx.js" data-game="siege"></script>

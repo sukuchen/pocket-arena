@@ -129,7 +129,7 @@
   };
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const progress = {
-    siege: () => { const m = read('pocketSiegeSave1'); if (!m || !(m.w + m.l)) return 'Not played yet'; return 'Battle ' + (Math.min(m.un, 11) + 1) + ' of 12  ·  Crowns ' + m.cr; },
+    siege: () => { const m = read('pocketSiegeSave1'); if (!m || !(m.w + m.l)) return 'Not played yet'; const L = m.un || 0, n = L < 36 ? ['Beginner', 'Intermediate', 'Advanced'][Math.floor(L / 12)] + ' ' + (L % 12 + 1) : 'Endless ' + (L - 35); return n + '  ·  War chest ' + (m.ch != null ? m.ch : m.cr); },
     dodge: () => { const m = read('pocketDodgeSave1'); if (!m || !(m.w + m.l)) return 'Not played yet'; return 'Cup match ' + (m.stage + 1) + ' of 6  ·  Cups won ' + m.cups; },
     kingdom: () => { const m = read('pocketKingdomMeta1'); if (!m) return 'Not played yet'; return m.over === 'win' ? 'Campaign won in ' + m.turn + ' turns' : m.over ? 'Last campaign lost on turn ' + m.turn : 'Turn ' + m.turn + '  ·  Kings captured ' + m.cap + ' of ' + m.total; },
     arcade: () => { const k = (d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))(new Date());
