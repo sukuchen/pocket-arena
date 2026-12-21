@@ -1222,7 +1222,9 @@ const ONLINE = 'pocketKingdomOnline1', NAMEK = 'pocketKingdomName', PREFIX = 'po
 const CODECH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from({ length: 5 }, () => CODECH[Math.floor(Math.random() * CODECH.length)]).join('');
 const PEERHOST = new URLSearchParams(location.search).get('peer');
-const peerOpts = () => { if (!PEERHOST) return { debug: 0 }; const [h, p] = PEERHOST.split(':'); return { host: h, port: +p || 9000, path: '/', secure: false, debug: 0 }; };
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
+const peerOpts = () => { if (!PEERHOST) return { debug: 0, config: ICE }; const [h, p] = PEERHOST.split(':'); return { host: h, port: +p || 9000, path: '/', secure: false, debug: 0, config: ICE }; };
 let peerLib = null;
 function loadPeer() { return peerLib || (peerLib = new Promise((res, rej) => { if (window.Peer) return res(); const sc = document.createElement('script'); sc.src = 'lib/peerjs.min.js'; sc.onload = () => res(); sc.onerror = () => { peerLib = null; rej(new Error('lib')); }; document.head.appendChild(sc); })); }
 function pack() { return JSON.stringify(S, (key, v) => key === 'seen' ? v.map(a => a.join('')) : (key === 'terr' || key === 'ore') ? v.join('') : key[0] === '_' ? undefined : v); }
@@ -1309,14 +1311,20 @@ function hostGame(opt) {
     if (saved) { ME = 0; setGame(unpack(saved.S)); N.started = true; N.pausedLeft = saved.left || ROUND_MS; }
     const open = () => {
       const peer = new Peer(PREFIX + N.code, peerOpts()); N.peer = peer;
-      peer.on('open', () => { onlineMsg(''); showLobby(); });
+      peer.on('open', () => { N.opened = true; N.tries = 0; onlineMsg(''); if (!N.started || !document.body.classList.contains('play')) showLobby(); });
       peer.on('error', e => {
-        if (e.type === 'unavailable-id') { try { peer.destroy(); } catch (x) {} N.code = newCode(); open(); return; }
         if (NET !== N) return;
-        if (!N.started || !document.body.classList.contains('play')) { leaveNet(''); show('online'); onlineMsg('Could not reach the connection service. Check the internet and try again.'); }
-        else toast('Connection trouble: ' + e.type);
+        if (e.type === 'unavailable-id') {
+          try { peer.destroy(); } catch (x) {}
+          if (!N.opened) { N.code = newCode(); open(); }          // code clash on a brand new game: pick another
+          else setTimeout(() => { if (NET === N) open(); }, 3000); // our own old link is still closing: wait, keep the same code
+          return;
+        }
+        if (e.type === 'peer-unavailable') return;
+        if (!N.opened) { leaveNet(''); show('online'); onlineMsg('Could not reach the connection service (' + e.type + '). Check the internet and try again.'); return; }
+        N.retry();
       });
-      peer.on('disconnected', () => { if (NET === N) try { peer.reconnect(); } catch (x) {} });
+      peer.on('disconnected', () => { if (NET === N) N.retry(); });
       peer.on('connection', c => {
         c.on('data', m => {
           if (NET !== N || !m || typeof m !== 'object') return;
@@ -1349,6 +1357,16 @@ function hostGame(opt) {
         });
       });
     };
+    N.retry = () => {
+      if (NET !== N || N.retrying) return; N.retrying = true;
+      const p = N.peer, wait = Math.min(8000, 1000 * (1 + (N.tries = (N.tries || 0) + 1)));
+      if (N.tries === 2) toast('Reconnecting so friends can join. Keep this screen open.');
+      setTimeout(() => { N.retrying = false; if (NET !== N) return;
+        if (p && !p.destroyed && p.disconnected) { try { p.reconnect(); } catch (x) { try { p.destroy(); } catch (y) {} open(); } }
+        else if (!p || p.destroyed) open(); }, wait);
+    };
+    N.wake = () => { if (NET === N && N.peer && (N.peer.disconnected || N.peer.destroyed)) { N.tries = 0; N.retry(); } };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) N.wake(); });
     NET = N; open();
     $('lbStart').onclick = () => N.begin();
     $('lbLeave').onclick = () => { if (N.started) N.store(); all({ t: 'bye', why: N.started ? 'The game master stopped hosting. The game is saved on their device.' : 'The game master closed the game' }); setTimeout(() => leaveNet(''), 200); };
@@ -1363,15 +1381,31 @@ function joinGame(code) {
     N.away = k => N.awayL.includes(k);
     N.paused = () => N.pausedLeft != null;
     N.store = () => {}; N.finished = () => {}; N.hud = () => netHud(N);
-    const peer = new Peer(peerOpts()); N.peer = peer; NET = N;
+    const peer = new Peer(PREFIX + 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), peerOpts()); N.peer = peer; NET = N;
     let gone = false;
-    const lost = why => { if (gone || NET !== N) return; gone = true; leaveNet(why); };
-    peer.on('error', e => { if (NET !== N) return; lost(e.type === 'peer-unavailable' ? 'No game found with that code. Check it with the game master.' : 'Could not reach the connection service. Check the internet and try again.'); });
+    const lost = why => { if (gone || NET !== N) return; gone = true; clearInterval(watch); leaveNet(why); };
+    let stage = 1, linked = false, ice = '';
+    const t0 = Date.now();
+    onlineMsg('Step 1 of 3: reaching the connection service');
+    const watch = setInterval(() => {
+      if (NET !== N || linked) { clearInterval(watch); return; }
+      const pc = N.conn && N.conn.peerConnection; if (pc) ice = pc.iceConnectionState;
+      if (stage === 3 && ice) onlineMsg('Step 3 of 3: linking the two devices (' + ice + ')');
+      const late = Date.now() - t0;
+      if (ice === 'failed' || late > 25000) {
+        lost(stage === 1 ? 'Could not reach the connection service (step 1). Check the internet on this device and try again.'
+          : stage === 2 ? 'The connection service could not find game ' + code + ' (step 2). Check the game master still has the lobby open, then try again.'
+          : 'Found the game but could not link the two devices (step 3, ' + (ice || 'no answer') + '). Try again. If it keeps happening, the Wi-Fi may block devices talking to each other: turn Wi-Fi off on both devices and use mobile data.');
+      }
+    }, 500);
+    peer.on('error', e => { if (NET !== N) return; lost(e.type === 'peer-unavailable' ? 'No game found with code ' + code + '. Check the code, and that the game master still has the lobby open on screen.' : 'Could not reach the connection service (' + e.type + '). Check the internet and try again.'); });
     peer.on('open', () => {
+      stage = 2; onlineMsg('Step 2 of 3: looking for game ' + code);
       const c = peer.connect(PREFIX + code, { reliable: true }); N.conn = c;
+      setTimeout(() => { if (stage === 2 && NET === N) { stage = 3; onlineMsg('Step 3 of 3: linking the two devices'); } }, 1500);
       N.send = a => { if (N.pausedLeft != null) { toast('The game is paused'); return; } c.send({ t: 'act', a }); };
       N.readyToggle = () => c.send({ t: 'ready' });
-      c.on('open', () => { c.send({ t: 'hi', name: nameOf() }); onlineMsg(''); });
+      c.on('open', () => { linked = true; clearInterval(watch); c.send({ t: 'hi', name: nameOf() }); onlineMsg(''); });
       const buf = new Map(); let next = 1;
       c.on('data', m => {
         if (NET !== N || !m || typeof m !== 'object') return;
