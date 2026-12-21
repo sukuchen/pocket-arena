@@ -62,6 +62,19 @@
   .rate i { font-style: normal; color: #ffd166; letter-spacing: .5px; font-size: 10px; }
   .gold { font-size: 12px; color: #ffd166; opacity: .9; white-space: nowrap; }
   .chest { color: #ffd166; font-weight: 800; }
+  #pick { position: fixed; inset: 0; display: none; align-items: flex-end; justify-content: center; background: rgba(5,8,20,.45); z-index: 20; padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); }
+  #pick.on { display: flex; }
+  .pkbox { width: 100%; max-width: 560px; max-height: 78vh; overflow: auto; background: rgba(14,20,40,.96); border: 2px solid rgba(255,209,102,.5); border-radius: 18px; padding: 12px; }
+  .pkhead { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 16px; margin: 2px 2px 10px; }
+  .pkhead button { padding: 6px 12px; background: rgba(255,255,255,.12); }
+  #pickList { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  button.pk { text-align: left; background: rgba(255,255,255,.08); border: 2px solid transparent; padding: 10px 12px; font-weight: 400; }
+  button.pk.sel { border-color: #ffd166; }
+  button.pk:disabled { opacity: .45; cursor: default; }
+  button.pk b { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; }
+  button.pk em { font-style: normal; color: #ffd166; font-size: 13px; font-weight: 700; white-space: nowrap; }
+  button.pk small { display: block; font-size: 12px; opacity: .75; margin-top: 4px; line-height: 1.35; }
+  .pkfoot { font-size: 12px; opacity: .6; margin: 10px 2px 2px; }
   .unl { font-size: 16px; line-height: 1.4; font-weight: 700; }
   .stars { font-size: 40px; color: #ffd166; letter-spacing: 6px; margin: 6px 0 10px; }
 </style>
@@ -85,7 +98,7 @@
   <div class="card"><h3><span>Know your raiders</span></h3><div id="foes"></div></div>
   <div class="card"><h3><span>How to play</span></h3>
     <p class="how">Drag anywhere to walk your hero. Your hero and soldiers fight on their own when raiders come close.</p>
-    <p class="how">Raiders drop gold. Walk over it to pick it up, then stand on a build square to spend it. Stand on a square again later to upgrade what is on it.</p>
+    <p class="how">Raiders drop gold. Walk over it to pick it up, then stand on a build square to spend it. Many squares let you choose what goes on them: a tower by the gaps, troops or a shrine further back. Stand on a square again later to upgrade what is on it.</p>
     <p class="how">Gold you have left when you win goes home to your war chest, along with rewards for missions and first wins. Spend the war chest in the Armoury on blueprints for new buildings and lasting upgrades.</p>
     <p class="how">Each building trains or does something different. The ratings show damage, toughness and range out of five, so you can choose what suits the raiders you face.</p>
   </div>
@@ -94,6 +107,12 @@
     <a class="btn ghost" href="../index.html" style="flex:1">Back to console</a>
   </div>
 </div>
+
+<div id="pick"><div class="pkbox">
+  <div class="pkhead"><span id="pickTitle"></span><button id="pickX" aria-label="Close">✕</button></div>
+  <div id="pickList"></div>
+  <div class="pkfoot">Once built, a square keeps its building until it is destroyed.</div>
+</div></div>
 
 <div class="screen dim" id="pause">
   <h2>Paused</h2>
@@ -176,6 +195,9 @@ const BD = {
   hall:     { name: 'KNIGHT HALL', full: 'Knight hall · knights', cost: 45, hp: 110, r: 22, troop: 'knight', squad: [1, 2, 3, 4, 6], bp: 750, rate: [4, 5, 1], d: 'Few knights, but very tough and hard hitting. Best against brutes, rams and the Warlord.' },
 };
 const NAMES = {}; for (const k in BD) NAMES[k] = BD[k].name;
+// build squares that let you choose what goes on them
+const GROUPS = { tower: ['archer', 'cannon', 'frost'], army: ['barracks', 'range', 'guild', 'hall', 'shrine', 'frost'] };
+const RATE_N = ['Damage', 'Toughness', 'Range'];
 const LVK = [1, 2, 3.5, 5.5, 8];
 const costOf = (k, lv) => Math.round(BD[k].cost * LVK[lv - 1]);
 const maxLv = () => 3 + (SV.eng || 0);
@@ -451,7 +473,7 @@ function addB(kind, x, y, lv) {
   const b = { kind, x, y, lv, max: s.hp * (1 + .5 * (lv - 1)) * tough, r: s.r, cd: 1, ang: -Math.PI / 2, hit: 0, fire: 0, cnt: 0, flat: s.flat };
   b.hp = b.max; G.B.push(b); return b;
 }
-function addPad(kind, x, y) { G.P.push({ kind, x, y, hx: x, hy: y, lv: 1, cost: costOf(kind, 1), paid: 0, b: null, done: 0, glow: 0 }); }
+function addPad(kind, x, y, grp) { G.P.push({ kind, x, y, hx: x, hy: y, lv: 1, cost: costOf(kind, 1), paid: 0, b: null, done: 0, glow: 0, grp: grp || null, chosen: grp ? 0 : 1, dw: 0 }); }
 function mkUnit(tk, x, y, side) {
   const t = ET[tk], c = G.c;
   let hp;
@@ -476,17 +498,17 @@ function start(L) {
   for (let i = 0; i < 3 + 2 * pk.banner; i++) G.U.push(mkUnit('ally', rnd(-30, 30), CASTLE_R + 50 + rnd(0, 20), 0));
   // build squares: two by every gap, more for the defences you have blueprints for
   for (const g of G.gaps) {
-    addPad('archer', Math.cos(g + .2) * (R - 92), Math.sin(g + .2) * (R - 92)); addPad('cannon', Math.cos(g - .2) * (R - 92), Math.sin(g - .2) * (R - 92));
+    addPad('archer', Math.cos(g + .2) * (R - 92), Math.sin(g + .2) * (R - 92), 'tower'); addPad('cannon', Math.cos(g - .2) * (R - 92), Math.sin(g - .2) * (R - 92), 'tower');
     if (SV.bp.spikes) addPad('spikes', Math.cos(g) * (R - 40), Math.sin(g) * (R - 40));
   }
-  ['barracks', 'mine', 'wall', SV.bp.range ? 'range' : 'barracks'].forEach((k, i) => { const a = off + Math.PI / 4 + i * Math.PI / 2; addPad(k, Math.cos(a) * 140, Math.sin(a) * 140); });
+  ['barracks', 'mine', 'wall', SV.bp.range ? 'range' : 'barracks'].forEach((k, i) => { const a = off + Math.PI / 4 + i * Math.PI / 2; addPad(k, Math.cos(a) * 140, Math.sin(a) * 140, BD[k].troop ? 'army' : null); });
   // the outer ring sits between the gaps
   const ring = [SV.bp.frost && 'frost', SV.bp.guild && 'guild', SV.bp.hall && 'hall', SV.bp.shrine && 'shrine', (SV.bp.range || c.tier >= 1) && 'barracks', SV.bp.frost && c.gaps >= 4 && 'frost'].filter(Boolean);
   const used = [];
   for (const k of ring) {
     let best = 0, bs = -1;
     for (let a = 0; a < TAU; a += .05) { let sc = Math.min(...G.gaps.map(g => angDist(a, g) * 1.6), ...used.map(u => angDist(a, u))); if (sc > bs) { bs = sc; best = a; } }
-    used.push(best); addPad(k, Math.cos(best) * 262, Math.sin(best) * 262);
+    used.push(best); addPad(k, Math.cos(best) * 262, Math.sin(best) * 262, 'army');
   }
   // raider camps outside the fence
   for (let i = 0, tries = 0; i < c.camps && tries < 400; tries++) {
@@ -591,7 +613,7 @@ function destroyB(b) {
   if (b.kind === 'castle') { finish(false); return; }
   G.lostB++;
   G.B.splice(G.B.indexOf(b), 1);
-  const p = b.pad; if (p) { p.b = null; p.lv = 1; p.cost = costOf(p.kind, 1); p.paid = 0; p.done = 0; p.x = p.hx; p.y = p.hy; }
+  const p = b.pad; if (p) { p.b = null; p.lv = 1; p.cost = costOf(p.kind, 1); p.paid = 0; p.done = 0; p.x = p.hx; p.y = p.hy; if (p.grp) { p.chosen = 0; p.dw = 0; } }
   G.txt.push({ x: b.x, y: b.y - 50, s: NAMES[b.kind] + ' lost', c: '#ff8a7a', t: 2 });
 }
 function build(p) {
@@ -700,8 +722,13 @@ function update(dt) {
     // pads
     for (const p of G.P) {
       p.glow = Math.max(0, p.glow - dt * 2);
+      const on = Math.abs(p.x - h.x) < 26 && Math.abs(p.y - h.y) < 26;
+      if (!p.chosen) {
+        if (!on || h.down > 0) { p.dw = 0; continue; }
+        if (AUTO) { p.chosen = 1; } else { p.dw += dt; if (p.dw > .3) openPick(p); continue; }
+      }
       if (p.done || G.coins < .01) continue;
-      if (Math.abs(p.x - h.x) < 26 && Math.abs(p.y - h.y) < 26) {
+      if (on) {
         const amt = Math.min(G.coins, Math.max(20, p.cost * 1.3) * dt, p.cost - p.paid);
         G.coins -= amt; p.paid += amt; p.glow = 1; SFX.pay();
         if (p.paid >= p.cost - 1e-6) build(p);
@@ -978,7 +1005,7 @@ function drawPad(p) {
   cx.font = 'bold 18px -apple-system, sans-serif'; cx.lineWidth = 3; cx.strokeStyle = 'rgba(40,25,10,.8)';
   const n = '' + Math.ceil(p.cost - p.paid - 1e-6); cx.strokeText(n, 0, -4); cx.fillStyle = '#fff'; cx.fillText(n, 0, -4);
   cx.fillStyle = '#ffcf3a'; circ(cx, 0, 11, 4.6); cx.fillStyle = '#e0a51c'; circ(cx, 0, 11, 2.6);
-  cx.font = 'bold 8px -apple-system, sans-serif'; const lb = NAMES[p.kind] + (p.lv > 1 ? ' ' + p.lv : ''), lw = Math.max(52, cx.measureText(lb).width + 10);
+  cx.font = 'bold 8px -apple-system, sans-serif'; const lb = !p.chosen ? (p.grp === 'tower' ? 'PICK A TOWER' : 'PICK A BUILDING') : NAMES[p.kind] + (p.lv > 1 ? ' ' + p.lv : ''), lw = Math.max(52, cx.measureText(lb).width + 10);
   cx.fillStyle = 'rgba(30,20,10,.85)'; rr(cx, -lw / 2, -36, lw, 12, 4);
   cx.fillStyle = '#fff'; cx.fillText(lb, 0, -30);
 }
@@ -1270,7 +1297,7 @@ const BTN = { p: null };
 const inBtn = (b, x, y) => b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6;
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); if (AC && AC.state === 'suspended') AC.resume();
-  if (!G || G.over) return;
+  if (!G || G.over || G.pick) return;
   if (inBtn(BTN.p, e.clientX, e.clientY)) { pause(); return; }
   if (inp.id === -1) { inp.id = e.pointerId; inp.on = 1; inp.sx = e.clientX; inp.sy = e.clientY; inp.x = inp.y = 0; }
 });
@@ -1282,7 +1309,8 @@ cv.addEventListener('pointermove', e => {
 });
 const endPtr = e => { if (e.pointerId === inp.id) { inp.id = -1; inp.on = 0; inp.x = inp.y = 0; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
-addEventListener('keydown', e => { keys[e.code] = 1; if (e.code === 'Escape' || e.code === 'KeyP') { if (G && !G.over) G.paused ? resume() : pause(); } });
+addEventListener('keydown', e => { keys[e.code] = 1; if (G && G.pick) { if (e.code === 'Escape') closePick(); else if (/^Digit[1-6]$/.test(e.code)) { const b = $('pickList').children[+e.code[5] - 1]; if (b && !b.disabled) b.click(); } return; }
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (G && !G.over) G.paused ? resume() : pause(); } });
 addEventListener('keyup', e => { keys[e.code] = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over && !G.paused) pause(); });
 
@@ -1358,11 +1386,25 @@ $('enNext').onclick = () => { if (selL < SV.un) { selL++; renderMenu(); } };
 function play(L) { start(L); show(''); inp.id = -1; inp.on = 0; last = performance.now(); }
 const missHtml = (list) => list.map(m => '<div class="mis' + (m.ok ? ' ok' : '') + '"><span>' + (m.ok ? '✓ ' : '· ') + m.d + '</span><span>' + (m.v ? '+' + m.v : '') + '</span></div>').join('');
 function pause() {
-  if (!G || G.over) return; G.paused = 1;
+  if (!G || G.over || G.pick) return; G.paused = 1;
   $('pauseInfo').textContent = `${lvlName(G.L)}, ${G.sc.name}. Wave ${Math.max(1, G.wave + 1)} of ${G.c.waves}.`;
   $('pauseMiss').innerHTML = '<div class="grp">Missions</div>' + missHtml(G.miss.map(m => ({ d: m.d(G.L), ok: missOk(m) })));
   show('pause');
 }
+function openPick(p) {
+  G.pick = p; inp.id = -1; inp.on = 0; inp.x = inp.y = 0; for (const k in keys) keys[k] = 0;
+  $('pickTitle').textContent = p.grp === 'tower' ? 'Choose a tower for this square' : 'Choose a building for this square';
+  $('pickList').innerHTML = GROUPS[p.grp].map(k => {
+    const d = BD[k], own = !d.bp || SV.bp[k], c = costOf(k, 1);
+    const rate = d.rate.map((v, i) => '<span>' + RATE_N[i] + ' <i>' + dots(v) + '</i></span>').join('');
+    return '<button class="pk' + (k === p.kind ? ' sel' : '') + '" data-k="' + k + '"' + (own ? '' : ' disabled') + '><b>' + d.full.split(' · ')[0]
+      + '<em>' + (own ? c + ' gold' : 'Unlock in the Armoury') + '</em></b><div class="rate">' + rate + '</div><small>' + d.d + '</small></button>';
+  }).join('');
+  for (const b of $('pickList').children) b.onclick = () => choosePick(b.dataset.k);
+  $('pick').classList.add('on'); SFX.pay && SFX.pay();
+}
+function choosePick(k) { const p = G && G.pick; if (!p) return; p.kind = k; p.cost = costOf(k, 1); p.chosen = 1; closePick(); }
+function closePick() { if (!G || !G.pick) return; G.pick.chosen = 1; G.pick = null; $('pick').classList.remove('on'); last = performance.now(); }
 function resume() { if (!G) return; G.paused = 0; show(''); last = performance.now(); }
 function showOver() {
   const win = G.over === 1, ch = G.chest;
@@ -1389,13 +1431,14 @@ $('quitBtn').onclick = () => { G = null; renderMenu(); show('menu'); };
 $('nextBtn').onclick = () => { selL = G.L + 1; play(selL); };
 $('retryBtn').onclick = () => play(G.L);
 $('menuBtn').onclick = () => { if (G && G.over === 1) selL = Math.min(SV.un, G.L + 1); G = null; renderMenu(); show('menu'); };
+$('pickX').onclick = () => closePick();
 $('sndBtn').onclick = () => { SV.snd = SV.snd ? 0 : 1; save(); renderMenu(); };
 
 // ---------- loop ----------
 let last = performance.now();
 function frame(now) {
   let dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (G && !G.paused) { if (dt > .034) { update(dt / 2); update(dt / 2); } else update(dt); }
+  if (G && !G.paused && !G.pick) { if (dt > .034) { update(dt / 2); update(dt / 2); } else update(dt); }
   run3D(); draw();
   requestAnimationFrame(frame);
 }
