@@ -1227,6 +1227,57 @@ const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'st
 const peerOpts = () => { if (!PEERHOST) return { debug: 0, config: ICE }; const [h, p] = PEERHOST.split(':'); return { host: h, port: +p || 9000, path: '/', secure: false, debug: 0, config: ICE }; };
 let peerLib = null;
 function loadPeer() { return peerLib || (peerLib = new Promise((res, rej) => { if (window.Peer) return res(); const sc = document.createElement('script'); sc.src = 'lib/peerjs.min.js'; sc.onload = () => res(); sc.onerror = () => { peerLib = null; rej(new Error('lib')); }; document.head.appendChild(sc); })); }
+// Relay: when two phones cannot open a direct line (common on shared WiFi and mobile data),
+// messages go through a public MQTT broker over a secure WebSocket instead.
+const RELAYQ = new URLSearchParams(location.search).get('relay');
+const RELAYS = RELAYQ ? [RELAYQ] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const DIRECT = new URLSearchParams(location.search).get('direct') !== '0';
+const RTOPIC = code => 'pocketkd7/' + code + '/';
+function mqtt(url, id, will, onMsg, onDown) {
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const cat = (...a) => { const n = a.reduce((t, x) => t + x.length, 0), o = new Uint8Array(n); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+  const str = v => { const b = typeof v === 'string' ? enc.encode(v) : v; return cat([b.length >> 8, b.length & 255], b); };
+  const C = { up: false, subs: new Map(), pid: 1 };
+  let ws, buf = new Uint8Array(0), ping;
+  const send = (h, body) => { const len = []; let n = body.length; do { let d = n % 128; n = Math.floor(n / 128); if (n) d |= 128; len.push(d); } while (n); try { ws.send(cat([h], len, body)); } catch (e) {} };
+  C.sub = t => new Promise(r => { const i = C.pid++; C.subs.set(i, r); send(0x82, cat([i >> 8, i & 255], str(t), [0])); });
+  C.pub = (t, v) => { if (C.up) send(0x30, cat(str(t), enc.encode(v))); };
+  C.close = () => { if (C.closed) return; C.closed = true; clearInterval(ping); try { send(0xE0, []); ws.close(); } catch (e) {} };
+  return new Promise((res, rej) => {
+    let done = false;
+    const fail = () => { if (!done) { done = true; C.closed = true; try { ws.close(); } catch (e) {} rej(new Error('relay')); } };
+    const tm = setTimeout(fail, 7000);
+    try { ws = new WebSocket(url, 'mqtt'); } catch (e) { clearTimeout(tm); return fail(); }
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => send(0x10, cat(str('MQTT'), [4, 0x02 | (will ? 0x04 : 0), 0, 30], str(id), will ? str(will[0]) : [], will ? str(will[1]) : []));
+    ws.onerror = () => fail();
+    ws.onclose = () => { clearInterval(ping); const was = C.up; C.up = false; if (!done) { clearTimeout(tm); fail(); } else if (was && !C.closed) onDown(); };
+    ws.onmessage = e => {
+      buf = cat(buf, new Uint8Array(e.data));
+      for (;;) {
+        if (buf.length < 2) return;
+        let mul = 1, len = 0, i = 1, d;
+        do { if (i >= buf.length) return; d = buf[i++]; len += (d & 127) * mul; mul *= 128; } while (d & 128);
+        if (buf.length < i + len) return;
+        const h = buf[0], b = buf.subarray(i, i + len); buf = buf.slice(i + len);
+        const ty = h >> 4;
+        if (ty === 2) { clearTimeout(tm); if (b[1] === 0) { done = true; C.up = true; ping = setInterval(() => send(0xC0, []), 20000); res(C); } else fail(); }
+        else if (ty === 9) { const k = (b[0] << 8) | b[1], r = C.subs.get(k); if (r) { C.subs.delete(k); r(); } }
+        else if (ty === 3) { const tl = (b[0] << 8) | b[1], q = (h >> 1) & 3, off = 2 + tl + (q ? 2 : 0); try { onMsg(dec.decode(b.subarray(2, 2 + tl)), dec.decode(b.subarray(off))); } catch (x) { console.warn(x); } }
+      }
+    };
+  });
+}
+// A relay line that looks like a PeerJS data connection to the rest of the game
+function relayConn(sendFn) {
+  const h = {};
+  const c = { open: true, on: (e, f) => (h[e] = h[e] || []).push(f), _fire: (e, x) => (h[e] || []).forEach(f => f(x)) };
+  c.send = m => { if (c.open) sendFn({ t: 'd', d: m }); };
+  c.close = () => { if (!c.open) return; c.open = false; sendFn({ t: 'close' }); c._fire('close'); };
+  c._gone = () => { if (!c.open) return; c.open = false; c._fire('close'); };
+  return c;
+}
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 function pack() { return JSON.stringify(S, (key, v) => key === 'seen' ? v.map(a => a.join('')) : (key === 'terr' || key === 'ore') ? v.join('') : key[0] === '_' ? undefined : v); }
 function unpack(str) { const s = JSON.parse(str); s.seen = s.seen.map(a => Array.from(a, Number)); s.terr = Array.from(s.terr, Number); s.ore = Array.from(s.ore, Number); return s; }
 function setGame(s) {
@@ -1256,7 +1307,7 @@ function netHud(N) {
   $('pausedBar').style.display = N.pausedLeft != null && !S.over ? 'block' : 'none';
 }
 function leaveNet(msg) {
-  const N = NET; NET = null; if (N) { clearInterval(N.timer); try { N.peer.destroy(); } catch (e) {} }
+  const N = NET; NET = null; if (N) { clearInterval(N.timer); try { N.conn && N.conn.close(); } catch (e) {} try { N.peer && N.peer.destroy(); } catch (e) {} (N.relays || []).forEach(r => { try { r.close(); } catch (e) {} }); }
   $('pausedBar').style.display = 'none'; $('pauseBtn').style.display = 'none';
   if (msg !== undefined) { openMenu(); if (msg) { show('online'); onlineMsg(msg); } }
 }
@@ -1311,21 +1362,23 @@ function hostGame(opt) {
     if (saved) { ME = 0; setGame(unpack(saved.S)); N.started = true; N.pausedLeft = saved.left || ROUND_MS; }
     const open = () => {
       const peer = new Peer(PREFIX + N.code, peerOpts()); N.peer = peer;
-      peer.on('open', () => { N.opened = true; N.tries = 0; onlineMsg(''); if (!N.started || !document.body.classList.contains('play')) showLobby(); });
+      peer.on('open', () => { N.opened = true; N.tries = 0; N.ready1(); startRelays(); });
       peer.on('error', e => {
         if (NET !== N) return;
         if (e.type === 'unavailable-id') {
           try { peer.destroy(); } catch (x) {}
-          if (!N.opened) { N.code = newCode(); open(); }          // code clash on a brand new game: pick another
+          if (!N.opened && !N.relayState) { N.code = newCode(); open(); } // code clash on a brand new game: pick another
           else setTimeout(() => { if (NET === N) open(); }, 3000); // our own old link is still closing: wait, keep the same code
           return;
         }
         if (e.type === 'peer-unavailable') return;
-        if (!N.opened) { leaveNet(''); show('online'); onlineMsg('Could not reach the connection service (' + e.type + '). Check the internet and try again.'); return; }
+        if (!N.opened) { N.peerDead = e.type; N.failCheck(); startRelays(); return; }
         N.retry();
       });
       peer.on('disconnected', () => { if (NET === N) N.retry(); });
-      peer.on('connection', c => {
+      peer.on('connection', onConn);
+    };
+    const onConn = c => {
         c.on('data', m => {
           if (NET !== N || !m || typeof m !== 'object') return;
           if (m.t === 'hi') {
@@ -1355,8 +1408,35 @@ function hostGame(opt) {
           if (c._lob) { N.lobby = N.lobby.filter(p => p.conn !== c); if (!N.started) { all(lobbyMsg()); showLobby(); } }
           if (c._seat !== undefined && N.conns.get(c._seat) === c) { N.conns.delete(c._seat); N.ready = N.ready.filter(q => q !== c._seat); if (S && S.mp) toast(S.mp.seats[c._seat].name + ' left. The computer plays for them until they rejoin.'); }
         });
+    };
+    // lobby appears once either the connection service or a relay is ready
+    N.ready1 = () => { if (NET !== N) return; onlineMsg(''); if (!document.body.classList.contains('play')) showLobby(); N.shown = true; };
+    N.failCheck = () => { if (NET !== N || N.shown) return; if (N.peerDead && N.relayState === 3) { leaveNet(''); show('online'); onlineMsg('Could not reach the connection service (' + N.peerDead + '). Check the internet and try again.'); } };
+    N.relays = []; N.relayState = 0;
+    const rconns = new Map();
+    const startRelays = () => {
+      if (N.relayState) return; N.relayState = 1; let left = RELAYS.length;
+      RELAYS.forEach(url => {
+        const base = RTOPIC(N.code), me = 'h' + rid();
+        let cli = null, tries = 0;
+        const wrap = { close: () => { wrap.dead = true; cli && cli.close(); } }; N.relays.push(wrap);
+        const onMsg = (topic, v) => {
+          let m; try { m = JSON.parse(v); } catch (e) { return; }
+          const j = String(m.f || ''); if (!j || NET !== N) return; const key = url + '|' + j;
+          if (m.t === 'open') {
+            const old = rconns.get(key); if (old) old._gone();
+            const to = base + 'c/' + j, c = relayConn(x => cli && cli.pub(to, JSON.stringify(x)));
+            rconns.set(key, c); onConn(c); cli.pub(to, JSON.stringify({ t: 'ok' }));
+          } else if (m.t === 'd') { const c = rconns.get(key); if (c && c.open) c._fire('data', m.d); }
+          else if (m.t === 'close') { const c = rconns.get(key); if (c) { rconns.delete(key); c._gone(); } }
+        };
+        const go = first => mqtt(url, me, [base + 'x', JSON.stringify({ t: 'close' })], onMsg, () => { if (NET === N && !wrap.dead) setTimeout(() => go(false), Math.min(8000, 1000 * ++tries)); })
+          .then(c => { if (NET !== N || wrap.dead) { c.close(); return; } cli = c; tries = 0; return c.sub(base + 'h').then(() => { if (first) { left--; N.relayState = 2; N.ready1(); } }); })
+          .catch(() => { if (NET !== N || wrap.dead) return; if (first) { if (--left === 0 && N.relayState !== 2) { N.relayState = 3; N.failCheck(); } } else setTimeout(() => go(false), Math.min(8000, 1000 * ++tries)); });
+        go(true);
       });
     };
+    setTimeout(() => { if (NET === N && !N.opened) startRelays(); }, 8000);
     N.retry = () => {
       if (NET !== N || N.retrying) return; N.retrying = true;
       const p = N.peer, wait = Math.min(8000, 1000 * (1 + (N.tries = (N.tries || 0) + 1)));
@@ -1381,35 +1461,25 @@ function joinGame(code) {
     N.away = k => N.awayL.includes(k);
     N.paused = () => N.pausedLeft != null;
     N.store = () => {}; N.finished = () => {}; N.hud = () => netHud(N);
-    const peer = new Peer(PREFIX + 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), peerOpts()); N.peer = peer; NET = N;
-    let gone = false;
+    let gone = false, stage = 1, found = false, ice = '', t0 = Date.now(), watch = 0;
     const lost = why => { if (gone || NET !== N) return; gone = true; clearInterval(watch); leaveNet(why); };
-    let stage = 1, linked = false, ice = '';
-    const t0 = Date.now();
-    onlineMsg('Step 1 of 3: reaching the connection service');
-    const watch = setInterval(() => {
-      if (NET !== N || linked) { clearInterval(watch); return; }
-      const pc = N.conn && N.conn.peerConnection; if (pc) ice = pc.iceConnectionState;
-      if (stage === 3 && ice) onlineMsg('Step 3 of 3: linking the two devices (' + ice + ')');
-      const late = Date.now() - t0;
-      if (ice === 'failed' || late > 25000) {
-        lost(stage === 1 ? 'Could not reach the connection service (step 1). Check the internet on this device and try again.'
-          : stage === 2 ? 'The connection service could not find game ' + code + ' (step 2). Check the game master still has the lobby open, then try again.'
-          : 'Found the game but could not link the two devices (step 3, ' + (ice || 'no answer') + '). Try again. If it keeps happening, the Wi-Fi may block devices talking to each other: turn Wi-Fi off on both devices and use mobile data.');
-      }
-    }, 500);
-    peer.on('error', e => { if (NET !== N) return; lost(e.type === 'peer-unavailable' ? 'No game found with code ' + code + '. Check the code, and that the game master still has the lobby open on screen.' : 'Could not reach the connection service (' + e.type + '). Check the internet and try again.'); });
-    peer.on('open', () => {
-      stage = 2; onlineMsg('Step 2 of 3: looking for game ' + code);
-      const c = peer.connect(PREFIX + code, { reliable: true }); N.conn = c;
-      setTimeout(() => { if (stage === 2 && NET === N) { stage = 3; onlineMsg('Step 3 of 3: linking the two devices'); } }, 1500);
+    // wire a line (direct or relay) into the game
+    const wire = c => {
+      N.conn = c;
       N.send = a => { if (N.pausedLeft != null) { toast('The game is paused'); return; } c.send({ t: 'act', a }); };
       N.readyToggle = () => c.send({ t: 'ready' });
-      c.on('open', () => { linked = true; clearInterval(watch); c.send({ t: 'hi', name: nameOf() }); onlineMsg(''); });
-      const buf = new Map(); let next = 1;
+      c.on('open', () => { if (N.conn !== c) return; N.linked = true; clearInterval(watch); c.send({ t: 'hi', name: nameOf() }); onlineMsg(''); });
+      const buf = new Map(); let next = 1, gap = 0;
+      const drain = () => { while (buf.has(next)) { const x = buf.get(next); buf.delete(next); next++; try { handle(x); } catch (e) { console.warn(e); } } };
       c.on('data', m => {
-        if (NET !== N || !m || typeof m !== 'object') return;
-        if (m.q) { buf.set(m.q, m); while (buf.has(next)) { const x = buf.get(next); buf.delete(next); next++; try { handle(x); } catch (e) { console.warn(e); } } return; }
+        if (NET !== N || N.conn !== c || !m || typeof m !== 'object') return;
+        if (m.q) {
+          if (m.q < next) return;
+          buf.set(m.q, m); drain();
+          // a message went missing: skip ahead after a moment and ask for a full copy of the game
+          if (buf.size && !gap) gap = setTimeout(() => { gap = 0; if (!buf.size || NET !== N) return; next = Math.min(...buf.keys()); drain(); try { c.send({ t: 'sync' }); } catch (e) {} }, 2500);
+          return;
+        }
         handle(m);
       });
       const handle = m => {
@@ -1428,11 +1498,58 @@ function joinGame(code) {
         else if (m.t === 'clock') { clockIn(m); N.hud(); select(sel); }
         else if (m.t === 'bye') lost(m.why);
       };
-      c.on('close', () => lost('Lost the connection to the game master. Rejoin with the same code to carry on.'));
+      c.on('close', () => { if (N.conn === c) lost('Lost the connection to the game master. Rejoin with the same code to carry on.'); });
+    };
+    // plan B: the relay
+    let relayTried = false;
+    const viaRelay = () => {
+      if (relayTried || NET !== N || N.linked) return; relayTried = true; clearInterval(watch);
+      const dc = N.conn; N.conn = null; try { dc && dc.close(); } catch (e) {} try { N.peer && N.peer.destroy(); } catch (e) {}
+      onlineMsg('Step 3 of 3: trying another route to game ' + code);
+      let reached = false;
+      const base = RTOPIC(code), me = rid();
+      const tryOne = i => {
+        if (NET !== N) return;
+        if (i >= RELAYS.length) return lost(reached ? 'No game found with code ' + code + '. Check the code, and that the game master still has the lobby open on screen.' : 'Could not link the two devices. The direct link was blocked and the relay could not be reached. Check both devices have internet, then try again.');
+        let c = null, ok = false, moved = false;
+        const next = () => { if (moved) return; moved = true; clearTimeout(wait); try { cli && cli.close(); } catch (e) {} tryOne(i + 1); };
+        const send = x => cli && cli.pub(base + 'h', JSON.stringify({ ...x, f: me }));
+        let cli = null;
+        mqtt(RELAYS[i], 'j' + me, [base + 'h', JSON.stringify({ f: me, t: 'close' })], (topic, v) => {
+          let m; try { m = JSON.parse(v); } catch (e) { return; }
+          if (topic === base + 'x' || m.t === 'close') { if (c) c._gone(); return; }
+          if (m.t === 'ok' && !ok && !moved) { ok = true; clearTimeout(wait); c = relayConn(send); N.relays = [cli]; wire(c); c._fire('open'); return; }
+          if (m.t === 'd' && c && c.open) c._fire('data', m.d);
+        }, () => { if (c) c._gone(); }).then(k => {
+          cli = k; if (NET !== N || moved) return k.close();
+          return k.sub(base + 'c/' + me).then(() => k.sub(base + 'x')).then(() => { reached = true; send({ t: 'open' }); });
+        }).catch(() => next());
+        const wait = setTimeout(() => { if (!ok && NET === N) next(); }, 6000);
+      };
+      tryOne(0);
+    };
+    const startDirect = () => {
+    const peer = new Peer(PREFIX + 'j' + rid(), peerOpts()); N.peer = peer;
+    onlineMsg('Step 1 of 3: reaching the connection service');
+    watch = setInterval(() => {
+      if (NET !== N || N.linked || relayTried) { clearInterval(watch); return; }
+      const pc = N.conn && N.conn.peerConnection; if (pc) ice = pc.iceConnectionState;
+      if (stage === 3 && ice) onlineMsg('Step 3 of 3: linking the two devices (' + ice + ')');
+      if (['failed', 'disconnected', 'closed'].includes(ice) || Date.now() - t0 > (stage === 3 ? 14000 : 10000)) viaRelay();
+    }, 500);
+    peer.on('error', e => { if (NET !== N || relayTried) return; viaRelay(); });
+    peer.on('open', () => {
+      if (relayTried) return;
+      stage = 2; onlineMsg('Step 2 of 3: looking for game ' + code);
+      const c = peer.connect(PREFIX + code, { reliable: true }); wire(c);
+      c.on('open', () => { found = true; });
+      setTimeout(() => { if (stage === 2 && NET === N && !relayTried && !N.linked) { stage = 3; found = true; onlineMsg('Step 3 of 3: linking the two devices'); } }, 1500);
     });
+    };
     const clockIn = m => { N.ready = m.ready || []; if (m.paused) N.pausedLeft = m.left; else { N.pausedLeft = null; N.ends = Date.now() + m.left; } };
     N.timer = setInterval(() => { if (NET === N && S && S.mp && document.body.classList.contains('play')) N.hud(); }, 250);
     $('lbLeave').onclick = () => lost('');
+    NET = N; if (DIRECT) startDirect(); else viaRelay();
   }).catch(() => onlineMsg('Could not load the online part of the game. Open the console once with internet and try again.'));
 }
 function onlineGate() {
