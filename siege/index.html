@@ -62,6 +62,7 @@
   .rate i { font-style: normal; color: #ffd166; letter-spacing: .5px; font-size: 10px; }
   .gold { font-size: 12px; color: #ffd166; opacity: .9; white-space: nowrap; }
   .chest { color: #ffd166; font-weight: 800; }
+  .unl { font-size: 16px; line-height: 1.4; font-weight: 700; }
   .stars { font-size: 40px; color: #ffd166; letter-spacing: 6px; margin: 6px 0 10px; }
 </style>
 </head>
@@ -107,6 +108,7 @@
   <div class="stars" id="overStars"></div>
   <div class="sub" id="overInfo"></div>
   <div class="card" id="overChest" style="max-width:420px;background:rgba(10,14,30,.72)"></div>
+  <div class="card" id="overUnlock" style="max-width:420px;background:rgba(201,138,23,.22);border:2px solid #ffd166;display:none"></div>
   <button class="big" id="nextBtn">Next battle</button>
   <button class="big ghost" id="retryBtn">Play again</button>
   <button class="big ghost" id="menuBtn">Menu</button>
@@ -1371,6 +1373,13 @@ function showOver() {
     + '<div class="mis"><span>Gold carried home</span><span>+' + ch.carry + '</span></div>'
     + (ch.first ? '<div class="mis"><span>First win bonus</span><span>+' + ch.first + '</span></div>' : '')
     + '<div class="mis" style="font-weight:800;color:#ffd166"><span>War chest now</span><span>' + SV.ch + '</span></div>';
+  // anything this battle's earnings just made affordable in the Armoury
+  const before = SV.ch - ch.carry - ch.pay - ch.first, fresh = [];
+  for (const k in BD) { const d = BD[k]; if (d.bp && !SV.bp[k] && d.bp > before && d.bp <= SV.ch) fresh.push(d.full.split(' · ')[0]); }
+  const en = ENG[SV.eng || 0]; if (en && en.cost > before && en.cost <= SV.ch) fresh.push('building level ' + en.lv);
+  $('overUnlock').style.display = fresh.length ? '' : 'none';
+  if (fresh.length) $('overUnlock').innerHTML = '<div class="grp">New in the Armoury</div><div class="unl">You can now unlock the ' + fresh.join(fresh.length > 2 ? ', the ' : ' and the ').replace(/, the ([^,]*)$/, ' and the $1') + '.</div><button class="big" id="armBtn" style="margin:10px 0 0">Open the Armoury</button>';
+  if (fresh.length) $('armBtn').onclick = () => { selL = Math.min(SV.un, G.L + 1); G = null; renderMenu(); show('menu'); setTimeout(() => $('armoury').parentElement.scrollIntoView({ behavior: 'smooth' }), 60); };
   $('nextBtn').style.display = win ? '' : 'none'; $('nextBtn').textContent = 'Next: ' + lvlName(G.L + 1);
   show('over');
 }
