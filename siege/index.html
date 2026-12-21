@@ -357,7 +357,7 @@ function mirror(c) { const m = document.createElement('canvas'); m.width = c.wid
 function queue3D() {
   if (!S3D) return; B3 = {}; P3 = {}; JOBS = [];
   const s = Z * DPR;
-  const unitJob = k => () => { const kk = UT[k].k; for (const fr of [0, 1, 2, 3]) { const c = S3D.unit(k, fr, kk, s), w = c.width / DPR, h = c.height / DPR; SPR[k][fr] = [{ c, w, h, ox: w / 2, oy: 37 * kk * Z }, { c: mirror(c), w, h, ox: w / 2, oy: 37 * kk * Z }]; } };
+  const unitJob = k => () => { const kk = UT[k].k; for (const fr of [0, 1, 2, 3]) { const c = S3D.unit(k, fr, kk, s), w = c.width / DPR, h = c.height / DPR; SPR[k][fr] = [{ c, w, h, ox: w / 2, oy: 44 * kk * Z }, { c: mirror(c), w, h, ox: w / 2, oy: 44 * kk * Z }]; } };
   const bJob = (k, lv) => () => { B3[k + lv] = S3D.bld(k, lv, s); };
   for (const k of ['hero', 'grunt', 'ally']) JOBS.push(unitJob(k));
   JOBS.push(bJob('castle', 1));
