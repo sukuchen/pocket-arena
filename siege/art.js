@@ -1,4 +1,4 @@
-// Loads siege/art.bin: building and scenery models from Quaternius's
+// Loads siege/art.bin: tree and rock models from Quaternius's
 // "Ultimate Fantasy RTS" pack (CC0, quaternius.com), packed as flat shaded meshes.
 import * as THREE from '../kingdom/lib/three.module.min.js';
 

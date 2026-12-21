@@ -240,7 +240,9 @@ export function create() {
   }
   // ---------- artist made models (Quaternius, CC0) where the pack has a match ----------
   const ART = {}, TOP = {};
-  const ARTN = { castle: 'Wonder_L', archer: 'WatchTower_L', barracks: 'Barracks_L', range: 'Archery_L', shrine: 'TownCenter_L', hall: 'TowerHouse', mine: 'Mine' };
+  // buildings keep their hand made look; to try the pack's versions again, map them here,
+  // e.g. castle: 'Wonder_L', archer: 'WatchTower_L', barracks: 'Barracks_L', range: 'Archery_L', shrine: 'TownCenter_L', hall: 'TowerHouse', mine: 'Mine'
+  const ARTN = {};
   const FIT = { castle: 5.6, archer: 2.7, barracks: 3.7, range: 3.9, hall: 3.7, mine: 2.9, shrine: 3.1 }; // widest level, metres across
   const ext = m => Math.max(m.hi[0] - m.lo[0], m.hi[2] - m.lo[2]);
   const artName = (k, lv) => ARTN[k] && (ARTN[k].endsWith('_L') ? ARTN[k] + (k === 'castle' ? (lv < 3 ? 2 : 3) : Math.min(3, lv)) : ARTN[k]);
