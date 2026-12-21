@@ -379,18 +379,57 @@ function make2D(k) {
     SPR[k][fr] = [{ c, w: W2, h: H2, ox, oy }, { c: mirror(c), w: W2, h: H2, ox: W2 - ox, oy }];
   }
 }
+// hand painted buildings: 5 levels per sheet, [x, y, w, h, anchorX, anchorY] in atlas px, 3 px per game unit
+const BA = {
+  castle: { fr: [[0,0,251,268,125.6,217.7],[255,0,326,262,163.2,197.1],[585,0,483,356,241.5,259.4],[1072,0,510,470,254.9,368.0],[1586,0,510,541,254.9,439.4]] },
+  archer: { z: 1.2, fr: [[0,0,148,209,74.1,179.3],[152,0,150,275,74.9,244.6],[306,0,157,325,78.7,293.9],[467,0,134,322,66.8,295.4],[605,0,161,359,80.5,327.2]] },
+  cannon: { z: 1.4, fr: [[0,0,137,91,68.4,64.1],[141,0,143,106,71.4,77.2],[288,0,169,133,84.4,99.3],[461,0,201,152,100.7,111.9],[666,0,233,178,116.5,131.3]] },
+  barracks: { z: 1.2, fr: [[0,0,297,211,148.5,151.7],[301,0,267,227,133.5,173.6],[572,0,306,252,152.9,191.1],[882,0,326,247,163.2,181.7],[1212,0,330,310,164.9,244.5]] },
+  mine: { z: 1.3, fr: [[0,0,174,137,87.2,102.0],[178,0,194,161,97.2,121.9],[376,0,208,175,104.1,133.1],[588,0,219,193,109.5,148.9],[811,0,222,205,111.1,161.0]] },
+  range: { z: 1.2, fr: [[0,0,245,174,122.3,125.5],[249,0,268,245,134.2,190.8],[521,0,281,273,140.5,216.8],[806,0,267,294,133.7,240.1],[1077,0,287,362,143.6,304.5]] },
+  hall: { z: 1.2, fr: [[0,0,177,153,88.4,117.6],[181,0,204,200,102.2,159.1],[389,0,258,226,128.9,174.1],[651,0,257,301,128.5,250.1],[912,0,274,388,137.1,332.7]] },
+  guild: { z: 1.2, fr: [[0,0,107,141,53.3,119.8],[111,0,152,202,75.8,171.3],[267,0,108,310,54.2,288.3],[379,0,197,402,98.3,362.2],[580,0,228,402,114.2,356.2]] },
+  frost: { z: 1.2, fr: [[0,0,84,206,42.2,188.8],[88,0,90,236,44.9,218.3],[182,0,79,257,39.5,240.9],[265,0,111,296,55.6,273.5],[380,0,137,374,68.7,346.4]] },
+  shrine: { z: 1.25, fr: [[0,0,166,203,83.1,169.9],[170,0,147,223,73.7,193.8],[321,0,156,250,78.0,219.2],[481,0,199,271,99.7,231.3],[684,0,211,330,105.6,287.5]] },
+  camp: { z: 1.2, fr: [[0,0,285,214,142.3,111.5],[289,0,300,240,149.9,119.9],[593,0,303,251,151.7,129.2],[900,0,298,232,149.0,101.1],[1202,0,300,253,149.9,127.8]] },
+  spikes: { z: 1.1, fr: [[0,0,113,90,56.5,53.7],[117,0,166,121,83.2,67.7],[287,0,185,121,92.4,64.6],[476,0,229,137,114.5,70.5],[709,0,240,155,119.9,74.9]] },
+  rubble: { fr: [[0,0,124,55,62.2,29.5],[128,0,149,85,74.6,47.1],[281,0,183,105,91.6,58.0],[468,0,222,139,110.9,76.4],[694,0,249,164,124.3,86.9]] } };
+for (const k in BA) { const A = BA[k]; A.img = new Image(); A.img.onload = () => { A.ok = 1; }; A.img.src = 'b_' + k + '.webp'; }
+const BTOP = {};
+function bImg(k, fr, mir) {
+  const A = BA[k], [x, y, w, h, ax, ay] = A.fr[fr], g = (A.z || 1) / 3;
+  if (mir) { cx.save(); cx.scale(-1, 1); }
+  cx.drawImage(A.img, x, y, w, h, -ax * g, -ay * g, w * g, h * g);
+  if (mir) cx.restore();
+  return [ay * g, w * g];
+}
+function draw2B(b) {
+  const k = b.kind, A = BA[k]; if (!A || !A.ok) return false;
+  const lv = Math.min(5, b.lv), fr = k === 'camp' ? Math.abs(Math.round(b.x * 7 + b.y * 13)) % 5 : lv - 1, rec = k === 'cannon' && b.fire > 0 ? -3 : 0;
+  at(b.x + Math.cos(b.ang || 0) * rec, b.y + Math.sin(b.ang || 0) * rec * .6);
+  const w0 = A.fr[fr][2] * (A.z || 1) / 3; cx.fillStyle = 'rgba(0,0,0,.2)'; ell(cx, 0, 0, w0 * .44, w0 * .17);
+  const [top, wid] = bImg(k, fr, k === 'cannon' && Math.cos(b.ang || 0) < 0);
+  if (b.lv > 1 && k !== 'castle') { scr(); cx.fillStyle = '#ffcc33'; cx.font = '800 ' + Math.round(10 * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillText('★'.repeat(b.lv - 1), sx(b.x), sy(b.y) + 14 * Z); at(b.x, b.y); }
+  if (b.hit > 0) { cx.fillStyle = 'rgba(255,80,60,.28)'; ell(cx, 0, -top * .45, wid * .4, top * .5); }
+  if (k === 'castle') { scr(); hpBar(sx(b.x), sy(b.y) - (top + 8) * Z, 80 * Z, b.hp / b.max, b.hp / b.max > .4 ? '#6be06b' : '#ff6b5a'); }
+  else if (b.hp < b.max) { scr(); hpBar(sx(b.x), sy(b.y) - (top + 6) * Z, 34 * Z, b.hp / b.max, b.camp ? '#ff6b5a' : '#6be06b'); }
+  return true;
+}
+function drawRuin(r) {
+  if (!BA.rubble.ok) return; at(r.x, r.y); cx.globalAlpha = Math.min(1, r.t * 3); bImg('rubble', r.fr, r.x < 0); cx.globalAlpha = 1;
+}
 function queue3D() {
   if (!S3D) return; B3 = {}; P3 = {}; JOBS = [];
   const s = Z * DPR;
   const unitJob = k => () => { if (A2[k] && A2[k].ok) return make2D(k); const kk = UT[k].k; for (const fr of [0, 1, 2, 3]) { const c = S3D.unit(k, fr, kk, s), w = c.width / DPR, h = c.height / DPR; SPR[k][fr] = [{ c, w, h, ox: w / 2, oy: 44 * kk * Z }, { c: mirror(c), w, h, ox: w / 2, oy: 44 * kk * Z }]; } };
-  const bJob = (k, lv) => () => { B3[k + lv] = S3D.bld(k, lv, s); };
+  const bJob = (k, lv) => () => { if (!BA[k]) B3[k + lv] = S3D.bld(k, lv, s); };
   for (const k of ['hero', 'grunt', 'ally']) JOBS.push(unitJob(k));
   JOBS.push(bJob('castle', 1));
   for (const k of ['runner', 'shield', 'brute', 'bow', 'mage', 'knight', 'shaman', 'rarcher', 'boss']) JOBS.push(unitJob(k));
   for (const lv of [1, 2, 3]) for (const k of ['archer', 'barracks', 'mine', 'range', 'guild', 'hall', 'frost', 'shrine']) JOBS.push(bJob(k, lv));
   JOBS.push(bJob('camp', 1));
   for (const lv of [4, 5]) for (const k of ['archer', 'barracks', 'mine', 'range', 'guild', 'hall', 'frost', 'shrine']) JOBS.push(bJob(k, lv));
-  for (const lv of [1, 2, 3, 4, 5]) for (let d = 0; d < 16; d++) JOBS.push(() => { const a = d / 16 * TAU; B3['cannon' + lv + '_' + d] = S3D.bld('cannon', lv, s, Math.atan2(Math.cos(a), Math.sin(a))); });
+  for (const lv of [1, 2, 3, 4, 5]) for (let d = 0; d < 16; d++) JOBS.push(() => { if (BA.cannon) return; const a = d / 16 * TAU; B3['cannon' + lv + '_' + d] = S3D.bld('cannon', lv, s, Math.atan2(Math.cos(a), Math.sin(a))); });
   JOBS.push(bJob('castle', 2), bJob('castle', 3), bJob('castle', 4), bJob('castle', 5));
   if (G) queueProps(G.sc.deco);
 }
@@ -513,7 +552,7 @@ function start(L) {
   G = { L, c, sc: c.scene, t: 0, coins: 20 + 4 * Math.min(L, 40) + 12 * pk.gold, U: [], B: [], P: [], coinsL: [], proj: [], fx: [], txt: [], camps: [],
     wave: -1, waveT: 15, queue: [], qi: 0, state: 'prep', over: 0, overT: 0, gaps: [], deco: [], stakes: [], dirs: [], warnT: 0,
     ne: 0, na: 0, kills: 0, built: 0, respT: 0, paused: 0, mineT: 0, wsize: 0,
-    lostB: 0, heroFell: 0, heroKills: 0, maxArmy: 0, miss: missionsFor(L), told: {}, campsMade: 0, bossT: 0 };
+    lostB: 0, ruins: [], heroFell: 0, heroKills: 0, maxArmy: 0, miss: missionsFor(L), told: {}, campsMade: 0, bossT: 0 };
   const off = Math.random() * TAU;
   for (let i = 0; i < c.gaps; i++) G.gaps.push(wrap(off + i * TAU / c.gaps + rnd(-.18, .18)));
   G.castle = addB('castle', 0, 0, 1);
@@ -637,7 +676,7 @@ function destroyB(b) {
   for (let i = 0; i < 20; i++) G.fx.push({ p: 1, x: b.x, y: b.y, z: 15, vx: rnd(-90, 90), vy: rnd(-90, 90), vz: rnd(60, 160), t: rnd(.5, 1), c: i % 2 ? '#7a5a3a' : '#9aa3ad', s: rnd(2, 4) });
   G.fx.push({ boom: 1, x: b.x, y: b.y, t: .5, T: .5, r: 50 }); SFX.boom(); cam.shake = .3;
   if (b.kind === 'castle') { finish(false); return; }
-  G.lostB++;
+  G.lostB++; G.ruins.push({ x: b.x, y: b.y, t: 0, fr: Math.max(0, Math.min(4, Math.round(((BA[b.kind] ? BA[b.kind].fr[Math.min(5, b.lv) - 1][2] * (BA[b.kind].z || 1) / 3 : 60) - 40) / 15))) });
   G.B.splice(G.B.indexOf(b), 1);
   const p = b.pad; if (p) { p.b = null; p.lv = 1; p.cost = costOf(p.kind, 1); p.paid = 0; p.done = 0; p.x = p.hx; p.y = p.hy; if (p.grp) { p.chosen = 0; p.dw = 0; } }
   G.txt.push({ x: b.x, y: b.y - 50, s: NAMES[b.kind] + ' lost', c: '#ff8a7a', t: 2 });
@@ -645,7 +684,7 @@ function destroyB(b) {
 function build(p) {
   const c = G.castle;
   if (p.kind === 'wall') { c.lv++; c.max += 120; c.hp = Math.min(c.max, c.hp + 120); }
-  else if (!p.b) { p.b = addB(p.kind, p.hx, p.hy, 1); p.b.pad = p; if (BD[p.kind].troop) p.b.cd = .5; }
+  else if (!p.b) { G.ruins = G.ruins.filter(r => Math.hypot(r.x - p.hx, r.y - p.hy) > 30); p.b = addB(p.kind, p.hx, p.hy, 1); p.b.pad = p; if (BD[p.kind].troop) p.b.cd = .5; }
   else { const b = p.b; b.lv++; b.max = BD[b.kind].hp * (1 + .5 * (b.lv - 1)) * (1 + .15 * SV.pk.masonry); b.hp = b.max; }
   const where = p.b || c;
   G.txt.push({ x: where.x, y: where.y - 60, s: NAMES[p.kind] + (p.lv > 1 ? ' level ' + p.lv : ' built'), c: '#ffe27a', t: 1.8 });
@@ -689,7 +728,7 @@ function botInput(h) {
 function shoot(u, k, dmg, z0, T, rad) { const t = u.tg; G.proj.push({ k, foe: u.side, src: u, x0: u.x, y0: u.y, z0, x1: t.x, y1: t.y, tg: t, t: 0, T, dmg, rad }); }
 function update(dt) {
   if (!G || G.over && G.overT > 3) return;
-  G.t += dt; if (G.over) G.overT += dt;
+  G.t += dt; if (G.over) G.overT += dt; for (const r of G.ruins) r.t += dt;
   const U = G.U, h = G.hero;
   // waves
   if (!G.over) {
@@ -1010,6 +1049,7 @@ function drawGround() {
     else { cx.fillStyle = ['#ffd84a', '#ff7aa8', '#ffffff'][Math.floor(d.k * 30) % 3]; circ(cx, 0, -1, 1.6); }
   }
   // spike traps lie flat on the ground
+  for (const r of G.ruins) if (onScreen(r.x, r.y, 60)) drawRuin(r);
   for (const b of G.B) if (b.flat && onScreen(b.x, b.y, 60)) drawSpikes(b);
   // pads
   for (const p of G.P) { if (p.done || !onScreen(p.x, p.y, 60)) continue; drawPad(p); }
@@ -1134,6 +1174,7 @@ function drawMine(b) {
   if (b.hp < b.max) { scr(); hpBar(sx(b.x), sy(b.y) - 40 * Z, 30 * Z, b.hp / b.max, '#6be06b'); }
 }
 function drawSpikes(b) {
+  if (BA.spikes.ok) { at(b.x, b.y); bImg('spikes', Math.min(5, b.lv) - 1); return; }
   at(b.x, b.y); const r = 24 + 3 * b.lv;
   cx.fillStyle = 'rgba(60,40,20,.28)'; ell(cx, 0, 0, r, r * .62);
   cx.fillStyle = '#8b9099';
@@ -1194,7 +1235,7 @@ function draw() {
   for (const o of DL) {
     if (o.st) { drawStake(o); continue; }
     if (o.prop) { drawProp(o); continue; }
-    if (o.kind && draw3B(o)) continue;
+    if (o.kind && (draw2B(o) || draw3B(o))) continue;
     if (o.kind) { DRAW2[o.kind](o); continue; }
     if (o.tk === 'ram') { drawRam(o); continue; }
     if (o.tk === 'bat') { drawBat(o); continue; }
