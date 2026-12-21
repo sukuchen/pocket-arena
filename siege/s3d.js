@@ -47,100 +47,152 @@ export function create() {
     return c;
   }
 
-  // ---------- soldiers: a chunky figure about 1.5 m tall, facing +z ----------
+  // ---------- soldiers: anime style, a big head with large shining eyes on a slim body, facing +z ----------
   // frames: 0 standing, 1 mid stride, 2 attacking, 3 fallen
+  const UP = new THREE.Vector3(0, 1, 0), BC = new Map(), basic = c => { let m = BC.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); BC.set(c, m); } return m; };
+  const SKINA = '#ffdcc4';
   function figure(o, frame) {
     const g = new THREE.Group(), body = mat(o.body, o.metal ? 0.4 : 0.7, o.metal || 0), dark = mat(o.dark, 0.75), stride = frame === 1 ? 0.5 : frame === 2 ? 0.35 : 0;
+    const skin = mat(o.skin || SKINA, 0.65);
     if (frame === 2) { o = Object.assign({}, o, { armR: o.atkR ?? (o.armR ?? -0.2) - 0.75, armL: o.atkL ?? o.armL }); g.rotation.x = 0.14; }
-    for (const s of [-1, 1]) { const leg = limb(g, 0.28, 0.1, dark, 0.13 * s, 0.42, 0, stride * s, 0); add(leg, box(0.17, 0.13, 0.26), mat('#3a2a1e', 0.8), 0, -0.4, 0.04); }
-    add(g, cap(0.27, 0.3), body, 0, 0.78, 0, 0, 0, 0, [1, 1, 0.86]);
-    add(g, new THREE.TorusGeometry(0.25, 0.045, 8, 20), mat('#4a3020', 0.8), 0, 0.6, 0, Math.PI / 2);
-    for (const s of [-1, 1]) add(g, sph(0.13), o.pad ? mat(o.pad, 0.45, 0.6) : body, 0.28 * s, 1.0, 0);
-    const armR = limb(g, 0.34, 0.08, o.bareArms ? SKIN() : body, -0.33, 1.0, 0, o.armR ?? -0.2 - stride * 0.4, -0.15);
-    const armL = limb(g, 0.34, 0.08, o.bareArms ? SKIN() : body, 0.33, 1.0, 0, o.armL ?? 0.15 + stride * 0.4, 0.15);
-    add(armR, sph(0.075), SKIN(), 0, -0.44, 0); add(armL, sph(0.075), SKIN(), 0, -0.44, 0);
-    const head = new THREE.Group(); head.position.set(0, 1.34, 0.03); head.scale.setScalar(1.2); g.add(head);
-    add(head, sph(0.21, 18, 14), o.skin ? mat(o.skin, 0.7) : SKIN());
+    for (const s of [-1, 1]) { const leg = limb(g, 0.26, 0.072, dark, 0.1 * s, 0.46, 0, stride * s, 0); add(leg, box(0.14, 0.15, 0.22), mat(o.boot || '#3a2a1e', 0.75), 0, -0.36, 0.03); }
+    add(g, cap(0.19, 0.24), body, 0, 0.84, 0, 0, 0, 0, [1, 1, 0.82]);
+    add(g, cyl(0.19, 0.27, 0.24, 14), body, 0, 0.58, 0, 0, 0, 0, [1, 1, 0.85]);
+    add(g, new THREE.TorusGeometry(0.19, 0.035, 8, 20), mat(o.belt || '#4a3020', 0.7), 0, 0.68, 0, Math.PI / 2, 0, 0, [1, 0.82, 1]);
+    add(g, cyl(0.06, 0.07, 0.12, 8), skin, 0, 1.12, 0.01);
+    if (o.collar) add(g, new THREE.TorusGeometry(0.13, 0.05, 8, 18), mat(o.collar, 0.7), 0, 1.08, 0, Math.PI / 2 - 0.15);
+    for (const s of [-1, 1]) add(g, sph(o.pad ? 0.1 : 0.075), o.pad ? mat(o.pad, 0.4, 0.6) : body, 0.22 * s, 1.03, 0);
+    const armR = limb(g, 0.32, 0.058, o.bareArms ? skin : body, -0.26, 1.02, 0, o.armR ?? -0.2 - stride * 0.4, -0.15);
+    const armL = limb(g, 0.32, 0.058, o.bareArms ? skin : body, 0.26, 1.02, 0, o.armL ?? 0.15 + stride * 0.4, 0.15);
+    add(armR, sph(0.062), o.glove ? mat(o.glove, 0.7) : skin, 0, -0.42, 0); add(armL, sph(0.062), o.glove ? mat(o.glove, 0.7) : skin, 0, -0.42, 0);
+    const head = new THREE.Group(); head.position.set(0, 1.4, 0.02); head.scale.setScalar(1.5); head.rotation.x = -0.22; g.add(head);
+    add(head, sph(0.21, 22, 16), skin, 0, 0, 0, 0, 0, 0, [1, 0.97, 0.96]);
+    add(head, sph(0.12, 14, 10), skin, 0, -0.08, 0.05, 0, 0, 0, [1.05, 0.9, 1]); // the soft pointed chin
     face(head, o.face || 'calm', frame === 3, o);
-    if (o.helm) { add(head, sph(0.235, 18, 10, 0, 6.283, 0, 1.12), mat(o.helm, 0.4, o.helmMetal ?? 0.5), 0, 0.03, 0); add(head, new THREE.TorusGeometry(0.218, 0.03, 6, 22), mat(o.helm, 0.4, o.helmMetal ?? 0.5), 0, 0.03 + 0.235 * Math.cos(1.12), 0, Math.PI / 2); }
-    if (o.crest) add(head, box(0.05, 0.14, 0.34), mat(o.crest, 0.7), 0, 0.27, -0.02);
-    if (o.band) add(head, new THREE.TorusGeometry(0.21, 0.04, 6, 20), mat(o.band, 0.7), 0, 0.07, 0, Math.PI / 2 - 0.1);
-    if (o.horns) for (const s of [-1, 1]) add(head, cone(0.06, 0.3, 8), mat('#efe6d2', 0.6), 0.25 * s, 0.18, 0, 0, 0, -0.9 * s);
-    if (o.plume) add(head, cone(0.08, 0.36, 8), mat(o.plume, 0.7), 0, 0.36, -0.08, -0.5);
-    if (o.cape) add(g, box(0.5, 0.72, 0.04), mat(o.cape, 0.85), 0, 0.82, -0.25, 0.12);
+    if (o.hair) hair(head, o.hair, o.style || 'spiky', !!(o.helm || o.hood));
+    if (o.helm) { const hm = mat(o.helm, 0.35, o.helmMetal ?? 0.5); add(head, sph(0.235, 18, 10, 0, 6.283, 0, 1.12), hm, 0, 0.035, 0); add(head, new THREE.TorusGeometry(0.218, 0.028, 6, 22), hm, 0, 0.035 + 0.235 * Math.cos(1.12), 0, Math.PI / 2); }
+    if (o.hood) { const hm = mat(o.hood, 0.85); add(head, sph(0.25, 18, 12, Math.PI / 2 + 0.85, 6.283 - 1.7, 0, 2.15), hm, 0, 0.02, -0.01); add(head, cone(0.1, 0.22, 8), hm, 0, 0.14, -0.24, -1.1); }
+    if (o.crest) add(head, box(0.05, 0.14, 0.34), mat(o.crest, 0.7), 0, 0.28, -0.02);
+    if (o.band) { add(head, new THREE.TorusGeometry(0.212, 0.024, 6, 24), mat(o.band, o.bandMetal ? 0.3 : 0.7, o.bandMetal || 0), 0, 0.07, -0.012, Math.PI / 2 - 0.16); if (o.bandMetal) add(head, new THREE.OctahedronGeometry(0.04), glow('#ff4a5a'), 0, 0.115, 0.2); else if (o.tails) for (const s of [-1, 1]) add(head, box(0.05, 0.2, 0.02), mat(o.band, 0.7), 0.05 * s, 0.0, -0.24, 0.3, 0, 0.35 * s); }
+    if (o.horns) for (const s of [-1, 1]) add(head, cone(0.05, 0.28, 8), mat('#efe6d2', 0.5), 0.18 * s, 0.22, -0.02, 0, 0, -0.55 * s);
+    if (o.plume) add(head, cone(0.07, 0.34, 8), mat(o.plume, 0.7), 0, 0.37, -0.08, -0.5);
+    if (o.cape) add(g, box(0.44, 0.68, 0.03), mat(o.cape, 0.85), 0, 0.8, -0.2, 0.12);
+    if (o.scarf) { add(g, new THREE.TorusGeometry(0.11, 0.05, 8, 16), mat(o.scarf, 0.75), 0, 1.1, 0, Math.PI / 2); add(g, box(0.1, 0.32, 0.03), mat(o.scarf, 0.75), 0.08, 0.98, -0.16, 0.5, 0, 0.3); }
     return { g, armR, armL, head };
   }
-  // a cartoon face: bold brows and a mouth carry the mood even at sprite size
-  function face(head, mood, shut, o) {
-    const ink = mat('#24160e', 0.6), brow = mat(o.brow || '#3a2416', 0.8), white = mat('#ffffff', 0.4), pupil = mat(o.eye || '#1a1210', 0.3);
-    const z = 0.178, angry = mood === 'angry' || mood === 'snarl' || mood === 'fierce', sly = mood === 'sly';
-    for (const s of [-1, 1]) {
-      if (shut) add(head, box(0.085, 0.022, 0.02), ink, 0.08 * s, 0.02, z + 0.02, 0, 0, 0.15 * s);
-      else if (o.glowEyes) add(head, sph(0.04, 8, 6), new THREE.MeshBasicMaterial({ color: o.glowEyes }), 0.08 * s, 0.02, z + 0.01, 0, 0, 0, [1, sly ? 0.5 : 0.8, 0.6]);
-      else { add(head, sph(0.056, 10, 8), white, 0.08 * s, 0.015, z, 0, 0, 0, [1, sly ? 0.55 : 1.1, 0.55]); add(head, sph(0.034, 8, 6), pupil, 0.08 * s, angry ? 0.005 : 0.015, z + 0.032, 0, 0, 0, [1, sly ? 0.6 : 1.05, 0.6]); }
-      const tilt = angry ? 0.5 : mood === 'wise' ? -0.25 : mood === 'smile' || mood === 'grin' ? -0.12 : sly ? 0.3 : 0;
-      add(head, box(0.12, mood === 'snarl' || mood === 'fierce' ? 0.055 : 0.042, 0.04), brow, 0.083 * s, angry ? 0.078 : mood === 'wise' ? 0.11 : 0.095, z + 0.012, 0, 0, tilt * s);
+  // hair: a cap over the crown and back, bangs over the brow, then the style's own spikes or tails
+  function spike(head, m, th, ph, len, r, droop = 0, sweep = 0) {
+    const n = new THREE.Vector3(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph)), d = n.clone().add(new THREE.Vector3(0, sweep * 0.3 - droop, -sweep)).normalize();
+    const c = new THREE.Mesh(cone(r, len, 6), m); c.position.copy(n).multiplyScalar(0.19).addScaledVector(d, len * 0.42); c.quaternion.setFromUnitVectors(UP, d); c.scale.z = 0.6; head.add(c); return c;
+  }
+  function hair(head, col, style, covered) {
+    const m = mat(col, 0.5, 0.05);
+    for (let i = -2; i <= 2; i++) add(head, cone(0.06, 0.17, 5), m, i * 0.07, 0.115 - Math.abs(i) * 0.008, 0.175 - Math.abs(i) * 0.03, Math.PI - 0.35, 0, i * 0.22, [1, 1, 0.55]);
+    for (const s of [-1, 1]) add(head, box(0.05, 0.22, 0.07), m, 0.195 * s, -0.02, 0.07, 0, 0, 0.08 * s);
+    if (covered) return;
+    add(head, sph(0.226, 20, 12, 0, 6.283, 0, 1.08), m, 0, 0.01, -0.005);
+    add(head, sph(0.228, 18, 12, Math.PI, Math.PI, 0, 2.05), m, 0, 0.005, -0.01);
+    const sp = (th, ph, len, r = 0.09, d = 0, sw = 0.6) => spike(head, m, th, ph, len, r, d, sw);
+    if (style === 'spiky' || style === 'wild') {
+      const L = style === 'wild' ? 1.25 : 1, d = style === 'wild' ? 0.35 : 0;
+      for (const [th, ph, len] of [[0.25, 0.5, 0.26], [0.25, -0.5, 0.26], [0.2, 0, 0.3], [0.6, 1.3, 0.26], [0.6, -1.3, 0.26], [0.75, 2.3, 0.26], [0.75, -2.3, 0.26], [0.7, 3.14, 0.28], [1.2, 1.9, 0.2], [1.2, -1.9, 0.2], [1.25, 2.8, 0.22], [1.25, -2.8, 0.22]]) sp(th, ph, len * L, 0.095, d, 0.7);
+      if (style === 'wild') for (const [th, ph] of [[1.55, 1.7], [1.55, -1.7], [1.7, 2.6], [1.7, -2.6]]) sp(th, ph, 0.24, 0.08, 0.6, 0.3);
+    } else if (style === 'short') {
+      for (const [th, ph] of [[1.0, 2.5], [1.0, -2.5], [1.1, 3.14], [0.5, 0], [0.55, 1.5], [0.55, -1.5]]) sp(th, ph, 0.13, 0.09, 0.3, 0.5);
+    } else if (style === 'pony') {
+      for (const [th, ph] of [[0.45, 0.4], [0.45, -0.4], [0.7, 1.6], [0.7, -1.6]]) sp(th, ph, 0.13, 0.085, 0.2, 0.5);
+      add(head, sph(0.05, 8, 6), mat('#c0392b', 0.6), 0, 0.17, -0.19);
+      const t = grp(head, 0, 0.17, -0.22); t.rotation.x = -0.55; add(t, cone(0.09, 0.5, 8), m, 0, -0.25, 0, Math.PI); add(t, sph(0.085, 10, 8), m, 0, -0.02, 0);
+    } else if (style === 'long') {
+      add(head, sph(0.23, 16, 12), m, 0, -0.17, -0.09, 0, 0, 0, [1.02, 1.5, 0.55]);
+      for (const [th, ph] of [[0.45, 0.4], [0.45, -0.4], [0.7, 1.5], [0.7, -1.5]]) sp(th, ph, 0.14, 0.09, 0.4, 0.4);
+      for (const s of [-1, 1]) add(head, box(0.06, 0.34, 0.07), m, 0.19 * s, -0.12, 0.08, 0, 0, 0.05 * s);
+    } else if (style === 'mane') { // long and spiky, falling down the back
+      add(head, sph(0.23, 16, 12), m, 0, -0.18, -0.1, 0, 0, 0, [1.08, 1.6, 0.6]);
+      for (const [th, ph, len] of [[0.2, 3.1, 0.24], [0.5, 2.5, 0.26], [0.5, -2.5, 0.26], [0.9, 2.0, 0.22], [0.9, -2.0, 0.22], [0.4, 1.4, 0.2], [0.4, -1.4, 0.2], [1.6, 2.7, 0.3], [1.6, -2.7, 0.3], [1.9, 3.14, 0.3]]) sp(th, ph, len, 0.1, 0.3, 0.7);
     }
-    add(head, sph(0.032, 8, 6), mat('#d99c74', 0.7), 0, -0.035, 0.205);
-    const my = -0.1, mz = z + 0.01;
-    if (shut) add(head, box(0.06, 0.018, 0.02), ink, 0, my, mz);
-    else if (mood === 'smile' || mood === 'grin') { add(head, new THREE.TorusGeometry(mood === 'grin' ? 0.065 : 0.052, 0.016, 6, 12, Math.PI), ink, 0, my + 0.03, mz, 0, 0, Math.PI); if (mood === 'grin') add(head, box(0.09, 0.022, 0.012), white, 0, my - 0.005, mz + 0.008); }
-    else if (mood === 'angry') add(head, new THREE.TorusGeometry(0.05, 0.016, 6, 12, Math.PI), ink, 0, my - 0.03, mz);
-    else if (mood === 'snarl' || mood === 'fierce') { add(head, box(0.12, 0.055, 0.02), mat('#4a1010', 0.8), 0, my - 0.01, mz); for (const s of [-1, 1]) add(head, cone(0.014, 0.04, 4), white, 0.038 * s, my + 0.01, mz + 0.012, Math.PI); }
-    else if (sly) add(head, box(0.08, 0.016, 0.02), ink, 0.01, my, mz, 0, 0, 0.25);
-    else add(head, box(0.07, 0.018, 0.02), ink, 0, my, mz);
-    if (o.beard) { add(head, sph(0.17, 12, 8, 0, 6.283, 1.4, 1.74), mat(o.beard, 0.9), 0, -0.02, 0.03, 0, 0, 0, [1.05, 1.25, 1.05]); add(head, box(0.15, 0.035, 0.04), mat(o.beard, 0.9), 0, my + 0.045, mz + 0.01); }
-    if (o.paint) for (const s of [-1, 1]) add(head, box(0.09, 0.022, 0.012), mat(o.paint, 0.7), 0.1 * s, -0.035, z + 0.004, 0, 0.35 * s, 0);
+  }
+  // anime faces: tall eyes with a coloured iris and a bright catch light; brows and mouth carry the mood
+  function face(head, mood, shut, o) {
+    const ink = mat('#2a1a1e', 0.55), white = mat('#ffffff', 0.35), iris = mat(o.eye || '#4a3020', 0.3), pupil = mat('#140c10', 0.3);
+    const angry = mood === 'angry' || mood === 'snarl' || mood === 'fierce', sly = mood === 'sly', T = sly ? 0.62 : angry ? 0.9 : 1.25, ey = -0.005;
+    for (const s of [-1, 1]) {
+      const ex = 0.078 * s;
+      if (shut) { for (const r of [0.7, -0.7]) add(head, box(0.07, 0.016, 0.02), ink, ex, ey, 0.198, 0, 0, r); }
+      else if (o.glowEyes) { add(head, sph(0.048, 12, 8), basic(o.glowEyes), ex, ey, 0.185, 0, 0, 0.3 * s, [1.1, T * 0.7, 0.4]); add(head, box(0.11, 0.022, 0.02), ink, ex, ey + 0.035, 0.205, 0, 0, 0.35 * s); }
+      else {
+        add(head, sph(0.056, 14, 10), white, ex, ey, 0.178, 0, 0, 0, [1, T, 0.4]);
+        add(head, sph(0.046, 14, 10), iris, ex + 0.003 * s, ey - 0.008 * T, 0.188, 0, 0, 0, [0.95, T, 0.4]);
+        add(head, sph(0.022, 10, 8), pupil, ex + 0.003 * s, ey - 0.01 * T, 0.199, 0, 0, 0, [1, T, 0.4]);
+        add(head, sph(0.016, 8, 6), basic('#ffffff'), ex - 0.014, ey + 0.02 * T, 0.208);
+        add(head, sph(0.007, 6, 4), basic('#ffffff'), ex + 0.016, ey - 0.028 * T, 0.206);
+        add(head, box(0.12, 0.02, 0.02), ink, ex, ey + 0.056 * T, 0.2, 0, 0, angry ? 0.38 * s : sly ? 0.12 * s : -0.1 * s);
+        add(head, box(0.035, 0.014, 0.02), ink, ex + 0.064 * s, ey + 0.048 * T, 0.19, 0, 0, angry ? 0 : -0.55 * s);
+      }
+      const tilt = angry ? 0.45 : mood === 'wise' ? -0.2 : mood === 'smile' || mood === 'grin' ? -0.15 : sly ? 0.25 : 0;
+      add(head, box(0.08, mood === 'snarl' || mood === 'fierce' ? 0.022 : 0.013, 0.02), mat(o.brow || o.hair || '#3a2416', 0.7), 0.082 * s, angry ? 0.105 : 0.135, 0.2, 0, 0, tilt * s);
+      if (o.blush && !shut) add(head, sph(0.03, 10, 8), mat('#ff8fa0', 0.8), 0.122 * s, -0.062, 0.165, 0, 0, 0, [1.4, 0.5, 0.3]);
+      if (o.paint) add(head, box(0.07, 0.016, 0.012), mat(o.paint, 0.7), 0.125 * s, -0.06, 0.168, 0, 0.5 * s, 0);
+    }
+    add(head, sph(0.011, 6, 4), mat('#e8a888', 0.7), 0, -0.05, 0.208);
+    const my = -0.105, mz = 0.188;
+    if (shut) add(head, new THREE.TorusGeometry(0.025, 0.008, 6, 10, Math.PI), ink, 0, my - 0.015, mz);
+    else if (mood === 'smile') add(head, new THREE.TorusGeometry(0.028, 0.009, 6, 10, Math.PI), ink, 0, my + 0.015, mz, 0, 0, Math.PI);
+    else if (mood === 'grin') { add(head, sph(0.042, 12, 8, 0, 6.283, Math.PI / 2, Math.PI / 2), mat('#8a2030', 0.7), 0, my + 0.012, mz - 0.01, 0, 0, 0, [1, 1, 0.4]); add(head, box(0.07, 0.014, 0.012), white, 0, my + 0.006, mz + 0.006); }
+    else if (mood === 'angry') add(head, new THREE.TorusGeometry(0.025, 0.009, 6, 10, Math.PI), ink, 0, my - 0.01, mz);
+    else if (mood === 'snarl' || mood === 'fierce') { add(head, sph(0.05, 12, 8), mat('#6a1020', 0.7), 0, my, mz - 0.012, 0, 0, 0, [1.2, 0.6, 0.4]); for (const s of [-1, 1]) add(head, cone(0.012, 0.035, 4), white, 0.032 * s, my + 0.018, mz + 0.006, Math.PI); }
+    else if (sly) add(head, new THREE.TorusGeometry(0.026, 0.008, 6, 10, Math.PI * 0.7), ink, 0.012, my + 0.012, mz, 0, 0, Math.PI + 0.2);
+    else if (mood === 'wise') add(head, new THREE.TorusGeometry(0.022, 0.008, 6, 10, Math.PI), ink, 0, my + 0.012, mz, 0, 0, Math.PI);
+    else add(head, box(0.04, 0.01, 0.02), ink, 0, my, mz);
+    if (o.beard) add(head, sph(0.15, 12, 8, 0, 6.283, 1.5, 1.64), mat(o.beard, 0.9), 0, -0.04, 0.04, 0, 0, 0, [1.05, 1.2, 1.05]);
   }
   const UNITS = {
-    grunt(f) { const u = figure({ body: '#d8332a', dark: '#6a1a14', helm: '#b02219', helmMetal: 0.2, crest: '#f4d03f', armR: -1.0, atkR: -1.6, face: 'angry', paint: '#1a1a1a', beard: '#4a2a18' }, f);
+    grunt(f) { const u = figure({ body: '#d8332a', dark: '#4a1a18', hair: '#1e1a24', style: 'spiky', band: '#b02219', tails: 1, eye: '#c0392b', armR: -1.0, atkR: -1.6, face: 'angry', paint: '#1a1a1a' }, f);
       const sp = add(u.armR, cyl(0.02, 0.02, 1.3, 6), WOOD(), 0, -0.42, 0.1, 1.45); add(sp, cone(0.045, 0.16, 6), STEEL(), 0, 0.72, 0); return u.g; },
-    runner(f) { const u = figure({ body: '#f06a35', dark: '#6a2a14', band: '#b02219', armR: -1.2, atkR: -1.9, face: 'sly', paint: '#b02219' }, f);
+    runner(f) { const u = figure({ body: '#f06a35', dark: '#3a2a3a', hair: '#ff9a2a', style: 'wild', eye: '#d4a020', scarf: '#b02219', armR: -1.2, atkR: -1.9, face: 'sly' }, f);
       add(u.armR, box(0.03, 0.26, 0.012), STEEL(), 0, -0.55, 0.08, 1.4); return u.g; },
-    shield(f) { const u = figure({ body: '#a61b1b', dark: '#3d0b0b', helm: '#7d1212', helmMetal: 0.4, pad: '#7d1212', face: 'angry', beard: '#2a1a10', atkR: -1.5 }, f); add(u.head, box(0.04, 0.16, 0.05), mat('#7d1212', 0.4, 0.4), 0, 0.02, 0.22);
-      const sh = new THREE.Group(); sh.position.set(0.12, 0.85, 0.36); u.g.add(sh);
-      add(sh, cyl(0.36, 0.36, 0.05, 24), mat('#d9b44a', 0.35, 0.8), 0, 0, 0, Math.PI / 2); add(sh, cyl(0.3, 0.3, 0.06, 24), mat('#8e1515', 0.6), 0, 0, 0.01, Math.PI / 2); add(sh, sph(0.07), GOLD(), 0, 0, 0.05);
+    shield(f) { const u = figure({ body: '#a61b1b', dark: '#3d0b0b', hair: '#3a1a10', helm: '#7d1212', helmMetal: 0.45, pad: '#7d1212', eye: '#a02020', face: 'angry', atkR: -1.5 }, f);
+      const sh = new THREE.Group(); sh.position.set(0.1, 0.85, 0.32); u.g.add(sh);
+      add(sh, cyl(0.34, 0.34, 0.05, 24), mat('#d9b44a', 0.35, 0.8), 0, 0, 0, Math.PI / 2); add(sh, cyl(0.28, 0.28, 0.06, 24), mat('#8e1515', 0.6), 0, 0, 0.01, Math.PI / 2); add(sh, sph(0.07), GOLD(), 0, 0, 0.05);
       return u.g; },
-    brute(f) { const u = figure({ body: '#c62828', dark: '#3d0b0b', helm: '#3a2a2a', helmMetal: 0.5, horns: 1, bareArms: 1, pad: '#3a2a2a', armR: -1.5, atkR: -2.6, face: 'snarl', beard: '#5a2a14', brow: '#2a1408', paint: '#e8e0d0' }, f);
-      add(u.g, sph(0.3, 16, 12), mat('#c62828', 0.7), 0, 0.7, 0.12, 0, 0, 0, [1, 0.9, 0.8]);
+    brute(f) { const u = figure({ body: '#c62828', dark: '#3d0b0b', hair: '#5a2a14', style: 'wild', band: '#2a1a1a', horns: 1, bareArms: 1, skin: '#f2c4a0', pad: '#3a2a2a', eye: '#e0a020', armR: -0.55, atkR: -2.6, face: 'snarl', brow: '#2a1408' }, f);
+      add(u.g, sph(0.28, 16, 12), mat('#c62828', 0.7), 0, 0.72, 0.08, 0, 0, 0, [1.1, 0.95, 0.8]);
       const cl = add(u.armR, cyl(0.06, 0.1, 0.8, 8), mat('#6b4a2b', 0.85), 0, -0.5, 0.25, 1.2); add(cl, sph(0.14, 10, 8), mat('#5a3b20', 0.9), 0, 0.4, 0);
       for (let i = 0; i < 4; i++) add(cl, cone(0.03, 0.08, 5), STEEL(), Math.cos(i * 1.6) * 0.13, 0.42, Math.sin(i * 1.6) * 0.13, 0, 0, Math.cos(i * 1.6) * -1.4);
       return u.g; },
-    ally(f) { const u = figure({ body: '#efe9db', dark: '#6b5a44', helm: '#c3cad4', pad: '#c3cad4', armR: -0.9, atkR: -2.3, face: 'smile' }, f);
-      add(u.g, box(0.08, 0.5, 0.02), mat('#3a6fd6', 0.7), 0, 0.82, 0.24, 0, 0, 0.5);
-      const sw = new THREE.Group(); sw.position.set(0, -0.44, 0.05); sw.rotation.x = 1.4; u.armR.add(sw);
-      add(sw, box(0.05, 0.5, 0.015), mat('#eef2f7', 0.15, 1), 0, 0.3, 0); add(sw, box(0.18, 0.03, 0.04), GOLD(), 0, 0.05, 0);
+    ally(f) { const u = figure({ body: '#efe9db', dark: '#4a5a7a', hair: '#7a4a22', style: 'short', band: '#3a6fd6', tails: 1, pad: '#c3cad4', eye: '#3a7ad8', blush: 1, armR: -0.9, atkR: -2.3, face: 'smile' }, f);
+      add(u.g, box(0.08, 0.46, 0.02), mat('#3a6fd6', 0.7), 0, 0.82, 0.17, 0, 0, 0.5);
+      const sw = new THREE.Group(); sw.position.set(0, -0.42, 0.05); sw.rotation.x = 1.4; u.armR.add(sw);
+      add(sw, box(0.05, 0.5, 0.015), mat('#e4ebf4', 0.25, 0.5), 0, 0.3, 0); add(sw, box(0.18, 0.03, 0.04), GOLD(), 0, 0.05, 0);
       return u.g; },
-    hero(f) { const u = figure({ body: '#2f6fd8', metal: 0.45, dark: '#1d2a50', helm: '#f2c230', helmMetal: 0.9, pad: '#f2c230', plume: '#e5484d', cape: '#2456b8', armR: -1.1, atkR: -2.5, face: f === 2 ? 'fierce' : 'grin' }, f);
-      add(u.g, box(0.1, 0.5, 0.02), mat('#f2c230', 0.3, 0.9), 0, 0.82, 0.235);
-      const sw = new THREE.Group(); sw.position.set(0, -0.44, 0.05); sw.rotation.x = 1.3; u.armR.add(sw);
-      add(sw, box(0.08, 0.85, 0.02), mat('#f4f7fb', 0.12, 1), 0, 0.5, 0); add(sw, box(0.3, 0.05, 0.06), GOLD(), 0, 0.07, 0); add(sw, sph(0.05), GOLD(), 0, -0.08, 0);
+    hero(f) { const u = figure({ body: '#2f6fd8', metal: 0.4, dark: '#1d2a50', hair: '#ffd23f', style: 'spiky', band: '#f2c230', bandMetal: 0.9, pad: '#f2c230', eye: '#2f7fe0', cape: '#c0392b', collar: '#f2c230', armR: -0.5, atkR: -2.5, face: f === 2 ? 'fierce' : 'grin', brow: '#c9961a' }, f);
+      add(u.g, box(0.09, 0.42, 0.02), mat('#f2c230', 0.3, 0.9), 0, 0.84, 0.165);
+      const sw = new THREE.Group(); sw.position.set(0, -0.42, 0.05); sw.rotation.set(f === 2 ? 1.3 : 0.9, 0, f === 2 ? 0 : -0.5); u.armR.add(sw);
+      add(sw, box(0.08, 0.85, 0.02), mat('#eef3fa', 0.22, 0.5), 0, 0.5, 0); add(sw, box(0.3, 0.05, 0.06), GOLD(), 0, 0.07, 0); add(sw, sph(0.05), GOLD(), 0, -0.08, 0);
       return u.g; },
-    bow(f) { const u = figure({ body: '#e3ecd6', dark: '#4a5a34', band: '#4f8a3c', armR: -1.2, armL: -1.0, atkR: -1.35, atkL: -1.6, face: f === 2 ? 'sly' : 'smile', brow: '#7a4a22' }, f);
-      add(u.g, cone(0.26, 0.34, 10), mat('#4f8a3c', 0.8), 0, 1.5, -0.02);
-      const bw = new THREE.Group(); bw.position.set(0, -0.44, 0.08); u.armL.add(bw);
+    bow(f) { const u = figure({ body: '#e3ecd6', dark: '#3a5a34', hair: '#2bb59a', style: 'pony', band: '#4f8a3c', eye: '#2a9a5a', blush: 1, belt: '#7a4a22', armR: -1.2, armL: -1.0, atkR: -1.35, atkL: -1.6, face: f === 2 ? 'sly' : 'smile' }, f);
+      const bw = new THREE.Group(); bw.position.set(0, -0.42, 0.08); u.armL.add(bw);
       add(bw, new THREE.TorusGeometry(0.38, 0.025, 6, 16, Math.PI), WOOD(), 0, 0, 0.05, 0, Math.PI / 2, Math.PI / 2);
-      add(u.g, cyl(0.07, 0.07, 0.45, 8), mat('#7a4a22', 0.8), -0.12, 0.95, -0.27, 0.3); return u.g; },
-    mage(f) { const u = figure({ body: '#8a5ad6', dark: '#3a2466', armR: -0.6, atkR: -2.9, face: 'wise', beard: '#f2f2f2', brow: '#f2f2f2' }, f);
-      add(u.g, cone(0.36, 0.7, 14), mat('#7448c4', 0.75), 0, 0.42, 0);
-      add(u.g, cone(0.27, 0.55, 12), mat('#5b34a8', 0.75), 0, 1.68, 0, -0.15); add(u.g, cyl(0.33, 0.33, 0.04, 16), mat('#5b34a8', 0.75), 0, 1.44, 0);
-      const st = add(u.armR, cyl(0.025, 0.025, 1.4, 6), WOOD(), 0, -0.3, 0.1, 1.3); add(st, sph(0.11), mat('#8fe8ff', 0.15, 0.2), 0, 0.75, 0); return u.g; },
-    knight(f) { const u = figure({ body: '#cfd7e2', metal: 0.7, dark: '#4a5260', helm: '#b8c2cf', helmMetal: 0.8, pad: '#b8c2cf', plume: '#3274dc', armR: -0.9, atkR: -2.4, face: 'calm', beard: '#8a5a2b' }, f);
-      const sh = new THREE.Group(); sh.position.set(0.36, 0.85, 0.2); u.g.add(sh);
-      add(sh, box(0.08, 0.6, 0.45), mat('#2456b8', 0.6), 0, 0, 0); add(sh, box(0.09, 0.4, 0.08), GOLD(), 0.01, 0, 0);
-      const sw = new THREE.Group(); sw.position.set(0, -0.44, 0.05); sw.rotation.x = 1.4; u.armR.add(sw);
-      add(sw, box(0.06, 0.65, 0.015), mat('#eef2f7', 0.15, 1), 0, 0.38, 0); add(sw, box(0.2, 0.04, 0.05), GOLD(), 0, 0.05, 0); return u.g; },
-    shaman(f) { const u = figure({ body: '#7b3fa0', dark: '#2a1238', armR: -0.7, atkR: -2.9, face: 'sly', glowEyes: '#7dff8a', skin: '#b9a98f', paint: '#efe6d2' }, f);
-      add(u.g, cone(0.34, 0.65, 12), mat('#6a3390', 0.8), 0, 0.42, 0);
-      for (let i = 0; i < 5; i++) add(u.g, cone(0.05, 0.3, 5), mat('#efe6d2', 0.6), Math.cos(i * 1.25) * 0.16, 1.62, Math.sin(i * 1.25) * 0.16 - 0.04, Math.sin(i * 1.25) * 0.5, 0, -Math.cos(i * 1.25) * 0.5);
-      const st = add(u.armR, cyl(0.025, 0.03, 1.3, 6), WOOD(), 0, -0.3, 0.1, 1.3); add(st, sph(0.1), mat('#7dff8a', 0.2, 0.2), 0, 0.7, 0); return u.g; },
-    rarcher(f) { const u = figure({ body: '#c2452e', dark: '#5a1a14', band: '#8a2a1a', armR: -1.2, armL: -1.0, atkR: -1.35, atkL: -1.6, face: 'angry', paint: '#1a1a1a' }, f);
-      add(u.g, cone(0.26, 0.34, 10), mat('#8a2a1a', 0.8), 0, 1.5, -0.02);
-      const bw = new THREE.Group(); bw.position.set(0, -0.44, 0.08); u.armL.add(bw);
+      add(u.g, cyl(0.06, 0.06, 0.42, 8), mat('#7a4a22', 0.8), -0.1, 0.95, -0.22, 0.3); return u.g; },
+    mage(f) { const u = figure({ body: '#8a5ad6', dark: '#3a2466', hair: '#b48cff', style: 'long', eye: '#8a4ad8', blush: 1, armR: -0.6, atkR: -2.9, face: 'wise' }, f);
+      add(u.g, cone(0.34, 0.66, 14), mat('#7448c4', 0.75), 0, 0.42, 0);
+      const hm = mat('#4a2a8a', 0.75); add(u.head, cyl(0.34, 0.34, 0.025, 22), hm, 0, 0.16, -0.01, -0.1); const t = grp(u.head, 0, 0.17, -0.03); t.rotation.x = -0.18; add(t, cone(0.2, 0.42, 16), hm, 0, 0.21, 0); add(t, cone(0.085, 0.22, 10), hm, 0, 0.47, -0.07, -0.75); add(t, cyl(0.205, 0.205, 0.05, 16), mat('#f0c048', 0.4, 0.4), 0, 0.03, 0);
+      const st = add(u.armR, cyl(0.025, 0.025, 1.4, 6), WOOD(), 0, -0.3, 0.1, 1.3); add(st, sph(0.11), glow('#8fe8ff'), 0, 0.75, 0); return u.g; },
+    knight(f) { const u = figure({ body: '#cfd7e2', metal: 0.7, dark: '#4a5260', hair: '#ffe08a', helm: '#b8c2cf', helmMetal: 0.8, pad: '#b8c2cf', plume: '#3274dc', eye: '#3a6fd6', armR: -0.9, atkR: -2.4, face: 'calm', brow: '#c9a040' }, f);
+      const sh = new THREE.Group(); sh.position.set(0.32, 0.85, 0.18); u.g.add(sh);
+      add(sh, box(0.08, 0.58, 0.42), mat('#2456b8', 0.6), 0, 0, 0); add(sh, box(0.09, 0.38, 0.08), GOLD(), 0.01, 0, 0);
+      const sw = new THREE.Group(); sw.position.set(0, -0.42, 0.05); sw.rotation.x = 1.4; u.armR.add(sw);
+      add(sw, box(0.06, 0.65, 0.015), mat('#e4ebf4', 0.25, 0.5), 0, 0.38, 0); add(sw, box(0.2, 0.04, 0.05), GOLD(), 0, 0.05, 0); return u.g; },
+    shaman(f) { const u = figure({ body: '#7b3fa0', dark: '#2a1238', hair: '#f2f2f2', style: 'long', armR: -0.7, atkR: -2.9, face: 'sly', glowEyes: '#7dff8a', skin: '#c9b8a0', paint: '#7dff8a' }, f);
+      add(u.g, cone(0.32, 0.62, 12), mat('#6a3390', 0.8), 0, 0.42, 0);
+      const bone = mat('#efe6d2', 0.6); for (let i = 0; i < 5; i++) spike(u.head, bone, 0.55, Math.PI + (i - 2) * 0.55, 0.2, 0.035);
+      const st = add(u.armR, cyl(0.025, 0.03, 1.3, 6), WOOD(), 0, -0.3, 0.1, 1.3); add(st, sph(0.1), glow('#7dff8a'), 0, 0.7, 0); return u.g; },
+    rarcher(f) { const u = figure({ body: '#c2452e', dark: '#4a1a14', hair: '#ff5a3a', hood: '#6a1a12', eye: '#d4a020', armR: -1.2, armL: -1.0, atkR: -1.35, atkL: -1.6, face: 'angry', paint: '#1a1a1a' }, f);
+      const bw = new THREE.Group(); bw.position.set(0, -0.42, 0.08); u.armL.add(bw);
       add(bw, new THREE.TorusGeometry(0.36, 0.025, 6, 16, Math.PI), DWOOD(), 0, 0, 0.05, 0, Math.PI / 2, Math.PI / 2); return u.g; },
-    boss(f) { const u = figure({ body: '#7a1010', dark: '#2d0606', helm: '#1e1a1a', helmMetal: 0.6, horns: 1, bareArms: 1, pad: '#1e1a1a', cape: '#3a0a0a', armR: -1.5, atkR: -2.8, face: 'fierce', beard: '#111111', brow: '#111111', glowEyes: f === 3 ? null : '#ff5a2a' }, f);
-      add(u.g, sph(0.32, 16, 12), mat('#7a1010', 0.7), 0, 0.72, 0.12, 0, 0, 0, [1, 0.9, 0.8]);
-      for (let i = 0; i < 5; i++) add(u.head, cone(0.04, 0.14, 5), GOLD(), Math.cos(i * 1.25) * 0.17, 0.27, Math.sin(i * 1.25) * 0.17);
+    boss(f) { const u = figure({ body: '#7a1010', dark: '#2d0606', hair: '#16121a', style: 'mane', horns: 1, bareArms: 1, skin: '#e8c0a8', pad: '#1e1a1a', cape: '#3a0a0a', collar: '#1e1a1a', armR: -0.55, atkR: -2.8, face: 'fierce', brow: '#111111', glowEyes: f === 3 ? null : '#ff5a2a' }, f);
+      add(u.g, sph(0.3, 16, 12), mat('#7a1010', 0.7), 0, 0.74, 0.08, 0, 0, 0, [1.1, 0.95, 0.8]);
+      for (let i = 0; i < 5; i++) add(u.head, cone(0.035, 0.14, 5), GOLD(), (i - 2) * 0.07, 0.25 - Math.abs(i - 2) * 0.02, 0.1);
       const ax = add(u.armR, cyl(0.04, 0.04, 1.0, 8), DWOOD(), 0, -0.5, 0.3, 1.2); add(ax, box(0.06, 0.32, 0.4), STEEL(), 0, 0.42, 0.14);
       return u.g; },
   };
@@ -299,6 +351,7 @@ export function create() {
   // ---------- barracks: swordsmen ----------
   function dummy(p, x, z) { add(p, cyl(0.05, 0.05, 1.0, 6), DWOOD(), x, 0.5, z); add(p, cyl(0.17, 0.17, 0.4, 8), THATCH(), x, 0.8, z); add(p, sph(0.12, 8, 6), CANVAS(), x, 1.1, z); add(p, box(0.6, 0.06, 0.06), DWOOD(), x, 0.82, z); }
   function rack(p, x, z) { add(p, box(0.7, 0.06, 0.06), DWOOD(), x, 0.55, z); for (let i = 0; i < 4; i++) { add(p, cyl(0.02, 0.02, 0.95, 5), WOOD(), x - 0.27 + i * 0.18, 0.48, z, 0.12, 0, 0); add(p, cone(0.04, 0.12, 5), STEEL(), x - 0.27 + i * 0.18, 0.98, z + 0.06); } }
+  function swords(p, x, y, z, k = 1, blade = STEEL(), hilt = GOLD()) { for (const r of [-0.62, 0.62]) { const q = grp(p, x, y, z); q.rotation.z = r; add(q, box(0.07 * k, 0.75 * k, 0.025 * k), blade, 0, 0.12 * k, 0); add(q, box(0.26 * k, 0.05 * k, 0.05 * k), hilt, 0, -0.26 * k, 0); add(q, box(0.05 * k, 0.16 * k, 0.05 * k), DWOOD(), 0, -0.36 * k, 0); add(q, sph(0.04 * k, 8, 6), hilt, 0, -0.45 * k, 0); } }
   function barracks(lv) {
     const g = new THREE.Group(), gold = lv >= 5;
     if (lv === 1) {
@@ -321,18 +374,32 @@ export function create() {
       for (let i = 0; i < 6; i++) add(g, box(0.05, 0.35, 0.05), WOOD(), -1.6 + i * 0.64, 0.18, 1.2); add(g, box(3.2, 0.05, 0.05), WOOD(), 0, 0.3, 1.2);
       return g;
     }
-    const k = lv - 4, w = 2.5 + k * 0.3, d = 1.6 + k * 0.15, wh = 1.15 + k * 0.2;
-    add(g, box(w + 0.3, 0.2, d + 0.3), DSTONE(), 0, 0.1, 0);
-    add(g, box(w, wh, d), gold ? MARBLE() : STONE(), 0, 0.2 + wh / 2, 0);
-    gable(g, w + 0.3, d + 0.4, 1.0 + k * 0.15, 0.2 + wh, gold ? ROOF() : RED());
-    door(g, 0, 0.2, d / 2 + 0.01, 0.55, 0.75); for (const x of [-0.75, 0.75]) win(g, x, 0.2 + wh * 0.62, d / 2 + 0.01, 0.16, 0.3);
-    for (const s of [-1, 1]) {
-      if (gold) turret(g, (w / 2 + 0.1) * s, d / 2, 0.36, wh + 1.3, ROOF(), true, MARBLE());
-      else { const q = grp(g, (w / 2 + 0.05) * s, 0, d / 2); add(q, box(0.7, wh + 1.0, 0.7), STONE(), 0, (wh + 1.0) / 2, 0); crenels(q, 0.7, 0.7, wh + 1.0, STONE(), 0.17); win(q, 0, wh + 0.55, 0.36, 0.07, 0.24); }
-      banner(g, 0.45 * s, 0.2 + wh - 0.05, d / 2 + 0.03, gold ? '#2456b8' : '#e0b020', 0.6, 0.24);
-    }
-    flag(g, gold ? '#2456b8' : '#ffcc33', 0, 0.2 + wh + 1.0 + k * 0.15, 0, 1.2);
-    dummy(g, w / 2 + 0.75, 0.9);
+    // fortified barracks: a walled training yard, red and gold, hall at the back
+    const k = lv - 4, W = 3.0 + k * 0.3, hd = 0.95, hz = -0.75, fz = 1.0 + k * 0.12, wh = 0.5 + k * 0.28, hh = 1.1 + k * 0.25, wm = gold ? MARBLE() : STONE();
+    const yz = (fz + hz + hd / 2) / 2, yd = fz - hz - hd / 2;
+    add(g, box(W + 0.3, 0.16, fz - hz + hd / 2 + 0.3), DSTONE(), 0, 0.08, (fz + hz - hd / 2) / 2);
+    add(g, box(W - 0.4, 0.03, yd - 0.15), mat('#dcc48e', 0.95), 0, 0.175, yz);
+    add(g, box(W - 0.2, hh, hd), wm, 0, 0.16 + hh / 2, hz);
+    gable(g, W + 0.05, hd + 0.4, 0.85 + k * 0.2, 0.16 + hh, RED(), 0, hz);
+    if (gold) add(g, box(W + 0.12, 0.08, 0.08), GOLD(), 0, 0.16 + hh + 0.85 + k * 0.2, hz);
+    door(g, 0, 0.16, hz + hd / 2 + 0.01, 0.5, 0.7); for (const x of [-0.95, 0.95]) win(g, x, 0.16 + hh * 0.6, hz + hd / 2 + 0.01, 0.16, 0.28);
+    for (const s of [-1, 1]) banner(g, 0.48 * s, 0.16 + hh - 0.05, hz + hd / 2 + 0.03, '#c0392b', 0.6, 0.24);
+    const wall = (x, z, w, d) => { const q = grp(g, x, 0.16, z); add(q, box(w, wh, d), wm, 0, wh / 2, 0); crenels(q, w, d, wh, wm, 0.15); if (gold) add(q, box(w + 0.02, 0.05, d + 0.02), GOLD(), 0, wh - 0.1, 0); };
+    const gw = 0.8, seg = (W - gw) / 2;
+    for (const s of [-1, 1]) { wall(s * (gw / 2 + seg / 2), fz, seg, 0.22); wall(s * (W / 2 - 0.11), yz, 0.22, yd); }
+    // the gate: stone pillars, and at the top a gatehouse arch
+    const gh = wh + (gold ? 0.85 : 0.45);
+    for (const s of [-1, 1]) { add(g, box(0.3, gh, 0.34), wm, s * (gw / 2 + 0.05), 0.16 + gh / 2, fz); if (!gold) add(g, sph(0.12, 10, 8), wm, s * (gw / 2 + 0.05), 0.16 + gh + 0.08, fz); }
+    if (gold) { add(g, box(gw + 0.4, 0.3, 0.36), wm, 0, 0.16 + gh, fz); crenels(grp(g, 0, 0.16 + gh + 0.15, fz), gw + 0.4, 0.36, 0, wm, 0.14); add(g, new THREE.TorusGeometry(gw / 2, 0.05, 6, 16, Math.PI), GOLD(), 0, 0.16 + gh - 0.15, fz + 0.18); }
+    const sy = 0.16 + gh + (gold ? 0.55 : 0.2), sg = grp(g, 0, sy, fz + 0.2); add(sg, box(0.4, 0.46, 0.05), mat('#b5302a', 0.6), 0, 0, 0); add(sg, cone(0.2, 0.18, 4), mat('#b5302a', 0.6), 0, -0.31, 0, Math.PI, Math.PI / 4, 0, [1, 1, 0.2]); swords(sg, 0, 0.02, 0.04, 0.55);
+    // corner towers on the gold barracks, red pyramid roofs with gold tips
+    if (gold) for (const s of [-1, 1]) { const q = grp(g, s * (W / 2 - 0.1), 0, fz), th = wh + 1.0; add(q, box(0.62, th, 0.62), wm, 0, 0.16 + th / 2, 0); add(q, box(0.7, 0.08, 0.7), GOLD(), 0, 0.16 + th, 0); pyr(q, 0.82, 0.82, 0.75, 0.2 + th, RED()); add(q, sph(0.08, 8, 6), GOLD(), 0, 0.2 + th + 0.78, 0); win(q, 0, 0.16 + th - 0.35, 0.32, 0.08, 0.24); }
+    else for (const s of [-1, 1]) banner(g, s * (gw / 2 + seg * 0.55), 0.16 + wh - 0.02, fz + 0.12, '#c0392b', 0.42, 0.22);
+    // the yard
+    dummy(g, -0.75, yz + 0.05); dummy(g, 0.85, yz - 0.1); rack(g, -W / 2 + 0.45, hz + hd / 2 + 0.3);
+    if (gold) { add(g, cyl(0.26, 0.3, 0.3, 10), MARBLE(), 0.05, 0.3, yz + 0.15); swords(grp(g, 0.05, 1.0, yz + 0.15), 0, 0, 0, 1.25, GOLDS(), GOLD()); }
+    else rack(g, W / 2 - 0.45, hz + hd / 2 + 0.3);
+    flag(g, '#ffcc33', W / 2 - 0.2, 0.16 + hh, hz, 1.1);
     return g;
   }
 
@@ -362,14 +429,28 @@ export function create() {
       for (let i = 0; i < 3; i++) target(g, -1.0 + i * 0.9, 1.25, 0.95);
       return g;
     }
-    const k = lv - 4, w = 2.2 + k * 0.3, d = 1.4 + k * 0.1, wh = 1.05 + k * 0.15;
-    add(g, box(w + 0.3, 0.18, d + 0.3), DSTONE(), -0.25, 0.09, -0.1);
-    add(g, box(w, wh, d), gold ? MARBLE() : STONE(), -0.25, 0.18 + wh / 2, -0.1);
-    gable(g, w + 0.3, d + 0.4, 0.9, 0.18 + wh, GREEN(), -0.25, -0.1); door(g, -0.25, 0.18, d / 2 - 0.09, 0.45, 0.65);
-    for (const x of [-0.95, 0.45]) win(g, x, 0.18 + wh * 0.6, d / 2 - 0.09);
-    if (gold) { for (const s of [-1, 1]) turret(g, -0.25 + (w / 2 + 0.05) * s, -0.1 - d / 2, 0.36, wh + 1.4, GREEN(), true, MARBLE()); for (const s of [-1, 1]) banner(g, -0.25 + 0.5 * s, 0.18 + wh - 0.05, d / 2 - 0.07, '#3f7a2e', 0.6, 0.24); }
-    else { const q = grp(g, 1.25, 0, -0.35); add(q, box(0.75, 2.4, 0.75), STONE(), 0, 1.2, 0); crenels(q, 0.75, 0.75, 2.4, STONE(), 0.17); win(q, 0, 1.6, 0.38, 0.07, 0.26); banner(g, -0.25, 0.18 + wh - 0.05, d / 2 - 0.07, '#3f7a2e', 0.55, 0.24); }
-    for (let i = 0; i < 3 + k; i++) target(g, -1.25 + i * (2.6 / (2 + k)), 1.3, 1.0);
+    // an open colonnade with shooting lanes out to the targets, green roof, lookout towers
+    const k = lv - 4, wm = gold ? MARBLE() : STONE(), w = 2.4 + k * 0.25, d = 1.15, ph = 1.0 + k * 0.12, cx = -0.25, cz = -0.45;
+    add(g, box(w + 0.35, 0.2, d + 0.35), DSTONE(), cx, 0.1, cz);
+    const n = 5 + k;
+    for (let i = 0; i < n; i++) { const x = cx - w / 2 + 0.1 + i * (w - 0.2) / (n - 1); for (const z of [cz + d / 2 - 0.08, cz - d / 2 + 0.08]) { add(g, cyl(0.07, 0.085, ph, 10), wm, x, 0.2 + ph / 2, z); add(g, box(0.18, 0.07, 0.18), gold ? GOLD() : wm, x, 0.2 + ph, z); } }
+    add(g, box(w + 0.1, 0.14, d + 0.1), wm, cx, 0.2 + ph + 0.1, cz);
+    gable(g, w + 0.4, d + 0.5, 0.55, 0.2 + ph + 0.17, GREEN(), cx, cz);
+    if (gold) add(g, box(w + 0.45, 0.06, 0.06), GOLD(), cx, 0.2 + ph + 0.72, cz);
+    for (let i = 0; i < 3; i++) add(g, cyl(0.13, 0.11, 0.4, 8), WOOD(), cx - 0.8 + i * 0.8, 0.4, cz - 0.15);
+    for (let i = 0; i < 3 + k; i++) { const x = -1.15 + i * (2.3 / (2 + k)); add(g, box(0.05, 0.01, 0.75), mat('#f4f0e6', 0.9), x, 0.01, 0.6); target(g, x, 1.2, 1.0); }
+    if (gold) for (const s of [-1, 1]) {
+      const q = grp(g, cx + (w / 2 + 0.2) * s, 0, cz), th = 2.3;
+      add(q, cyl(0.3, 0.36, th, 8), wm, 0, th / 2, 0); add(q, cyl(0.42, 0.42, 0.08, 8), GOLD(), 0, th, 0);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; add(q, cyl(0.03, 0.03, 0.45, 5), DWOOD(), Math.cos(a) * 0.36, th + 0.25, Math.sin(a) * 0.36); }
+      add(q, cone(0.5, 1.2, 8), GREEN(), 0, th + 1.05, 0); add(q, sph(0.07, 8, 6), GOLD(), 0, th + 1.68, 0);
+      win(q, 0, th * 0.55, 0.33, 0.07, 0.24); banner(q, 0, th - 0.15, 0.34, '#3f7a2e', 0.55, 0.22);
+    } else {
+      const q = grp(g, 1.35, 0, cz - 0.1); add(q, box(0.7, 1.5, 0.7), wm, 0, 0.75, 0); add(q, box(0.85, 0.1, 0.85), DSTONE(), 0, 1.5, 0);
+      for (const [x, z] of [[0.36, 0.36], [-0.36, 0.36], [0.36, -0.36], [-0.36, -0.36]]) add(q, cyl(0.04, 0.04, 0.7, 6), DWOOD(), x, 1.9, z);
+      for (const [x, z, ww, dd] of [[0, 0.38, 0.8, 0.05], [0, -0.38, 0.8, 0.05], [0.38, 0, 0.05, 0.8], [-0.38, 0, 0.05, 0.8]]) add(q, box(ww, 0.22, dd), DWOOD(), x, 1.66, z);
+      pyr(q, 1.0, 1.0, 0.6, 2.25, GREEN()); door(q, 0, 0, 0.36, 0.3, 0.5); banner(g, cx, 0.2 + ph + 0.05, cz + d / 2 + 0.02, '#3f7a2e', 0.45, 0.24);
+    }
     return g;
   }
 
@@ -380,6 +461,28 @@ export function create() {
       add(g, box(2.0, 0.75, 1.3), STONE(), 0, 0.375, 0); gable(g, 2.25, 1.6, 0.7, 0.75, DWOOD());
       add(g, box(0.7, 0.55, 0.05), DARK(), -0.45, 0.28, 0.66); door(g, 0.45, 0, 0.66, 0.36, 0.55); shieldSign(g, 0.45, 1.0, 0.68, blue);
       add(g, box(1.0, 0.05, 0.05), DWOOD(), 0, 0.5, 1.05); for (const x of [-0.5, 0.5]) add(g, box(0.06, 0.55, 0.06), DWOOD(), x, 0.27, 1.05); hay(g, 1.25, 0.4);
+      return g;
+    }
+    if (lv >= 4) { // a knights' chapel: long nave, bell tower at the front, tall spire
+      const k = lv - 4, wm = gold ? MARBLE() : STONE(), rm = gold ? ROOF() : SLATE(), nw = 1.55 + k * 0.1, nl = 2.3 + k * 0.2, nh = 1.2 + k * 0.15, nz = -0.45;
+      add(g, box(nw + 0.7, 0.18, nl + 1.0), DSTONE(), 0, 0.09, nz + 0.3);
+      add(g, box(nw, nh, nl), wm, 0, 0.18 + nh / 2, nz);
+      gable(grp(g, 0, 0, nz, Math.PI / 2), nl + 0.15, nw + 0.4, 1.1 + k * 0.15, 0.18 + nh, rm);
+      for (let i = 0; i < 4; i++) { const z = nz - nl / 2 + 0.25 + i * (nl - 0.5) / 3; for (const s of [-1, 1]) { add(g, box(0.18, nh * 0.85, 0.2), wm, s * (nw / 2 + 0.08), 0.18 + nh * 0.42, z); if (i < 3) add(g, box(0.03, 0.42, 0.13), mat('#3a5fa8', 0.4), s * (nw / 2 + 0.01), 0.18 + nh * 0.6, z + (nl - 0.5) / 6); } }
+      const tw = 0.85, tz = nz + nl / 2 + 0.2, th = nh + 1.35 + k * 0.35;
+      add(g, box(tw, th, tw), wm, 0, 0.18 + th / 2, tz);
+      door(g, 0, 0.18, tz + tw / 2 + 0.01, 0.42, 0.62);
+      add(g, cyl(0.2, 0.2, 0.04, 18), glow('#5d8fe8'), 0, 0.18 + nh * 0.95, tz + tw / 2 + 0.01, Math.PI / 2); add(g, new THREE.TorusGeometry(0.21, 0.04, 6, 20), gold ? GOLD() : DSTONE(), 0, 0.18 + nh * 0.95, tz + tw / 2 + 0.03);
+      for (const [x, z, rx] of [[0, tw / 2, 0], [tw / 2, 0, 1], [-tw / 2, 0, 1]]) add(g, box(rx ? 0.03 : 0.22, 0.38, rx ? 0.22 : 0.03), DARK(), x, 0.18 + th - 0.35, tz + z);
+      add(g, cone(0.09, 0.16, 8), GOLD(), 0, 0.18 + th - 0.4, tz);
+      add(g, box(tw + 0.12, 0.1, tw + 0.12), gold ? GOLD() : DSTONE(), 0, 0.18 + th, tz);
+      const sh = 1.5 + k * 0.9; pyr(g, tw + 0.05, tw + 0.05, sh, 0.23 + th, rm, 0, tz);
+      for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { add(g, cone(0.09, 0.45, 6), gold ? GOLDS() : wm, x * tw / 2, 0.23 + th + 0.22, tz + z * tw / 2); }
+      if (gold) { add(g, sph(0.1, 10, 8), GOLD(), 0, 0.23 + th + sh + 0.05, tz); add(g, cone(0.04, 0.35, 6), GOLD(), 0, 0.23 + th + sh + 0.25, tz); for (const [x, z] of [[1, -1], [-1, -1]]) { add(g, box(0.25, nh + 0.5, 0.25), MARBLE(), x * (nw / 2 + 0.05), 0.18 + (nh + 0.5) / 2, nz - nl / 2 + 0.05); add(g, cone(0.13, 0.5, 6), ROOF(), x * (nw / 2 + 0.05), 0.18 + nh + 0.75, nz - nl / 2 + 0.05); add(g, sph(0.05, 8, 6), GOLD(), x * (nw / 2 + 0.05), 0.18 + nh + 1.03, nz - nl / 2 + 0.05); } }
+      else flag(g, blue, 0, 0.23 + th + sh - 0.1, tz, 0.8);
+      for (const s of [-1, 1]) { banner(g, s * (tw / 2 + 0.25), 0.18 + nh - 0.05, nz + nl / 2 + 0.02, blue, 0.65, 0.24); shieldSign(g, s * (tw / 2 + 0.25), 0.18 + nh * 0.32, nz + nl / 2 + 0.04, s < 0 ? blue : '#c3cad4'); }
+      for (let i = 0; i < 3; i++) add(g, cyl(0.025, 0.035, 1.5, 6), gold ? GOLD() : WOOD(), nw / 2 + 0.45 + i * 0.12, 0.75, 0.75, 0.12, 0, 0); add(g, box(0.5, 0.06, 0.06), DWOOD(), nw / 2 + 0.57, 0.9, 0.8);
+      if (gold) { add(g, cyl(0.3, 0.36, 0.5, 12), MARBLE(), -1.25, 0.25, 1.05); add(g, new THREE.TorusGeometry(0.32, 0.04, 6, 18), GOLD(), -1.25, 0.48, 1.05, Math.PI / 2); const kn = UNITS.knight(0); kn.scale.setScalar(0.62); kn.position.set(-1.25, 0.5, 1.05); kn.rotation.y = 0.5; kn.traverse(o => { if (o.isMesh) o.material = GOLDS(); }); g.add(kn); }
       return g;
     }
     const k = lv - 2, w = 2.2 + k * 0.15, d = 1.45 + k * 0.08, wh = 1.0 + k * 0.18, wm = gold ? MARBLE() : STONE();
@@ -405,6 +508,7 @@ export function create() {
     const tip = h + 0.9 + lv * 0.18;
     add(g, new THREE.OctahedronGeometry(0.14 + lv * 0.03), glow('#8fe8ff'), 0.06, tip + 0.15, -0.05, 0, 0.3, 0, [0.8, 1.4, 0.8]);
     door(g, 0, lv >= 2 ? 0.2 : 0, r + 0.06, 0.34, 0.55); for (let i = 0; i < Math.min(3, lv); i++) add(g, box(0.18, 0.26, 0.04), glow('#8fe8ff'), 0, h * 0.45 + i * 0.5, r + 0.04);
+    if (lv >= 2) { add(g, cyl(r + 0.16, r + 0.16, 0.07, 18), DWOOD(), 0, h * 0.62, 0); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; add(g, cyl(0.02, 0.02, 0.2, 4), DWOOD(), Math.cos(a) * (r + 0.14), h * 0.62 + 0.12, Math.sin(a) * (r + 0.14)); } for (const s of [-1, 1]) banner(g, s * 0.32, h * 0.58, r + 0.07, '#6b3fc0', 0.45, 0.16); }
     if (lv >= 3) { const sh = h * 0.65; add(g, cyl(0.3, 0.34, sh, 12), wm, -r - 0.25, sh / 2, -0.2); add(g, cone(0.42, 0.7, 12), PURPLE(), -r - 0.25, sh + 0.35, -0.2); }
     if (lv >= 4) { const sh = h * 0.55; add(g, cyl(0.26, 0.3, sh, 12), wm, r + 0.25, sh / 2, -0.25); add(g, cone(0.38, 0.6, 12), PURPLE(), r + 0.25, sh + 0.3, -0.25); for (let i = 0; i < 4; i++) { const a = i / 4 * 6.283 + 0.4; add(g, new THREE.OctahedronGeometry(0.1), glow('#c9a2ff'), Math.cos(a) * (r + 0.45), h * 0.8 + (i % 2) * 0.25, Math.sin(a) * (r + 0.45), 0, 0, 0, [0.7, 1.4, 0.7]); } }
     if (gold) { for (const [y, rr, tilt] of [[h * 0.7, r + 0.55, 0.25], [h * 0.95, r + 0.45, -0.3]]) add(g, new THREE.TorusGeometry(rr, 0.035, 6, 30), GOLD(), 0, y, 0, Math.PI / 2 + tilt, 0, tilt); add(g, sph(0.09), GOLD(), 0, tip + 0.5, 0); }
