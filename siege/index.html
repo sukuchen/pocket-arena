@@ -385,7 +385,7 @@ function draw3B(b) {
   const c = B3[key]; if (!c) return false;
   const bx = S3D.BOX[k], rec = k === 'cannon' && b.fire > 0 ? -3 : 0;
   at(b.x + Math.cos(b.ang || 0) * rec, b.y + Math.sin(b.ang || 0) * rec * .6); cx.drawImage(c, bx[0], bx[2], bx[1] - bx[0], bx[3] - bx[2]);
-  const top = { castle: 150 + Math.min(3, b.lv) * 6, archer: 92 + b.lv * 6, cannon: 46, barracks: 70 + b.lv * 8, mine: 44, range: 70 + b.lv * 8, hall: 74 + b.lv * 8, guild: 100 + b.lv * 6, frost: 90 + b.lv * 6, shrine: 60 + b.lv * 4, camp: 64 }[k] || 60;
+  const top = (S3D.top && S3D.top(k, b.lv)) || { castle: 150 + Math.min(3, b.lv) * 6, archer: 92 + b.lv * 6, cannon: 46, barracks: 70 + b.lv * 8, mine: 44, range: 70 + b.lv * 8, hall: 74 + b.lv * 8, guild: 100 + b.lv * 6, frost: 90 + b.lv * 6, shrine: 60 + b.lv * 4, camp: 64 }[k] || 60;
   if (b.lv > 1 && k !== 'castle') { scr(); cx.fillStyle = '#ffcc33'; cx.font = '800 ' + Math.round(10 * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillText('★'.repeat(b.lv - 1), sx(b.x), sy(b.y) + 14 * Z); at(b.x, b.y); }
   if (b.hit > 0) { cx.fillStyle = 'rgba(255,80,60,.28)'; ell(cx, 0, -top * .45, (bx[1] - bx[0]) * .4, top * .5); }
   if (k === 'castle') { scr(); hpBar(sx(b.x), sy(b.y) - (top + 8) * Z, 80 * Z, b.hp / b.max, b.hp / b.max > .4 ? '#6be06b' : '#ff6b5a'); }
@@ -1443,7 +1443,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 resize(); renderMenu(); requestAnimationFrame(frame);
-try { const tc = document.createElement('canvas'); if (tc.getContext('webgl2') || tc.getContext('webgl')) import('./s3d.js').then(m => { S3D = m.create(); queue3D(); }).catch(() => {}); } catch (e) {}
+try { const tc = document.createElement('canvas'); if (tc.getContext('webgl2') || tc.getContext('webgl')) import('./s3d.js').then(m => { const s3 = m.create(); s3.ready.then(() => { S3D = s3; queue3D(); }); }).catch(() => {}); } catch (e) {}
 
 // test hooks
 window.__hs = {

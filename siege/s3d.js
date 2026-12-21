@@ -2,6 +2,7 @@
 // and rendered into flat pictures from the game's own viewing angle. The game draws them
 // like any other sprite, so play and speed are unchanged.
 import * as THREE from '../kingdom/lib/three.module.min.js';
+import { loadArt } from './art.js';
 
 export function create() {
   const P = 21; // logical game units per metre
@@ -237,11 +238,39 @@ export function create() {
     for (let i = 0; i < 3; i++) add(g, cyl(0.04, 0.04, 1.4, 6), DWOOD(), 1.0, 0.7, -0.5 + i * 0.35, 0, 0, 0.25);
     return g;
   }
+  // ---------- artist made models (Quaternius, CC0) where the pack has a match ----------
+  const ART = {}, TOP = {};
+  const ARTN = { castle: 'Wonder_L', archer: 'WatchTower_L', barracks: 'Barracks_L', range: 'Archery_L', shrine: 'TownCenter_L', hall: 'TowerHouse', mine: 'Mine' };
+  const FIT = { castle: 5.6, archer: 2.7, barracks: 3.7, range: 3.9, hall: 3.7, mine: 2.9, shrine: 3.1 }; // widest level, metres across
+  const ext = m => Math.max(m.hi[0] - m.lo[0], m.hi[2] - m.lo[2]);
+  const artName = (k, lv) => ARTN[k] && (ARTN[k].endsWith('_L') ? ARTN[k] + (k === 'castle' ? (lv < 3 ? 2 : 3) : Math.min(3, lv)) : ARTN[k]);
+  function artModel(k, lv) {
+    const m = ART[artName(k, lv)]; if (!m) return null;
+    const big = ART[artName(k, 3)] || m; let sc = FIT[k] / ext(big); sc = Math.max(sc, FIT[k] * 0.82 / ext(m));
+    const inner = m.make(); inner.position.set(-(m.lo[0] + m.hi[0]) / 2, -m.lo[1], -(m.lo[2] + m.hi[2]) / 2);
+    const g = new THREE.Group(); g.add(inner); g.scale.setScalar(sc); g.userData = { m, sc }; return g;
+  }
+  // the sprite box: where the model's corners land on screen, in game units
+  function fitBox(k) {
+    let x0 = 0, x1 = 0, y0 = 0, y1 = 0;
+    for (const lv of [1, 2, 3]) {
+      const g = artModel(k, lv); if (!g) continue; const { m, sc } = g.userData, cx = (m.lo[0] + m.hi[0]) / 2, cz = (m.lo[2] + m.hi[2]) / 2;
+      let t = 0;
+      for (const X of [m.lo[0], m.hi[0]]) for (const Y of [m.lo[1], m.hi[1]]) for (const Z of [m.lo[2], m.hi[2]]) {
+        const x = (X - cx) * sc, y = (Y - m.lo[1]) * sc, z = (Z - cz) * sc, sy = -(y * Math.cos(EL) - z * Math.sin(EL));
+        x0 = Math.min(x0, x * P); x1 = Math.max(x1, x * P); y0 = Math.min(y0, sy * P); y1 = Math.max(y1, sy * P); t = Math.min(t, sy * P);
+      }
+      TOP[k + lv] = Math.round(-t);
+    }
+    if (x1 > x0) BOX[k] = [Math.floor(x0) - 6, Math.ceil(x1) + 6, Math.floor(y0) - 6, Math.ceil(y1) + 8];
+  }
+  const ready = loadArt(new URL('art.bin', import.meta.url)).then(a => { Object.assign(ART, a); for (const k in ARTN) fitBox(k); }).catch(() => {});
+
   const BOX = { castle: [-80, 80, -170, 45], archer: [-32, 32, -95, 22], cannon: [-34, 34, -42, 22], barracks: [-52, 52, -80, 28], mine: [-34, 34, -46, 22],
     range: [-56, 56, -82, 30], hall: [-58, 58, -86, 30], guild: [-34, 34, -118, 22], frost: [-30, 30, -100, 20], shrine: [-38, 38, -72, 22], camp: [-56, 44, -70, 24] };
   function bld(kind, lv, s, yaw = 0) {
-    const g = kind === 'castle' ? castle(lv) : kind === 'archer' ? tower(lv) : kind === 'cannon' ? cannon(lv, yaw) : kind === 'barracks' ? barracks(lv)
-      : kind === 'range' ? hall(lv, '#4f8a3c', 'bow') : kind === 'hall' ? hall(lv, '#b03a2e', 'knight') : kind === 'guild' ? guild(lv) : kind === 'frost' ? frost(lv) : kind === 'shrine' ? shrine(lv) : kind === 'camp' ? camp() : mine(lv);
+    const g = artModel(kind, lv) || (kind === 'castle' ? castle(lv) : kind === 'archer' ? tower(lv) : kind === 'cannon' ? cannon(lv, yaw) : kind === 'barracks' ? barracks(lv)
+      : kind === 'range' ? hall(lv, '#4f8a3c', 'bow') : kind === 'hall' ? hall(lv, '#b03a2e', 'knight') : kind === 'guild' ? guild(lv) : kind === 'frost' ? frost(lv) : kind === 'shrine' ? shrine(lv) : kind === 'camp' ? camp() : mine(lv));
     return shoot(g, BOX[kind], s);
   }
 
@@ -250,6 +279,23 @@ export function create() {
   function prop(kind, v, deco, s) {
     const g = new THREE.Group(), r = (n => () => (n = (n * 16807) % 2147483647) / 2147483647)(v * 977 + 13);
     let bx;
+    const leafy = c => c[1] > c[0] * 1.2 && c[1] > c[2];
+    const artTree = deco === 'grass' ? ['Tree1', 'Tree2', 'PineTree'][v % 3] : deco === 'snow' ? 'PineTree' : deco === 'desert' && !(v % 2) ? 'Tree2' : null;
+    if (kind === 'tree' && ART[artTree]) {
+      const m = ART[artTree], tint = deco === 'snow' ? '#3f6e58' : deco === 'desert' ? '#7c9a3e' : null;
+      const inner = tint ? m.recolor(c => leafy(c) ? tint : null) : m.make(); inner.position.set(-(m.lo[0] + m.hi[0]) / 2, -m.lo[1], -(m.lo[2] + m.hi[2]) / 2);
+      g.add(inner); g.scale.setScalar((2.5 + r() * 0.8) / (m.hi[1] - m.lo[1])); g.rotation.y = r() * 6.283;
+      if (deco === 'snow') add(g, cone(0.3 / g.scale.x, 0.25 / g.scale.x, 9), mat('#f4f7fb', 0.8), 0, (m.hi[1] - m.lo[1]) * 0.98, 0);
+      return shoot(g, [-34, 34, -92, 18], s);
+    }
+    const artRock = ['Rock_1', 'Rock_2', 'Rock_3', 'Rock_1'][v % 4];
+    if (kind === 'rock' && ART[artRock]) {
+      const m = ART[artRock], col = { snow: '#9aa8b8', ember: '#4a3a36', desert: '#b8946a' }[deco];
+      const inner = col ? m.recolor(() => col) : m.make(); inner.position.set(-(m.lo[0] + m.hi[0]) / 2, -m.lo[1], -(m.lo[2] + m.hi[2]) / 2);
+      g.add(inner); g.scale.setScalar((1.9 + r() * 0.5) / ext(m)); g.rotation.y = v * 1.7;
+      if (deco === 'snow') add(g, sph(0.6, 12, 8, 0, 6.283, 0, 1.57), mat('#f4f7fb', 0.8), 0, (m.hi[1] - m.lo[1]) * g.scale.x * 0.8 / g.scale.x, 0, 0, 0, 0, [0.8 / g.scale.x, 0.28 / g.scale.x, 0.6 / g.scale.x]);
+      return shoot(g, [-50, 50, -60, 24], s);
+    }
     if (kind === 'tree') {
       const [c1, c2] = SCENE_TREE[deco] || SCENE_TREE.grass, sc = 0.9 + r() * 0.5;
       if (deco === 'desert' && v % 2) { add(g, cap(0.18, 1.2), mat('#4f8a3c', 0.8), 0, 0.8, 0); add(g, cap(0.11, 0.35), mat('#4f8a3c', 0.8), -0.32, 1.0, 0, 0, 0, 0.3); add(g, cap(0.11, 0.3), mat('#4f8a3c', 0.8), 0.3, 1.2, 0, 0, 0, -0.3); }
@@ -267,5 +313,5 @@ export function create() {
     }
     return shoot(g, bx, s);
   }
-  return { unit, bld, prop, BOX, PROPBOX: { tree: [-34, 34, -92, 18], rock: [-50, 50, -60, 24] } };
+  return { ready, top: (k, lv) => TOP[k + Math.min(3, lv)], unit, bld, prop, BOX, PROPBOX: { tree: [-34, 34, -92, 18], rock: [-50, 50, -60, 24] } };
 }
