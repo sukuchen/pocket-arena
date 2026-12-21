@@ -1,6 +1,6 @@
 // The list of games on the console. Used by the launcher page and by sw.js (offline storage).
 // To add a game: put it in its own folder, add an entry here listing every file it needs, and bump CONSOLE_CACHE.
-self.CONSOLE_CACHE = 'pocket-console-v35';
+self.CONSOLE_CACHE = 'pocket-console-v36';
 self.GAMES = [
   { id: 'arena', cat: 'adventure', name: 'Pocket Arena', tag: 'Arena brawler', color: '#3fa7ff', files: ['index.html', 'game.js'],
     desc: 'Fight in teams of three with bot teammates. Five modes, nine fighters, six cups, a boss at the end of each.' },
@@ -8,7 +8,7 @@ self.GAMES = [
     desc: 'Explore a hidden map, build up your land, raise an army and capture every rival king. Saves after every move.' },
   { id: 'dodge', cat: 'adventure', name: 'Pocket Dodgeball', tag: 'Sports action', color: '#e8562a', files: ['index.html'],
     desc: 'Open field dodgeball in six outdoor settings. Run, throw, catch, grab items and revive your teammates.' },
-  { id: 'siege', cat: 'adventure', name: 'Pocket Siege', tag: 'Castle defence', color: '#2f7ae5', files: ['index.html', 's3d.js', 'art.js', 'art.bin'],
+  { id: 'siege', cat: 'adventure', name: 'Pocket Siege', tag: 'Castle defence', color: '#2f7ae5', files: ['index.html', 's3d.js', 'art.js', 'art.bin', 'hero.webp', 'ally.webp', 'bow.webp', 'mage.webp', 'knight.webp', 'grunt.webp', 'runner.webp', 'shield.webp', 'brute.webp', 'shaman.webp', 'rarcher.webp', 'boss.webp'],
     desc: 'Hold your fort against a sea of red raiders. Collect gold, build towers and cannons, and lead your own army.' },
   { id: 'jewels', cat: 'quick', name: 'Jewel Burst', tag: 'Swap and burst', color: '#ec4899', files: ['index.html'],
     desc: 'Swap jewels to line up three or more. Longer lines and L shapes make bombs, lightning and prisms. Journey, Rush and Zen.' },

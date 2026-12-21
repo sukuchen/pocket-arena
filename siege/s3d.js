@@ -51,6 +51,81 @@ export function create() {
   // frames: 0 standing, 1 mid stride, 2 attacking, 3 fallen
   const UP = new THREE.Vector3(0, 1, 0), BC = new Map(), basic = c => { let m = BC.get(c); if (!m) { m = new THREE.MeshBasicMaterial({ color: c }); BC.set(c, m); } return m; };
   const SKINA = '#f6d2b8', HAND = -0.47;
+  // ---------- painted anime faces ----------
+  // the head: a round skull that narrows into a pointed chin; f.jaw is how narrow, f.chin how long
+  function sculpt(geo, f) {
+    const a = geo.attributes.position;
+    for (let i = 0; i < a.count; i++) {
+      let x = a.getX(i), y = a.getY(i), z = a.getZ(i); const t = Math.min(1, Math.max(0, (0.03 - y) / 0.23));
+      if (t > 0) { const n = 1 - (f.jaw ?? 0.4) * Math.pow(t, 1.4); x *= n; z *= 1 - 0.18 * t * t; y -= (f.chin ?? 1) * 0.045 * t * t; if (z > 0) z += 0.02 * t * t * (f.chin ?? 1); }
+      if (y > 0.05) x *= 1 + (f.crown ?? 0.03) * Math.min(1, (y - 0.05) / 0.1);
+      a.setXYZ(i, x, y, z);
+    }
+    geo.computeVertexNormals(); return geo;
+  }
+  // features are drawn in head units: x right, y up, the eyes' line at y = 0, the face 0.2 wide each side
+  const FACES = new Map();
+  function faceMat(f, mood, shut) {
+    const key = JSON.stringify([f, mood, shut]); let m = FACES.get(key); if (m) return m;
+    const W = 512, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.setTransform(W / 1.8 / 0.2, 0, 0, -H / 1.75 / 0.2, W / 2, (Math.PI / 2 - 0.75) / 1.75 * H);
+    paintFace(g, f, mood, shut);
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    m = new THREE.MeshBasicMaterial({ map: tx, transparent: true, polygonOffset: true, polygonOffsetFactor: -2 }); FACES.set(key, m); return m;
+  }
+  function paintFace(g, f, mood, shut) {
+    const ink = f.ink || '#1c1216', line = f.line || '#a8665a', angry = mood === 'angry' || mood === 'fierce' || mood === 'snarl';
+    const w = f.eyeW ?? 0.1, h = (f.eyeH ?? 0.05) * (angry ? 0.85 : 1), gap = f.gap ?? 0.078, sl = f.slant ?? 0.1;
+    const stroke = (lw, col, fn) => { g.beginPath(); fn(); g.lineWidth = lw; g.strokeStyle = col; g.lineCap = 'round'; g.lineJoin = 'round'; g.stroke(); };
+    for (const s of [-1, 1]) {
+      const ex = gap * s, ey = f.eyeY ?? 0, ix = ex - s * w * 0.48, iy = ey - h * 0.15, ox = ex + s * w * 0.52, oy = ey + sl * w;
+      const top = () => { g.moveTo(ix, iy); g.bezierCurveTo(ix + s * w * 0.22, ey + h * (f.lidArc ?? 0.95), ox - s * w * 0.25, ey + h * 0.85 + sl * w * 0.5, ox, oy); };
+      const eye = () => { top(); g.bezierCurveTo(ox - s * w * 0.15, ey - h * (f.under ?? 0.75), ix + s * w * 0.2, ey - h * 0.8, ix, iy); g.closePath(); };
+      if (shut) { stroke(0.01, ink, () => { g.moveTo(ix, iy); g.quadraticCurveTo(ex, ey - h * 0.45, ox, oy - h * 0.2); }); }
+      else {
+        g.save(); g.beginPath(); eye(); g.fillStyle = f.white || '#fbf8f6'; g.fill(); g.clip();
+        const ir = w * (f.iris ?? 0.3), icx = ex + s * w * (f.look ?? 0.03), icy = ey + h * 0.02, iry = ir * (f.irisTall ?? 1.25);
+        const gr = g.createLinearGradient(0, icy + iry, 0, icy - iry); gr.addColorStop(0, f.eye1); gr.addColorStop(0.55, f.eye2); gr.addColorStop(1, f.eye3 || f.eye2);
+        g.beginPath(); g.ellipse(icx, icy, ir, iry, 0, 0, 6.283); g.fillStyle = gr; g.fill(); g.lineWidth = 0.004; g.strokeStyle = f.ring || ink; g.stroke();
+        if (f.slitPupil) { g.beginPath(); g.ellipse(icx, icy, ir * 0.16, iry * 0.75, 0, 0, 6.283); g.fillStyle = '#0a0406'; g.fill(); }
+        else { g.beginPath(); g.ellipse(icx, icy + iry * 0.05, ir * 0.42, iry * 0.48, 0, 0, 6.283); g.fillStyle = f.pupil || '#120a10'; g.fill(); }
+        g.globalAlpha = 0.35; g.beginPath(); g.rect(ex - w, ey + h * 0.25, w * 2, h); g.fillStyle = '#4a3a50'; g.fill(); g.globalAlpha = 1; // the lid's shadow
+        g.beginPath(); g.ellipse(icx - ir * 0.38, icy + iry * 0.32, ir * 0.3, iry * 0.24, -0.4, 0, 6.283); g.fillStyle = '#ffffff'; g.fill();
+        g.beginPath(); g.ellipse(icx + ir * 0.42, icy - iry * 0.42, ir * 0.12, iry * 0.1, 0, 0, 6.283); g.fill();
+        g.restore();
+        stroke(f.lidW ?? 0.011, ink, top);
+        g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + s * w * 0.2, oy + h * 0.35); g.lineTo(ox - s * w * 0.12, oy + h * 0.12); g.closePath(); g.fillStyle = ink; g.fill(); // the outer lash flick
+        stroke(0.0035, ink, () => { g.moveTo(ox - s * w * 0.05, oy - h * 0.25); g.bezierCurveTo(ox - s * w * 0.2, ey - h * 0.85, ex, ey - h * 0.9, ex - s * w * 0.1, ey - h * 0.82); });
+        if (f.crease !== false) stroke(0.0028, line, () => { g.moveTo(ix + s * w * 0.25, ey + h * 1.25); g.quadraticCurveTo(ex, ey + h * 1.6 + sl * w * 0.4, ox - s * w * 0.1, oy + h * 0.6); });
+      }
+      // brows: tapered, thick at the inner end
+      const by = (f.browY ?? 0.1) - (angry ? 0.012 : 0), bt = (f.browTilt ?? 0.15) + (angry ? 0.35 : mood === 'sly' ? 0.15 : 0), bw = f.browW ?? 0.012;
+      const bi = [ex - s * w * 0.42, by - 0.01 - bt * 0.03], bo = [ex + s * w * 0.68, by + 0.034 - (f.browArc ?? 0) * 0.004];
+      g.beginPath(); g.moveTo(bi[0], bi[1] + bw); g.quadraticCurveTo(ex + s * w * 0.1, by + 0.02 + bw * 0.6, bo[0], bo[1]); g.quadraticCurveTo(ex + s * w * 0.12, by + 0.01, bi[0], bi[1]); g.closePath(); g.fillStyle = f.brow || ink; g.fill();
+      if (f.mark && s === f.mark.side) { g.globalAlpha = 0.85; g.fillStyle = f.mark.col; g.beginPath(); g.ellipse(ex + s * 0.02, by + 0.03, 0.03, 0.018, 0.3 * s, 0, 6.283); g.fill(); g.globalAlpha = 1; }
+      if (f.blush) { g.globalAlpha = 0.25; g.fillStyle = '#ff6a7a'; g.beginPath(); g.ellipse(ex + s * 0.02, ey - 0.06, 0.035, 0.012, 0, 0, 6.283); g.fill(); g.globalAlpha = 1; }
+    }
+    if (f.shade) { // a soft shadow down the far cheek and under the cheekbone
+      const gr = g.createRadialGradient(0.16, -0.09, 0.01, 0.16, -0.09, 0.09); gr.addColorStop(0, 'rgba(150,80,70,0.28)'); gr.addColorStop(1, 'rgba(150,80,70,0)'); g.fillStyle = gr; g.fillRect(0.04, -0.22, 0.2, 0.2);
+      g.globalAlpha = 0.22; g.strokeStyle = '#a05a50'; g.lineWidth = 0.004; g.beginPath(); g.moveTo(0.13, -0.05); g.quadraticCurveTo(0.12, -0.1, 0.08, -0.13); g.stroke(); g.globalAlpha = 1;
+    }
+    // nose: a single shadow line, light comes from the left
+    stroke(0.0045, line, () => { g.moveTo(0.012, -0.03); g.quadraticCurveTo(0.018, -0.055, 0.006, -0.07); });
+    // mouth
+    const my = f.mouthY ?? -0.118;
+    if (shut) stroke(0.004, line, () => { g.moveTo(-0.022, my); g.lineTo(0.022, my - 0.003); });
+    else if (mood === 'fierce' || mood === 'snarl') {
+      g.beginPath(); g.moveTo(-0.034, my + 0.006); g.quadraticCurveTo(0, my + 0.014, 0.036, my + 0.008); g.quadraticCurveTo(0.02, my - 0.036, -0.004, my - 0.034); g.quadraticCurveTo(-0.026, my - 0.03, -0.034, my + 0.006); g.fillStyle = '#5a1420'; g.fill();
+      g.beginPath(); g.moveTo(-0.03, my + 0.004); g.quadraticCurveTo(0, my + 0.011, 0.032, my + 0.006); g.lineTo(0.03, my - 0.002); g.quadraticCurveTo(0, my + 0.003, -0.028, my - 0.003); g.fillStyle = '#ffffff'; g.fill();
+      g.beginPath(); g.ellipse(0.002, my - 0.024, 0.014, 0.006, 0, 0, 6.283); g.fillStyle = '#c0505a'; g.fill();
+      stroke(0.004, ink, () => { g.moveTo(-0.036, my + 0.006); g.quadraticCurveTo(0, my + 0.015, 0.038, my + 0.008); });
+    } else if (mood === 'grin') {
+      stroke(0.005, ink, () => { g.moveTo(-0.03, my + 0.001); g.quadraticCurveTo(0.004, my - 0.01, 0.036, my + 0.012); }); stroke(0.004, ink, () => { g.moveTo(0.036, my + 0.012); g.lineTo(0.042, my + 0.016); });
+      stroke(0.003, line, () => { g.moveTo(-0.01, my - 0.018); g.lineTo(0.012, my - 0.018); });
+    } else if (mood === 'angry') stroke(0.0045, ink, () => { g.moveTo(-0.026, my - 0.004); g.quadraticCurveTo(0, my + 0.006, 0.026, my - 0.004); });
+    else if (mood === 'sly') stroke(0.0045, ink, () => { g.moveTo(-0.02, my); g.quadraticCurveTo(0.01, my - 0.006, 0.03, my + 0.012); });
+    else stroke(0.004, ink, () => { g.moveTo(-0.022, my); g.quadraticCurveTo(0, my - 0.006, 0.024, my + 0.002); });
+  }
   function figure(o, frame) {
     const g = new THREE.Group(), body = mat(o.body, o.metal ? 0.4 : 0.7, o.metal || 0), dark = mat(o.dark, 0.75), stride = frame === 1 ? 0.5 : frame === 2 ? 0.35 : 0;
     const skin = mat(o.skin || SKINA, 0.65), coat = mat(o.coat || o.body, 0.75);
@@ -70,11 +145,16 @@ export function create() {
     const armL = limb(g, 0.36, 0.052, o.bareArms ? skin : coat, 0.25, 1.2, 0, o.armL ?? 0.15 + stride * 0.4, 0.15);
     const hand = o.glove ? mat(o.glove, 0.6) : skin; add(armR, sph(0.055), hand, 0, HAND, 0); add(armL, sph(0.055), hand, 0, HAND, 0);
     const head = new THREE.Group(); head.position.set(0, 1.62, 0.02); head.scale.setScalar(1.36); head.rotation.x = -0.2; g.add(head);
-    add(head, sph(0.2, 22, 16), skin, 0, 0.01, 0, 0, 0, 0, [0.95, 1, 0.95]);
-    add(head, cone(0.16, 0.17, 14), skin, 0, -0.13, 0.025, Math.PI, 0, 0, [0.95, 1, 0.85]); // the sharp jaw
-    face(head, o.face || 'calm', frame === 3, o);
+    if (o.fx) { // a sculpted head with a painted face
+      add(head, sculpt(sph(0.2, 36, 28), o.fx), skin, 0, 0.01, 0);
+      add(head, sculpt(new THREE.SphereGeometry(0.2025, 56, 40, Math.PI / 2 - 0.9, 1.8, 0.75, 1.75), o.fx), faceMat(o.fx, o.face || 'calm', frame === 3), 0, 0.01, 0);
+    } else {
+      add(head, sph(0.2, 22, 16), skin, 0, 0.01, 0, 0, 0, 0, [0.95, 1, 0.95]);
+      add(head, cone(0.16, 0.17, 14), skin, 0, -0.13, 0.025, Math.PI, 0, 0, [0.95, 1, 0.85]); // the sharp jaw
+      face(head, o.face || 'calm', frame === 3, o);
+    }
     if (o.mask) { add(head, sph(0.205, 18, 10, 0, 6.283, 1.62, 1.1), mat(o.mask, 0.8), 0, 0.0, 0.0, 0, 0, 0, [1.04, 1.1, 1.06]); add(head, cone(0.17, 0.18, 14), mat(o.mask, 0.8), 0, -0.13, 0.03, Math.PI, 0, 0, [1.02, 1.04, 0.95]); }
-    if (o.hair) hair(head, o.hair, o.style || 'up', !!(o.helm || o.hood));
+    if (o.hair) hair(head, o.hair, o.style || 'up', !!(o.helm || o.hood), o.bangs ?? 1, o.hairLen ?? 1);
     if (o.helm) { const hm = mat(o.helm, 0.35, o.helmMetal ?? 0.5); add(head, sph(0.228, 18, 10, 0, 6.283, 0, 1.12), hm, 0, 0.035, 0); add(head, new THREE.TorusGeometry(0.21, 0.026, 6, 22), hm, 0, 0.035 + 0.228 * Math.cos(1.12), 0, Math.PI / 2); }
     if (o.hood) { const hm = mat(o.hood, 0.85); add(head, sph(0.24, 18, 12, Math.PI / 2 + 0.85, 6.283 - 1.7, 0, 2.2), hm, 0, 0.02, -0.01); add(head, cone(0.1, 0.22, 8), hm, 0, 0.14, -0.23, -1.1); }
     if (o.band) { add(head, new THREE.TorusGeometry(0.2, 0.022, 6, 24), mat(o.band, o.bandMetal ? 0.3 : 0.7, o.bandMetal || 0), 0, 0.125, -0.02, Math.PI / 2 - 0.3); if (o.tails) for (const s of [-1, 1]) add(head, box(0.045, 0.3, 0.015), mat(o.band, 0.7), 0.05 * s, -0.02, -0.23, 0.35, 0, 0.3 * s); }
@@ -89,19 +169,74 @@ export function create() {
     const n = new THREE.Vector3(Math.sin(th) * Math.sin(ph), Math.cos(th), Math.sin(th) * Math.cos(ph)), d = n.clone().add(new THREE.Vector3(0, up - droop, -sweep)).normalize();
     const c = new THREE.Mesh(cone(r, len, 5), m); c.position.copy(n).multiplyScalar(0.18).addScaledVector(d, len * 0.42); c.quaternion.setFromUnitVectors(UP, d); c.rotateY(ph); c.scale.z = 0.38; head.add(c); return c;
   }
-  function hair(head, col, style, covered) {
+  // a lock of hair: a flat pointed blade from a (root) to b (tip), lying along the head
+  const HC = new THREE.Vector3(0, 0.01, 0);
+  function lock(head, m, a, b, r = 0.05, flat = 0.35) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), y = B.clone().sub(A), len = y.length(); y.normalize();
+    const out = A.clone().add(B).multiplyScalar(0.5).sub(HC).normalize(), z = out.sub(y.clone().multiplyScalar(out.dot(y))).normalize(), x = new THREE.Vector3().crossVectors(y, z);
+    const c = new THREE.Mesh(cone(r, len, 4), m); c.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+    c.position.copy(A).add(B).multiplyScalar(0.5); c.scale.set(1, 1, flat); head.add(c); return c;
+  }
+  const SP = (th, ph, r) => [r * Math.sin(th) * Math.sin(ph), 0.01 + r * Math.cos(th), r * Math.sin(th) * Math.cos(ph)];
+  const FR = (x, y, off = 0.018) => [x, y, Math.sqrt(Math.max(0.0004, (0.2 + off) ** 2 - x * x - (y - 0.01) ** 2))];
+  // a strand of hair: a tapered ribbon that follows a curve over the head, ridged down the middle
+  const HM = new Map(), hairMat = c => { let m = HM.get(c); if (!m) { m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.42, metalness: 0.05, side: THREE.DoubleSide, emissive: new THREE.Color(c).multiplyScalar(0.22) }); HM.set(c, m); } return m; };
+  function strand(head, m, pts, w0 = 0.09, ridge = 0.18) {
+    const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), N = 14, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, p = cv.getPoint(t), tg = cv.getTangent(t), n = p.clone().sub(HC).normalize(), sd = new THREE.Vector3().crossVectors(tg, n).normalize();
+      const w = w0 * Math.pow(1 - t, 0.75) * (0.75 + 0.25 * Math.sin(Math.PI * Math.min(1, t * 1.6)));
+      for (const k of [-1, 0, 1]) { const q = p.clone().addScaledVector(sd, k * w / 2).addScaledVector(n, k === 0 ? w * ridge : 0); pos.push(q.x, q.y, q.z); }
+      if (i < N) { const o = i * 3; idx.push(o, o + 3, o + 1, o + 1, o + 3, o + 4, o + 1, o + 4, o + 2, o + 2, o + 4, o + 5); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    head.add(new THREE.Mesh(geo, m));
+  }
+  // a shaggy cut: smooth round crown swirling out from the back of the top, long pointed bangs
+  // falling into the eyes, side locks down to the jaw, a layered nape
+  function shag(head, col) {
+    const m = hairMat(col), base = mat('#' + new THREE.Color(col).multiplyScalar(0.62).getHexString(), 0.6);
+    add(head, sph(0.222, 22, 14, 0, 6.283, 0, 1.15), base, 0, 0.022, -0.006, 0, 0, 0, [1.05, 1.12, 1.05]);
+    add(head, sph(0.222, 20, 14, Math.PI, Math.PI, 0, 1.95), base, 0, 0.01, -0.01, 0, 0, 0, [1.02, 1, 1.03]);
+    const R = 0.248, W = [0, 0.04 + R * Math.cos(0.42), -R * Math.sin(0.42)];
+    const thY = y => Math.acos(Math.max(-1, Math.min(1, (y - 0.01) / 0.2)));
+    // bangs: over the top of the head and down the brow, ending near the eyes
+    for (const [ph0, ph1, ty, w] of [[-0.5, -0.62, -0.025, 0.1], [-0.3, -0.38, 0.0, 0.1], [-0.12, -0.15, 0.03, 0.095], [0.04, 0.05, -0.035, 0.09], [0.2, 0.25, 0.035, 0.095], [0.38, 0.45, 0.01, 0.1], [0.56, 0.66, -0.025, 0.1]]) {
+      const th = thY(ty); strand(head, m, [W, SP(0.2, ph0 * 0.5, R + 0.04), SP(0.75, ph0, R + 0.03), SP(th - 0.38, ph1, 0.242), SP(th, ph1 * 1.04, 0.222)], w * 1.12, 0.3);
+    }
+    // sides, past the ears to the jaw
+    for (const s of [-1, 1]) for (const [ph, ty, w] of [[0.85, -0.02, 0.1], [1.15, -0.05, 0.11], [1.45, -0.03, 0.11], [1.8, 0.0, 0.11]]) {
+      const th = thY(ty); strand(head, m, [W, SP(0.45, ph * s * 0.9, R + 0.035), SP(Math.min(1.1, th - 0.35), ph * s, R + 0.016), SP(th, ph * s * 1.04, 0.23)], w * 1.1, 0.3);
+    }
+    // the back and nape
+    for (const ph of [2.1, -2.1, 2.45, -2.45, 2.8, -2.8, 3.14]) strand(head, m, [W, SP(0.75, ph, R + 0.025), SP(1.45, ph, R + 0.006), SP(1.95, ph * 1.02, 0.226)], 0.13, 0.3);
+    // the swirl on top
+    for (const ph of [0.6, -0.6, 1.4, -1.4, 2.2, -2.2, 3.0]) strand(head, m, [SP(0.2, 3.14, R + 0.035), SP(0.5, ph, R + 0.04), SP(0.95, ph * 1.05, R + 0.02)], 0.12, 0.22);
+    // loose tufts standing up from the crown, and flicks out at the sides
+    for (const [a, b, c, w] of [[SP(0.35, 3.0, R + 0.03), SP(0.12, 0.4, R + 0.09), [0.05, 0.36, 0.07], 0.06], [SP(0.3, 2.6, R + 0.03), SP(0.2, -0.9, R + 0.08), [-0.09, 0.33, 0.02], 0.055],
+      [SP(0.35, -2.8, R + 0.03), SP(0.35, -2.2, R + 0.08), [-0.13, 0.3, -0.12], 0.05], [SP(0.3, 2.9, R + 0.03), SP(0.3, 1.9, R + 0.08), [0.16, 0.3, -0.06], 0.05]]) strand(head, m, [a, b, c], w, 0.25);
+    for (const s of [-1, 1]) for (const [t0, p0, p1, len] of [[0.8, 0.9, 1.35, 0.1], [1.05, 1.3, 1.65, 0.09], [1.2, 1.75, 2.0, 0.08]]) strand(head, m, [SP(t0 - 0.35, p0 * s, R + 0.03), SP(t0, (p0 + p1) / 2 * s, R + 0.03), SP(t0 + 0.25, p1 * s, R + len)], 0.08, 0.25);
+  }
+  function hair(head, col, style, covered, bang = 1, hl = 1) {
     const m = mat(col, 0.45, 0.05);
+    if (style === 'shag' && !covered) return shag(head, col);
     for (const [x, len, rz] of [[-0.13, 0.15, 0.35], [-0.07, 0.17, 0.15], [-0.01, 0.22, -0.05], [0.05, 0.16, 0.12], [0.1, 0.17, -0.2], [0.145, 0.14, -0.35]]) {
       const zz = Math.sqrt(Math.max(0.001, 0.0441 - x * x - 0.016)) + 0.012;
-      add(head, cone(0.05, len, 4), m, x, 0.19 - len * 0.38, zz, Math.PI - 0.38, 0, rz, [1, 1, 0.4]);
+      const L = len * bang; add(head, cone(0.05, L, 4), m, x, 0.2 - L * 0.36, zz, Math.PI - 0.38, 0, rz, [1, 1, 0.4]);
     }
     for (const s of [-1, 1]) add(head, cone(0.05, 0.34, 4), m, 0.185 * s, -0.04, 0.06, Math.PI, 0, -0.08 * s, [1, 1, 0.5]);
     if (covered) return;
     add(head, sph(0.218, 20, 12, 0, 6.283, 0, 1.12), m, 0, 0.012, -0.005);
     add(head, sph(0.22, 18, 12, Math.PI, Math.PI, 0, 2.05), m, 0, 0.005, -0.01);
-    const sp = (th, ph, len, r, d, sw, up) => spike(head, m, th, ph, len, r, d, sw, up);
+    const sp = (th, ph, len, r, d, sw, up) => spike(head, m, th, ph, len * hl, r, d, sw, up);
     if (style === 'up') { // swept up and back in big sharp flames
       for (const [th, ph, len] of [[0.1, 0, 0.42], [0.35, 0.45, 0.38], [0.35, -0.45, 0.38], [0.45, 1.2, 0.36], [0.45, -1.2, 0.36], [0.6, 2.0, 0.34], [0.6, -2.0, 0.34], [0.55, 3.14, 0.36], [0.95, 1.6, 0.28], [0.95, -1.6, 0.28], [1.0, 2.6, 0.3], [1.0, -2.6, 0.3], [0.3, 0, 0.36]]) sp(th, ph, len, 0.11, 0, 0.35, 0.9);
+    } else if (style === 'fall') { // full, layered, the locks fall down over the brow and around the face
+      add(head, sph(0.232, 20, 12, 0, 6.283, 0, 1.25), m, 0, 0.02, -0.012);
+      for (const [th, ph, len, d, sw, up] of [[0.15, 3.0, 0.22, 0.1, 0.7, 0.35], [0.25, -2.6, 0.2, 0.1, 0.6, 0.3], [0.3, 2.2, 0.2, 0.2, 0.5, 0.3]]) sp(th, ph, len, 0.11, d, sw, up);
+      for (const ph of [-2.8, -2.2, -1.6, -1.0, 1.0, 1.6, 2.2, 2.8, 3.14]) sp(0.75, ph, 0.32, 0.11, 2.0, 0.12, 0);
+      for (const ph of [-2.5, -1.8, 1.8, 2.5, 3.14]) sp(1.25, ph, 0.32, 0.1, 2.4, 0.15, 0);
+      for (const [ph, len] of [[0.12, 0.17], [0.45, 0.16], [-0.25, 0.17], [0.85, 0.24], [-0.75, 0.24]]) sp(0.5, ph, len, 0.1, 1.6, -0.1, 0);
     } else if (style === 'messy') { // tousled, locks going every way
       for (const [th, ph, len, sw, up] of [[0.2, 0.3, 0.3, 0.6, 0.2], [0.3, -0.6, 0.32, 0.4, 0.4], [0.5, 1.4, 0.3, 0.2, -0.2], [0.5, -1.5, 0.3, 0.2, -0.3], [0.7, 2.3, 0.3, 0.6, 0], [0.7, -2.3, 0.3, 0.6, 0.1], [0.6, 3.14, 0.32, 0.8, 0.2], [1.2, 2.0, 0.24, 0.3, -0.5], [1.2, -2.0, 0.24, 0.3, -0.5], [1.3, 2.9, 0.26, 0.5, -0.6]]) sp(th, ph, len, 0.1, 0, sw, up);
     } else if (style === 'sleek') { // combed back, a few long points behind
@@ -168,7 +303,7 @@ export function create() {
       const sw = new THREE.Group(); sw.position.set(0, HAND, 0.05); sw.rotation.x = 1.4; u.armR.add(sw);
       add(sw, box(0.04, 0.62, 0.012), mat('#e4ebf4', 0.25, 0.5), 0, 0.36, 0); add(sw, cyl(0.06, 0.06, 0.02, 10), GOLD(), 0, 0.05, 0); add(sw, box(0.035, 0.14, 0.035), mat('#1a2236', 0.7), 0, -0.04, 0);
       return u.g; },
-    hero(f) { const u = figure({ body: '#1c2236', coat: '#141826', dark: '#10131c', hair: '#f4f6fb', style: 'up', eye: '#3ab0ff', collar: '#141826', scarf: '#c0392b', armR: -0.5, atkR: -2.5, face: f === 2 ? 'fierce' : 'grin', brow: '#c8d0e0', glove: '#10131c' }, f);
+    hero(f) { const u = figure({ fx: { jaw: 0.34, chin: 0.55, crown: 0.02, lidW: 0.014, eyeW: 0.12, eyeH: 0.05, lidArc: 0.75, under: 0.7, gap: 0.084, eyeY: -0.014, slant: 0.17, browY: 0.074, browW: 0.017, browTilt: 0.45, browArc: 0.6, eye1: '#9be8ff', eye2: '#2f8cff', eye3: '#0f2a6a', brow: '#7a8298', ink: '#141018', shade: 1 }, body: '#1c2236', coat: '#141826', dark: '#10131c', hair: '#f4f6fb', style: 'shag', eye: '#3ab0ff', collar: '#141826', scarf: '#c0392b', armR: -0.5, atkR: -2.5, face: f === 2 ? 'fierce' : 'grin', brow: '#c8d0e0', glove: '#10131c' }, f);
       add(u.g, box(0.36, 0.035, 0.03), GOLD(), 0, 1.1, 0.15);
       const sw = new THREE.Group(); sw.position.set(0, HAND, 0.05); sw.rotation.set(f === 2 ? 1.3 : 0.9, 0, f === 2 ? 0 : -0.5); u.armR.add(sw);
       add(sw, box(0.05, 0.95, 0.014), mat('#eef3fa', 0.18, 0.6), 0, 0.56, 0); add(sw, box(0.02, 0.9, 0.016), basic('#9ad8ff'), 0, 0.55, 0.002); add(sw, cyl(0.07, 0.07, 0.025, 10), GOLD(), 0, 0.06, 0); add(sw, box(0.04, 0.18, 0.04), mat('#c0392b', 0.7), 0, -0.05, 0);
@@ -670,5 +805,6 @@ export function create() {
     }
     return shoot(g, bx, s);
   }
-  return { ready, top: (k, lv) => TOP[k + Math.min(5, lv)], unit, bld, prop, BOX, PROPBOX: { tree: [-34, 34, -92, 18], rock: [-50, 50, -60, 24] } };
+  function portrait(kind, frame, s) { const g = UNITS[kind](frame), r = -0.6, q = new THREE.Group(); q.add(g); g.rotation.y = 0.3; q.rotation.x = r; q.position.set(0, 1.62 - (1.62 * Math.cos(r) - 0.02 * Math.sin(r)), 0.02 - (1.62 * Math.sin(r) + 0.02 * Math.cos(r))); return shoot(q, [-12, 12, -46, -12], s, false); }
+  return { ready, top: (k, lv) => TOP[k + Math.min(5, lv)], unit, portrait, bld, prop, BOX, PROPBOX: { tree: [-34, 34, -92, 18], rock: [-50, 50, -60, 24] } };
 }

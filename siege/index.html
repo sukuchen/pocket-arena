@@ -354,10 +354,35 @@ function buildSprites() {
 // ---------- lit 3D art, rendered a little at a time and used as sprites ----------
 let S3D = null, B3 = {}, P3 = {}, JOBS = [];
 function mirror(c) { const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const g = m.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return m; }
+// hand drawn sprite sheets: [x, y, w, h, footX, footY] per frame (stand, stride, attack, fallen), sc = game units per pixel
+const A2 = { hero: { src: 'hero.webp', sc: 0.12, fr: [[0, 0, 173, 300, 69.9, 298.5], [177, 0, 166, 308, 101.1, 306.1], [347, 0, 164, 341, 83.3, 339.8], [515, 0, 317, 215, 158.6, 155.0]] },
+  ally: { src: 'ally.webp', sc: 0.12, fr: [[0, 0, 174, 300, 71.0, 298.4], [178, 0, 173, 309, 107.0, 307.0], [355, 0, 164, 348, 81.9, 346.3], [523, 0, 316, 218, 158.0, 157.2]] } ,
+  bow: { src: 'bow.webp', sc: 0.12, fr: [[0, 0, 193, 300, 81.3, 298.5],  [197, 0, 213, 308, 101.3, 306.2],  [414, 0, 216, 286, 84.1, 284.6],  [634, 0, 313, 212, 156.4, 152.4]] },
+  mage: { src: 'mage.webp', sc: 0.12, fr: [[0, 0, 219, 300, 119.1, 298.6],  [223, 0, 219, 309, 142.1, 307.6],  [446, 0, 256, 321, 137.4, 319.8],  [706, 0, 306, 238, 153.2, 171.2]] },
+  knight: { src: 'knight.webp', sc: 0.12, fr: [[0, 0, 301, 300, 121.2, 298.5],  [305, 0, 228, 303, 139.2, 301.5],  [537, 0, 256, 335, 128.9, 334.0],  [797, 0, 304, 216, 152.2, 155.5]] },
+  grunt: { src: 'grunt.webp', sc: 0.12, fr: [[0, 0, 279, 300, 142.2, 298.5],  [283, 0, 225, 306, 145.0, 304.9],  [512, 0, 296, 282, 118.1, 281.0],  [812, 0, 318, 223, 158.8, 160.4]] },
+  runner: { src: 'runner.webp', sc: 0.12, fr: [[0, 0, 234, 300, 131.1, 298.4],  [238, 0, 238, 315, 173.5, 313.3],  [480, 0, 274, 290, 114.0, 287.9],  [758, 0, 339, 220, 169.7, 158.7]] },
+  shield: { src: 'shield.webp', sc: 0.12, fr: [[0, 0, 263, 300, 121.8, 298.4],  [267, 0, 248, 315, 141.1, 313.2],  [519, 0, 302, 291, 126.1, 289.5],  [825, 0, 319, 222, 159.7, 160.0]] },
+  brute: { src: 'brute.webp', sc: 0.12, fr: [[0, 0, 257, 300, 108.0, 298.6],  [261, 0, 254, 289, 153.4, 287.7],  [519, 0, 243, 330, 116.0, 328.6],  [766, 0, 316, 230, 158.0, 165.5]] },
+  shaman: { src: 'shaman.webp', sc: 0.12, fr: [[0, 0, 178, 300, 80.3, 298.4],  [182, 0, 238, 308, 155.9, 306.3],  [424, 0, 281, 353, 145.9, 351.8],  [709, 0, 341, 232, 170.6, 166.8]] },
+  rarcher: { src: 'rarcher.webp', sc: 0.12, fr: [[0, 0, 238, 300, 96.2, 298.4],  [242, 0, 236, 310, 118.3, 308.6],  [482, 0, 261, 301, 93.9, 299.2],  [747, 0, 329, 221, 164.3, 159.4]] },
+  boss: { src: 'boss.webp', sc: 0.12, fr: [[0, 0, 306, 300, 134.8, 298.6],  [310, 0, 258, 302, 163.1, 300.7],  [572, 0, 282, 321, 136.9, 319.8],  [858, 0, 313, 222, 156.5, 160.1]] } };
+for (const k in A2) { const A = A2[k]; A.img = new Image(); A.img.onload = () => { A.ok = 1; if (S3D && SPR[k]) make2D(k); }; A.img.src = A.src; }
+function make2D(k) {
+  const A = A2[k], kk = UT[k].k, s = Z * DPR, f = A.sc * kk * s, pad = Math.ceil(12 * kk * s);
+  for (let fr = 0; fr < 4; fr++) {
+    const [x, y, w, h, fx, fy] = A.fr[fr], cw = Math.ceil(w * f + pad * 2), ch = Math.ceil(h * f + pad), c = document.createElement('canvas'); c.width = cw; c.height = ch;
+    const g = c.getContext('2d'), ax = pad + fx * f, ay = fy * f;
+    g.fillStyle = 'rgba(0,0,0,.22)'; g.beginPath(); g.ellipse(ax, ay, (fr === 3 ? 15 : 8.8) * kk * s, 3.6 * kk * s, 0, 0, 6.283); g.fill();
+    g.imageSmoothingQuality = 'high'; g.drawImage(A.img, x, y, w, h, pad, 0, w * f, h * f);
+    const W2 = cw / DPR, H2 = ch / DPR, ox = ax / DPR, oy = ay / DPR;
+    SPR[k][fr] = [{ c, w: W2, h: H2, ox, oy }, { c: mirror(c), w: W2, h: H2, ox: W2 - ox, oy }];
+  }
+}
 function queue3D() {
   if (!S3D) return; B3 = {}; P3 = {}; JOBS = [];
   const s = Z * DPR;
-  const unitJob = k => () => { const kk = UT[k].k; for (const fr of [0, 1, 2, 3]) { const c = S3D.unit(k, fr, kk, s), w = c.width / DPR, h = c.height / DPR; SPR[k][fr] = [{ c, w, h, ox: w / 2, oy: 44 * kk * Z }, { c: mirror(c), w, h, ox: w / 2, oy: 44 * kk * Z }]; } };
+  const unitJob = k => () => { if (A2[k] && A2[k].ok) return make2D(k); const kk = UT[k].k; for (const fr of [0, 1, 2, 3]) { const c = S3D.unit(k, fr, kk, s), w = c.width / DPR, h = c.height / DPR; SPR[k][fr] = [{ c, w, h, ox: w / 2, oy: 44 * kk * Z }, { c: mirror(c), w, h, ox: w / 2, oy: 44 * kk * Z }]; } };
   const bJob = (k, lv) => () => { B3[k + lv] = S3D.bld(k, lv, s); };
   for (const k of ['hero', 'grunt', 'ally']) JOBS.push(unitJob(k));
   JOBS.push(bJob('castle', 1));
