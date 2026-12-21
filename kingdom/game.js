@@ -1232,8 +1232,41 @@ function loadPeer() { return peerLib || (peerLib = new Promise((res, rej) => { i
 const RELAYQ = new URLSearchParams(location.search).get('relay');
 const RELAYS = RELAYQ ? [RELAYQ] : ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const DIRECT = new URLSearchParams(location.search).get('direct') !== '0';
-const RTOPIC = code => 'pocketkd7/' + code + '/';
-function mqtt(url, id, will, onMsg, onDown) {
+// Everything on the relay is sealed with a key made from the game code (AES-GCM), so only
+// phones that know the code can read or send moves. The channel name comes from the same slow
+// key derivation, so the code cannot be read off the relay or guessed quickly.
+const RKEYS = {};
+function relayKey(code) {
+  return RKEYS[code] || (RKEYS[code] = (async () => {
+    const te = new TextEncoder();
+    const base = await crypto.subtle.importKey('raw', te.encode(code), 'PBKDF2', false, ['deriveBits']);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: te.encode('pocket-kingdom-relay-1'), iterations: 150000, hash: 'SHA-256' }, base, 384));
+    const key = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-GCM', false, ['encrypt', 'decrypt']);
+    return { key, topic: 'pk1/' + Array.from(bits.slice(32), b => b.toString(16).padStart(2, '0')).join('') + '/' };
+  })());
+}
+const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+async function seal(k, text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k.key, new TextEncoder().encode(text)));
+  const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return b64(o);
+}
+async function unseal(k, v) {
+  const u = Uint8Array.from(atob(v), ch => ch.charCodeAt(0));
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, k.key, u.subarray(12)));
+}
+// mqtt with sealing: messages go out and come in strictly in order; anything that fails to unseal is dropped
+function mqtt(url, id, will, onMsg, onDown, k) {
+  let inq = Promise.resolve();
+  const rx = (t, v) => { inq = inq.then(() => unseal(k, v)).then(x => { try { onMsg(t, x); } catch (e) { console.warn(e); } }, () => {}); };
+  return (will ? seal(k, will[1]).then(w => [will[0], w]) : Promise.resolve(null)).then(w => mqttRaw(url, id, w, rx, onDown)).then(C => {
+    const raw = C.pub; let outq = Promise.resolve();
+    C.pub = (t, v) => { outq = outq.then(() => seal(k, v)).then(b => raw(t, b), () => {}); };
+    const rc = C.close; C.close = () => { outq.then(rc, rc); }; // let sealed messages already queued go out first
+    return C;
+  });
+}
+function mqttRaw(url, id, will, onMsg, onDown) {
   const enc = new TextEncoder(), dec = new TextDecoder();
   const cat = (...a) => { const n = a.reduce((t, x) => t + x.length, 0), o = new Uint8Array(n); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
   const str = v => { const b = typeof v === 'string' ? enc.encode(v) : v; return cat([b.length >> 8, b.length & 255], b); };
@@ -1278,20 +1311,21 @@ function relayConn(sendFn) {
   return c;
 }
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const cleanName = v => String(v == null ? '' : v).replace(/[<>&"'`\\]/g, '').slice(0, 14).trim();
 function pack() { return JSON.stringify(S, (key, v) => key === 'seen' ? v.map(a => a.join('')) : (key === 'terr' || key === 'ore') ? v.join('') : key[0] === '_' ? undefined : v); }
-function unpack(str) { const s = JSON.parse(str); s.seen = s.seen.map(a => Array.from(a, Number)); s.terr = Array.from(s.terr, Number); s.ore = Array.from(s.ore, Number); return s; }
+function unpack(str) { const s = JSON.parse(str); (s.kingdoms || []).forEach(q => { q.name = cleanName(q.name) || 'Kingdom'; }); if (s.mp) s.mp.seats.forEach(q => { q.name = cleanName(q.name) || 'Friend'; }); s.seen = s.seen.map(a => Array.from(a, Number)); s.terr = Array.from(s.terr, Number); s.ore = Array.from(s.ore, Number); return s; }
 function setGame(s) {
   const keep = sel;
   if (S && S.seen && S.seen[ME] && s.seen[ME] && S.seen[ME].length === s.seen[ME].length) { const a = S.seen[ME], b = s.seen[ME]; for (let i = 0; i < b.length; i++) if (a[i]) b[i] = 1; }
   S = s; W = s.w; H = s.h; reindex(); initMask(); refresh();
   if (keep && keep.k === 'unit' && !S.units.some(q => q.id === keep.id)) select(null); else if (document.body.classList.contains('play')) select(keep);
 }
-const nameOf = () => (localStorage.getItem(NAMEK) || '').trim();
+const nameOf = () => cleanName(localStorage.getItem(NAMEK) || '');
 const fmt = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 function onlineMsg(t) { $('onMsg').textContent = t || ''; }
 function lobbyView(o) {
   $('lbCode').textContent = o.code || '';
-  $('lbList').innerHTML = o.players.map((p, n) => '<div class="lbp"><i style="background:' + COLORS[n % 4] + '"></i>' + p.name + (p.cpu ? ' <span class="dim">computer</span>' : p.away ? ' <span class="dim">not here yet</span>' : n === 0 ? ' <span class="dim">game master</span>' : '') + '</div>').join('');
+  $('lbList').innerHTML = o.players.map((p, n) => '<div class="lbp"><i style="background:' + COLORS[n % 4] + '"></i>' + cleanName(p.name) + (p.cpu ? ' <span class="dim">computer</span>' : p.away ? ' <span class="dim">not here yet</span>' : n === 0 ? ' <span class="dim">game master</span>' : '') + '</div>').join('');
   $('lbStatus').textContent = o.status || '';
   $('lbStart').style.display = o.host ? '' : 'none'; $('lbStart').disabled = !o.canStart; if (o.startText) $('lbStart').textContent = o.startText;
   show('lobby');
@@ -1382,7 +1416,7 @@ function hostGame(opt) {
         c.on('data', m => {
           if (NET !== N || !m || typeof m !== 'object') return;
           if (m.t === 'hi') {
-            const name = String(m.name || 'Friend').slice(0, 14).trim() || 'Friend';
+            const name = cleanName(m.name) || 'Friend';
             if (!N.started) {
               if (N.lobby.length + 1 >= opt.players) { tx(c, { t: 'bye', why: 'This game is full' }); setTimeout(() => c.close(), 300); return; }
               N.lobby.push({ name, conn: c }); c._lob = true; all(lobbyMsg()); showLobby(); return;
@@ -1416,8 +1450,8 @@ function hostGame(opt) {
     const rconns = new Map();
     const startRelays = () => {
       if (N.relayState) return; N.relayState = 1; let left = RELAYS.length;
-      RELAYS.forEach(url => {
-        const base = RTOPIC(N.code), me = 'h' + rid();
+      relayKey(N.code).then(K => RELAYS.forEach(url => {
+        const base = K.topic, me = 'h' + rid();
         let cli = null, tries = 0;
         const wrap = { close: () => { wrap.dead = true; cli && cli.close(); } }; N.relays.push(wrap);
         const onMsg = (topic, v) => {
@@ -1430,11 +1464,11 @@ function hostGame(opt) {
           } else if (m.t === 'd') { const c = rconns.get(key); if (c && c.open) c._fire('data', m.d); }
           else if (m.t === 'close') { const c = rconns.get(key); if (c) { rconns.delete(key); c._gone(); } }
         };
-        const go = first => mqtt(url, me, [base + 'x', JSON.stringify({ t: 'close' })], onMsg, () => { if (NET === N && !wrap.dead) setTimeout(() => go(false), Math.min(8000, 1000 * ++tries)); })
+        const go = first => mqtt(url, me, [base + 'x', JSON.stringify({ t: 'close' })], onMsg, () => { if (NET === N && !wrap.dead) setTimeout(() => go(false), Math.min(8000, 1000 * ++tries)); }, K)
           .then(c => { if (NET !== N || wrap.dead) { c.close(); return; } cli = c; tries = 0; return c.sub(base + 'h').then(() => { if (first) { left--; N.relayState = 2; N.ready1(); } }); })
           .catch(() => { if (NET !== N || wrap.dead) return; if (first) { if (--left === 0 && N.relayState !== 2) { N.relayState = 3; N.failCheck(); } } else setTimeout(() => go(false), Math.min(8000, 1000 * ++tries)); });
         go(true);
-      });
+      })).catch(() => { N.relayState = 3; N.failCheck(); });
     };
     setTimeout(() => { if (NET === N && !N.opened) startRelays(); }, 8000);
     N.retry = () => {
@@ -1507,7 +1541,7 @@ function joinGame(code) {
       const dc = N.conn; N.conn = null; try { dc && dc.close(); } catch (e) {} try { N.peer && N.peer.destroy(); } catch (e) {}
       onlineMsg('Step 3 of 3: trying another route to game ' + code);
       let reached = false;
-      const base = RTOPIC(code), me = rid();
+      let base = '', K = null; const me = rid();
       const tryOne = i => {
         if (NET !== N) return;
         if (i >= RELAYS.length) return lost(reached ? 'No game found with code ' + code + '. Check the code, and that the game master still has the lobby open on screen.' : 'Could not link the two devices. The direct link was blocked and the relay could not be reached. Check both devices have internet, then try again.');
@@ -1520,13 +1554,13 @@ function joinGame(code) {
           if (topic === base + 'x' || m.t === 'close') { if (c) c._gone(); return; }
           if (m.t === 'ok' && !ok && !moved) { ok = true; clearTimeout(wait); c = relayConn(send); N.relays = [cli]; wire(c); c._fire('open'); return; }
           if (m.t === 'd' && c && c.open) c._fire('data', m.d);
-        }, () => { if (c) c._gone(); }).then(k => {
+        }, () => { if (c) c._gone(); }, K).then(k => {
           cli = k; if (NET !== N || moved) return k.close();
           return k.sub(base + 'c/' + me).then(() => k.sub(base + 'x')).then(() => { reached = true; send({ t: 'open' }); });
         }).catch(() => next());
         const wait = setTimeout(() => { if (!ok && NET === N) next(); }, 6000);
       };
-      tryOne(0);
+      relayKey(code).then(k => { K = k; base = k.topic; tryOne(0); }, () => tryOne(RELAYS.length));
     };
     const startDirect = () => {
     const peer = new Peer(PREFIX + 'j' + rid(), peerOpts()); N.peer = peer;
