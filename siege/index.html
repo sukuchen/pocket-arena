@@ -357,7 +357,7 @@ function mirror(c) { const m = document.createElement('canvas'); m.width = c.wid
 function queue3D() {
   if (!S3D) return; B3 = {}; P3 = {}; JOBS = [];
   const s = Z * DPR;
-  const unitJob = k => () => { const kk = UT[k].k; for (const fr of [0, 1]) { const c = S3D.unit(k, fr, kk, s), w = c.width / DPR, h = c.height / DPR; SPR[k][fr] = [{ c, w, h, ox: w / 2, oy: 37 * kk * Z }, { c: mirror(c), w, h, ox: w / 2, oy: 37 * kk * Z }]; } };
+  const unitJob = k => () => { const kk = UT[k].k; for (const fr of [0, 1, 2, 3]) { const c = S3D.unit(k, fr, kk, s), w = c.width / DPR, h = c.height / DPR; SPR[k][fr] = [{ c, w, h, ox: w / 2, oy: 37 * kk * Z }, { c: mirror(c), w, h, ox: w / 2, oy: 37 * kk * Z }]; } };
   const bJob = (k, lv) => () => { B3[k + lv] = S3D.bld(k, lv, s); };
   for (const k of ['hero', 'grunt', 'ally']) JOBS.push(unitJob(k));
   JOBS.push(bJob('castle', 1));
@@ -365,8 +365,8 @@ function queue3D() {
   for (const lv of [1, 2, 3]) for (const k of ['archer', 'barracks', 'mine', 'range', 'guild', 'hall', 'frost', 'shrine']) JOBS.push(bJob(k, lv));
   JOBS.push(bJob('camp', 1));
   for (const lv of [4, 5]) for (const k of ['archer', 'barracks', 'mine', 'range', 'guild', 'hall', 'frost', 'shrine']) JOBS.push(bJob(k, lv));
-  for (const lv of [1, 2, 3]) for (let d = 0; d < 16; d++) JOBS.push(() => { const a = d / 16 * TAU; B3['cannon' + lv + '_' + d] = S3D.bld('cannon', lv, s, Math.atan2(Math.cos(a), Math.sin(a))); });
-  JOBS.push(bJob('castle', 2), bJob('castle', 3));
+  for (const lv of [1, 2, 3, 4, 5]) for (let d = 0; d < 16; d++) JOBS.push(() => { const a = d / 16 * TAU; B3['cannon' + lv + '_' + d] = S3D.bld('cannon', lv, s, Math.atan2(Math.cos(a), Math.sin(a))); });
+  JOBS.push(bJob('castle', 2), bJob('castle', 3), bJob('castle', 4), bJob('castle', 5));
   if (G) queueProps(G.sc.deco);
 }
 function queueProps(deco) {
@@ -380,8 +380,8 @@ function run3D() {
 }
 function draw3B(b) {
   if (!S3D) return false;
-  const k = b.kind; let key = k + (k === 'castle' ? Math.min(3, b.lv) : b.lv);
-  if (k === 'cannon') key = 'cannon' + Math.min(3, b.lv) + '_' + ((Math.round(((b.ang % TAU) + TAU) % TAU / TAU * 16)) % 16);
+  const k = b.kind; let key = k + Math.min(5, b.lv);
+  if (k === 'cannon') key = 'cannon' + Math.min(5, b.lv) + '_' + ((Math.round(((b.ang % TAU) + TAU) % TAU / TAU * 16)) % 16);
   const c = B3[key]; if (!c) return false;
   const bx = S3D.BOX[k], rec = k === 'cannon' && b.fire > 0 ? -3 : 0;
   at(b.x + Math.cos(b.ang || 0) * rec, b.y + Math.sin(b.ang || 0) * rec * .6); cx.drawImage(c, bx[0], bx[2], bx[1] - bx[0], bx[3] - bx[2]);
@@ -580,7 +580,7 @@ function hurt(t, dmg, src) {
   if (t.kind) { if (t.flat || t.gone) return; if (window.__dbg) { const k = t.kind + '<' + (src ? src.tk : '?'); G.dl = G.dl || {}; G.dl[k] = (G.dl[k] || 0) + dmg; } t.hp -= dmg; t.hit = .12; if (t.hp <= 0) destroyB(t); return; }
   if (t.dead || t.down > 0) return;
   t.hp -= dmg;
-  if (t.hero) { t.hurtT = 0; SFX.hurt(); if (t.hp <= 0) { t.down = 5; t.hp = 0; G.heroFell++; G.txt.push({ x: t.x, y: t.y - 40, s: 'Back at the castle soon', c: '#fff', t: 2 }); } return; }
+  if (t.hero) { t.hurtT = 0; SFX.hurt(); if (t.hp <= 0) { t.down = 5; t.hp = 0; G.fx.push({ body: 1, tk: 'hero', fa: t.fa, x: t.x, y: t.y, t: 1.4, T: 1.4 }); G.heroFell++; G.txt.push({ x: t.x, y: t.y - 40, s: 'Back at the castle soon', c: '#fff', t: 2 }); } return; }
   if (t.side === 1 && t.t.big) G.txt.push({ x: t.x + rnd(-8, 8), y: t.y - 44 * (t.tk === 'boss' ? 2 : 1), s: '' + Math.round(dmg), c: '#fff', t: .6 });
   if (t.hp <= 0) { die(t); if (src && src.hero && t.side) G.heroKills++; }
 }
@@ -590,6 +590,7 @@ function die(u) {
   const col = u.side ? (UT[u.tk] ? UT[u.tk].col : u.tk === 'bat' ? '#3a2a44' : '#8a5a2b') : '#f3efe4';
   for (let i = 0; i < (u.t.big ? 16 : 4); i++) G.fx.push({ p: 1, x: u.x, y: u.y, z: u.t.fly ? 30 : 10, vx: rnd(-60, 60), vy: rnd(-60, 60), vz: rnd(40, 120), t: rnd(.4, .8), c: col, s: rnd(1.5, 3) });
   G.fx.push({ puff: 1, x: u.x, y: u.y, t: .35, T: .35, r: u.r * 1.6 });
+  if (UT[u.tk]) G.fx.push({ body: 1, tk: u.tk, fa: u.fa, x: u.x, y: u.y, t: .9, T: .9 });
   if (u.side) {
     G.ne--; G.kills++;
     const t = u.t, bk = 1 + .1 * SV.pk.bounty;
@@ -785,7 +786,7 @@ function update(dt) {
     let mx = 0, my = 0;
     if (attackR && dd <= attackR) {
       if (u.cd <= 0) {
-        u.cd = t.cd; u.fa = dx0 > 0 ? 1 : -1; u.atk = .15;
+        u.cd = t.cd; u.fa = dx0 > 0 ? 1 : -1; u.atk = .24;
         if (t.splash) shoot(u, 'bolt', u.dmg, 18, .45, t.splash);
         else if (t.rng) shoot(u, 'arrow', u.dmg, 14, .35);
         else hurt(u.tg, u.dmg, u);
@@ -1163,6 +1164,8 @@ function draw() {
   for (const b of G.camps) if (onScreen(b.x, b.y, 140)) DL.push(b);
   if (S3D && G.props) for (const p of G.props) if (onScreen(p.x, p.y, 120)) DL.push(p);
   DL.sort((a, b) => (a.y + (a.kind === 'castle' ? 18 : 0)) - (b.y + (b.kind === 'castle' ? 18 : 0)));
+  // the fallen, under everyone still standing
+  scr(); for (const f of G.fx) { if (!f.body || !onScreen(f.x, f.y, 60)) continue; const sp = SPR[f.tk] && SPR[f.tk][3]; if (!sp) continue; const q = sp[f.fa < 0 ? 1 : 0]; cx.globalAlpha = Math.min(1, f.t / f.T * 2.5); cx.drawImage(q.c, sx(f.x) - q.ox, sy(f.y) - q.oy, q.w, q.h); cx.globalAlpha = 1; }
   for (const o of DL) {
     if (o.st) { drawStake(o); continue; }
     if (o.prop) { drawProp(o); continue; }
@@ -1171,8 +1174,8 @@ function draw() {
     if (o.tk === 'ram') { drawRam(o); continue; }
     if (o.tk === 'bat') { drawBat(o); continue; }
     scr();
-    const moving = Math.abs(o.vx) + Math.abs(o.vy) > 12, fr = moving ? (Math.floor(o.walk * 2) & 1) : 0;
-    const sp = SPR[o.tk][fr][o.fa < 0 ? 1 : 0], bob = moving ? Math.abs(Math.sin(o.walk * Math.PI)) * 1.6 * Z : 0;
+    const moving = Math.abs(o.vx) + Math.abs(o.vy) > 12, fr = o.atk > 0 || o.swing > 0 ? 2 : moving ? (Math.floor(o.walk * 2) & 1) : 0;
+    const sp = (SPR[o.tk][fr] || SPR[o.tk][fr & 1])[o.fa < 0 ? 1 : 0], bob = moving ? Math.abs(Math.sin(o.walk * Math.PI)) * 1.6 * Z : 0;
     const X = sx(o.x), Y = sy(o.y), lean = o.atk > 0 ? o.fa * 2 * Z : 0;
     cx.drawImage(sp.c, X - sp.ox + lean, Y - sp.oy - bob, sp.w, sp.h);
     if (o.hero) {
@@ -1201,6 +1204,7 @@ function draw() {
   for (const f of G.fx) {
     if (!onScreen(f.x, f.y, 60)) continue;
     at(f.x, f.y);
+    if (f.body) continue;
     if (f.p) { cx.globalAlpha = Math.min(1, f.t * 3); cx.fillStyle = f.c; cx.fillRect(-f.s / 2, -f.z - f.s / 2, f.s, f.s); }
     else if (f.puff) { const k = 1 - f.t / f.T; cx.globalAlpha = (1 - k) * .55; cx.fillStyle = '#fff'; circ(cx, 0, -6, f.r * (.5 + k)); }
     else if (f.ring) { const k = 1 - f.t / f.T; cx.globalAlpha = (1 - k) * .75; cx.strokeStyle = 'rgba(' + f.c + ',1)'; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(0, 0, f.r * (.75 + .25 * k), f.r * (.75 + .25 * k) * .62, 0, 0, TAU); cx.stroke(); cx.fillStyle = 'rgba(' + f.c + ',.10)'; cx.fill(); }
