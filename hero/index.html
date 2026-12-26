@@ -34,6 +34,24 @@
   button.ghost, a.btn.ghost { background: rgba(255,255,255,.12); }
   p.how { margin: 6px 0; line-height: 1.45; opacity: .9; font-size: 15px; }
   .note { font-size: 12.5px; opacity: .65; line-height: 1.4; }
+  .gear { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 14px; }
+  .gear:last-child { border-bottom: 0; }
+  .gear span { opacity: .7; }
+  .gear i { font-style: normal; color: #ffd166; font-size: 12px; font-weight: 600; }
+  #dlg { position: fixed; left: 0; right: 0; bottom: 0; display: none; z-index: 15; padding: 10px calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55) 30%); }
+  #dlg.on { display: block; }
+  .dbox { max-width: 760px; margin: 0 auto; background: rgba(22,18,12,.94); border: 2px solid rgba(214,170,90,.7); border-radius: 18px; padding: 12px; display: flex; gap: 12px; align-items: flex-start; }
+  #dPort { width: 84px; height: 84px; flex: none; border-radius: 12px; background: radial-gradient(#5a4a30, #241c12); }
+  .dmain { flex: 1; min-width: 0; }
+  #dName { font-family: Georgia, serif; font-weight: 700; color: #ffd98a; font-size: 16px; margin: 2px 0 4px; }
+  #dText { font-size: 16px; line-height: 1.42; min-height: 46px; }
+  #dHint { font-size: 11.5px; opacity: .5; margin-top: 6px; text-align: right; }
+  #dChoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+  #dChoices button { text-align: left; padding: 10px 12px; font-size: 15px; background: rgba(255,255,255,.1); border: 2px solid rgba(214,170,90,.35); }
+  #dChoices button small { display: block; font-weight: 500; font-size: 12px; opacity: .75; margin-top: 2px; }
+  #dChoices button.fight { border-color: rgba(230,80,60,.7); }
+  #dChoices button:disabled { opacity: .4; }
+  @media (max-height: 500px) { #dPort { width: 60px; height: 60px; } #dText { font-size: 14.5px; min-height: 0; } #dChoices { grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; } #dChoices button { padding: 7px 9px; font-size: 14px; } #dChoices button small { font-size: 11px; } .dbox { padding: 9px; } }
 </style>
 </head>
 <body>
@@ -46,20 +64,25 @@
   <button class="big" id="playBtn">Begin</button>
   <button class="big ghost" id="newBtn" style="display:none">Start the stage again</button>
   <div class="card"><h3>How to play</h3>
-    <p class="how">Drag anywhere to walk. Ren and his allies fight on their own when raiders come close.</p>
-    <p class="how">Whirlwind hits every raider around Ren. Rally calls your allies back to your side and steadies them.</p>
-    <p class="how">Find and burn the four raider camps to free the Marches. The map in the corner shows where they are.</p>
+    <p class="how">Drag on the left side of the screen to move. Tap or hold Attack for a three hit combo; the third hit knocks raiders back.</p>
+    <p class="how">A red shape on the ground means a raider is about to strike there. Tap Dodge to roll out of it. Whirl hits everyone around you, Rush charges through a line of raiders, and Cry calls your allies and stuns raiders nearby.</p>
+    <p class="how">Many raiders will talk before they fight. You can fight, pay them off, try to convince them or scare them away. Words that fail make them angry.</p>
+    <p class="how">Raiders and hidden chests drop gold, potions and gear. Better gear is put on straight away. Burn the four raider camps to free the Marches.</p>
   </div>
-  <div class="card"><div class="note">Test build, step 1 of chapter 1: walking, fighting and allies. Missions, recruiting, the camp and the story come in the next steps. Fallen allies get back up after a while for now.</div></div>
+  <div class="card"><div class="note">Test build of chapter 1: fighting, loot, levels and the first conversations. Villager missions, recruiting, the camp and the full story come in the next steps. Fallen allies get back up after a while for now.</div></div>
   <div class="card" style="display:flex;gap:8px">
     <button class="ghost" id="sndBtn" style="flex:1">Sound: on</button>
+    <button class="ghost" id="voiceBtn" style="flex:1">Voices: on</button>
     <a class="btn ghost" href="../index.html" style="flex:1">Back to console</a>
   </div>
 </div>
 
+<div id="dlg"><div class="dbox"><canvas id="dPort" width="168" height="168"></canvas><div class="dmain"><div id="dName"></div><div id="dText"></div><div id="dChoices"></div><div id="dHint">tap to continue</div></div></div></div>
+
 <div class="screen dim" id="pause">
   <h2>Paused</h2>
   <div class="sub" id="pauseInfo"></div>
+  <div class="card" id="pauseStats" style="max-width:420px;background:rgba(10,14,10,.72)"></div>
   <button class="big" id="resumeBtn">Resume</button>
   <button class="big ghost" id="quitBtn">Save and leave</button>
 </div>
@@ -67,7 +90,7 @@
 <div class="screen dim" id="over">
   <h2 id="overTitle"></h2>
   <div class="sub" id="overInfo"></div>
-  <button class="big" id="againBtn">Play the stage again</button>
+  <button class="big" id="again">Play the stage again</button>
   <button class="big ghost" id="menuBtn">Menu</button>
 </div>
 
@@ -75,26 +98,27 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
+const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const cv = $('cv'), cx = cv.getContext('2d');
 
 // ---------- world ----------
 const MW = 3200, MH = 3200, START = { x: 520, y: 2700 };
 const CAMPS = [{ x: 1500, y: 2350 }, { x: 2650, y: 2500 }, { x: 900, y: 1150 }, { x: 2450, y: 900 }];
+const CHESTS = [{ x: 260, y: 2200 }, { x: 1900, y: 2950 }, { x: 2950, y: 2950 }, { x: 420, y: 1500 }, { x: 1600, y: 1500 }, { x: 2950, y: 1350 }, { x: 1350, y: 420 }, { x: 2950, y: 300 }];
 const VILLAGE = [{ k: 'hall', fr: 1, x: 380, y: 2560 }, { k: 'mine', fr: 0, x: 660, y: 2880 }, { k: 'barracks', fr: 0, x: 300, y: 2860 }];
 
-// unit types. sp = sprite sheet in ../siege, k = draw size
+// unit types. sp = sprite sheet in ../siege, k = draw size. wind = warning time before a raider's blow lands
 const UT = {
-  ren:     { sp: 'hero',    k: 1.3,  hp: 60, spd: 150, dmg: 3, cd: .55, reach: 30, r: 10 },
-  sword:   { sp: 'ally',    k: 1,    hp: 22, spd: 140, dmg: 2, cd: .7,  reach: 24, r: 8 },
-  archer:  { sp: 'bow',     k: 1,    hp: 14, spd: 140, dmg: 2, cd: 1.2, reach: 190, r: 8, shot: 1 },
-  mage:    { sp: 'mage',    k: 1,    hp: 12, spd: 132, dmg: 3, cd: 2,   reach: 160, r: 8, shot: 1, splash: 40 },
-  grunt:   { sp: 'grunt',   k: 1,    hp: 8,  spd: 70,  dmg: 1, cd: .9,  reach: 22, r: 8, xp: 2 },
-  runner:  { sp: 'runner',  k: .9,   hp: 6,  spd: 110, dmg: 1, cd: .7,  reach: 20, r: 7, xp: 2 },
-  shield:  { sp: 'shield',  k: 1.08, hp: 22, spd: 58,  dmg: 1, cd: 1,   reach: 22, r: 9, xp: 4 },
-  rarcher: { sp: 'rarcher', k: .95,  hp: 7,  spd: 66,  dmg: 1, cd: 1.7, reach: 170, r: 7, shot: 1, xp: 3 },
-  brute:   { sp: 'brute',   k: 2.1,  hp: 70, spd: 48,  dmg: 5, cd: 1.4, reach: 34, r: 16, xp: 15, ds: .78 },
+  ren:     { sp: 'hero',    k: 1.3,  hp: 100, spd: 150, r: 10 },
+  sword:   { sp: 'ally',    k: 1,    hp: 45, spd: 140, dmg: 3, cd: .8,  reach: 24, r: 8 },
+  archer:  { sp: 'bow',     k: 1,    hp: 30, spd: 140, dmg: 3, cd: 1.3, reach: 170, r: 8, shot: 1 },
+  mage:    { sp: 'mage',    k: 1,    hp: 26, spd: 132, dmg: 4, cd: 2.2, reach: 150, r: 8, shot: 1, splash: 40 },
+  grunt:   { sp: 'grunt',   k: 1,    hp: 14, spd: 72,  dmg: 7,  cd: 1.6, wind: .5,  reach: 26, r: 8, xp: 4 },
+  runner:  { sp: 'runner',  k: .9,   hp: 9,  spd: 112, dmg: 5,  cd: 1.2, wind: .35, reach: 24, r: 7, xp: 4 },
+  shield:  { sp: 'shield',  k: 1.08, hp: 34, spd: 58,  dmg: 9,  cd: 2,   wind: .65, reach: 28, r: 9, xp: 8, guard: 1 },
+  rarcher: { sp: 'rarcher', k: .95,  hp: 11, spd: 66,  dmg: 7,  cd: 2.4, wind: .75, reach: 165, r: 7, shot: 1, xp: 6 },
+  brute:   { sp: 'brute',   k: 2.1,  hp: 130, spd: 50, dmg: 24, cd: 2.6, wind: .95, reach: 58, r: 16, xp: 40, ds: .78, slam: 1 },
 };
-// hand drawn sprite sheets from Pocket Siege: [x, y, w, h, footX, footY] per frame (stand, stride, attack, fallen)
 const A2 = {
   hero: { sc: .12, fr: [[0,0,173,300,69.9,298.5],[177,0,166,308,101.1,306.1],[347,0,164,341,83.3,339.8],[515,0,317,215,158.6,155.0]] },
   ally: { sc: .12, fr: [[0,0,175,300,71.0,298.4],[179,0,173,309,107.0,307.0],[356,0,164,348,81.9,346.3],[524,0,316,218,158.0,157.2]] },
@@ -116,9 +140,17 @@ const BA = {
 };
 for (const k in BA) { const A = BA[k]; A.img = new Image(); A.img.onload = () => { A.ok = 1; }; A.img.src = '../siege/b_' + k + '.webp'; }
 
+// gear: three slots. Better gear is put on straight away; the rest is sold for gold
+const GEAR = {
+  weapon: [['Rusty sword', 1], ['Iron sword', 2], ['Steel blade', 4], ['Captain\'s sabre', 6], ['Ember blade', 9]],
+  armour: [['Padded coat', 10], ['Leather jerkin', 20], ['Chain shirt', 35], ['Scale armour', 50], ['Warden plate', 70]],
+  charm:  [['Lucky coin', 4], ['Hawk feather', 7], ['Wolf tooth', 10], ['Silver locket', 14], ['Oath ring', 18]],
+};
+const SLOTN = { weapon: 'attack', armour: 'health', charm: '% critical hits' };
+
 // ---------- save ----------
-const SKEY = 'bannersSave1';
-let SV = { snd: 1, run: null };
+const SKEY = 'bannersSave2';
+let SV = { snd: 1, voice: 1, run: null };
 try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s) SV = Object.assign(SV, s); } catch (e) {}
 function save() { try { localStorage.setItem(SKEY, JSON.stringify(SV)); } catch (e) {} }
 
@@ -137,11 +169,20 @@ function tone(f, d, type, v, slide, key, gap) {
   } catch (e) {}
 }
 const SFX = {
-  slash: () => tone(420, .08, 'sawtooth', .025, 180, 'slash', 90),
+  swing: n => tone(260 + n * 90, .09, 'triangle', .04, 120, 'swing', 60),
+  hit: () => tone(160, .08, 'square', .05, 70, 'hit', 40),
+  crit: () => tone(1200, .1, 'square', .04, 500, 'crit', 80),
+  block: () => tone(1500, .05, 'square', .03, 1200, 'block', 80),
   arrow: () => tone(900, .05, 'triangle', .015, 500, 'arrow', 80),
-  hurt: () => tone(200, .12, 'square', .04, 120, 'hurt', 200),
+  hurt: () => tone(200, .14, 'square', .05, 110, 'hurt', 150),
+  roll: () => tone(180, .14, 'sine', .05, 90, 'roll', 100),
   whirl: () => { tone(300, .25, 'sawtooth', .05, 900); setTimeout(() => tone(700, .2, 'sawtooth', .04, 250), 120); },
-  rally: () => { tone(392, .25, 'triangle', .07); setTimeout(() => tone(523, .35, 'triangle', .07), 160); },
+  rush: () => tone(140, .25, 'sawtooth', .07, 420),
+  cry: () => { tone(392, .25, 'triangle', .07); setTimeout(() => tone(523, .35, 'triangle', .07), 160); },
+  coin: () => tone(1320, .07, 'square', .03, 1760, 'coin', 45),
+  potion: () => { tone(660, .1, 'sine', .06, 990); setTimeout(() => tone(990, .15, 'sine', .05, 1320), 90); },
+  gear: () => [659, 784, 988].forEach((f, i) => setTimeout(() => tone(f, .14, 'triangle', .06), i * 80)),
+  level: () => [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, .18, 'triangle', .07), i * 90)),
   burn: () => tone(110, .5, 'sawtooth', .08, 50, 'burn', 300),
   win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .25, 'triangle', .07), i * 130)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, .3, 'triangle', .07), i * 160)),
@@ -153,12 +194,12 @@ const cam = { x: START.x, y: START.y, shake: 0 };
 function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  Z = clamp(Math.min(W, H) / 440, .85, 1.45);
+  Z = clamp(Math.min(W, H) / 240, 1.3, 2.3); // close camera: the hero fills about a fifth of the short side
   const cs = getComputedStyle($('safe'));
   SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
 }
 addEventListener('resize', resize);
-const sx = x => (x - cam.x) * Z + W / 2 + (cam.shake > 0 ? rnd(-3, 3) * cam.shake * 6 : 0);
+const sx = x => (x - cam.x) * Z + W / 2 + (cam.shake > 0 ? rnd(-2, 2) * cam.shake * 6 : 0);
 const sy = y => (y - cam.y) * Z + H / 2;
 function at(x, y) { cx.setTransform(DPR * Z, 0, 0, DPR * Z, DPR * sx(x), DPR * sy(y)); }
 function scr() { cx.setTransform(DPR, 0, 0, DPR, 0, 0); }
@@ -188,15 +229,13 @@ function noiseTex(hex, seed, amt) {
   return cx.createPattern(c, 'repeat');
 }
 let TEX = null;
-// roads join the village to every camp; trees and rocks avoid them
 const ROADS = [[START, { x: 1500, y: 2350 }], [{ x: 1500, y: 2350 }, { x: 2650, y: 2500 }], [START, { x: 900, y: 1150 }], [{ x: 900, y: 1150 }, { x: 2450, y: 900 }], [{ x: 1500, y: 2350 }, { x: 2450, y: 900 }]];
 function distSeg(px, py, a, b) { const dx = b.x - a.x, dy = b.y - a.y, t = clamp(((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(px - a.x - t * dx, py - a.y - t * dy); }
 const nearRoad = (x, y, m) => ROADS.some(([a, b]) => distSeg(x, y, a, b) < m);
 let TREES = [], DECO = [];
 function makeWorld() {
   seedN = 4242; TREES = []; DECO = [];
-  const clear = (x, y, m) => CAMPS.some(c => Math.hypot(x - c.x, y - c.y) < 260 + m) || Math.hypot(x - START.x, y - START.y) < 380 + m || nearRoad(x, y, 70 + m);
-  // woods in clumps, plus a thick border so the map edge feels like forest
+  const clear = (x, y, m) => CAMPS.some(c => Math.hypot(x - c.x, y - c.y) < 260 + m) || CHESTS.some(c => Math.hypot(x - c.x, y - c.y) < 70 + m) || Math.hypot(x - START.x, y - START.y) < 380 + m || nearRoad(x, y, 70 + m);
   for (let i = 0; i < 70; i++) {
     const cxm = srnd() * MW, cym = srnd() * MH, n = 4 + Math.floor(srnd() * 9);
     for (let j = 0; j < n; j++) { const x = cxm + (srnd() - .5) * 280, y = cym + (srnd() - .5) * 280; if (x > 60 && y > 60 && x < MW - 60 && y < MH - 60 && !clear(x, y, 0)) TREES.push({ x, y, s: .8 + srnd() * .6, v: Math.floor(srnd() * 3), r: 16, rock: 0 }); }
@@ -204,26 +243,23 @@ function makeWorld() {
   for (let x = 0; x <= MW; x += 70) for (const y of [20, MH - 20]) TREES.push({ x: x + (srnd() - .5) * 30, y: y + (srnd() - .5) * 40, s: 1 + srnd() * .5, v: Math.floor(srnd() * 3), r: 18, rock: 0 });
   for (let y = 0; y <= MH; y += 70) for (const x of [20, MW - 20]) TREES.push({ x: x + (srnd() - .5) * 40, y: y + (srnd() - .5) * 30, s: 1 + srnd() * .5, v: Math.floor(srnd() * 3), r: 18, rock: 0 });
   for (let i = 0; i < 90; i++) { const x = srnd() * MW, y = srnd() * MH; if (!clear(x, y, -40)) TREES.push({ x, y, s: .7 + srnd() * .7, v: 0, r: 14, rock: 1 }); }
-  for (let i = 0; i < 1400; i++) DECO.push({ x: srnd() * MW, y: srnd() * MH, k: srnd(), s: .7 + srnd() * .8 });
+  for (let i = 0; i < 1600; i++) DECO.push({ x: srnd() * MW, y: srnd() * MH, k: srnd(), s: .7 + srnd() * .8 });
 }
-
 function drawGround() {
   scr(); cx.fillStyle = '#3e6a32'; cx.fillRect(0, 0, W, H);
   const hw = W / 2 / Z + 60, hh = H / 2 / Z + 60;
   at(0, 0); cx.fillStyle = TEX.grass; cx.fillRect(cam.x - hw, cam.y - hh, hw * 2, hh * 2);
-  // roads
   cx.lineCap = 'round'; cx.lineJoin = 'round';
   for (const [a, b] of ROADS) {
     cx.strokeStyle = 'rgba(60,40,15,.16)'; cx.lineWidth = 70; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke();
     cx.strokeStyle = TEX.road; cx.lineWidth = 58; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke();
     cx.strokeStyle = 'rgba(255,250,230,.09)'; cx.lineWidth = 22; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke();
   }
-  // trodden earth round the village and camps
   for (const p of [START].concat(CAMPS)) { cx.fillStyle = TEX.road; cx.globalAlpha = .55; ell(cx, p.x, p.y + 10, 190, 130); cx.globalAlpha = 1; }
   for (const d of DECO) {
     if (!onScreen(d.x, d.y, 20)) continue;
     at(d.x, d.y); cx.scale(d.s, d.s);
-    if (d.k < .55) { cx.strokeStyle = 'rgba(40,80,25,.55)'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(-3, 0); cx.lineTo(-4, -6); cx.moveTo(0, 0); cx.lineTo(0, -8); cx.moveTo(3, 0); cx.lineTo(4, -6); cx.stroke(); }
+    if (d.k < .55) { cx.strokeStyle = 'rgba(40,80,25,.55)'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(-3, 0); cx.lineTo(-4, -6); cx.moveTo(0, 0); cx.lineTo(0, -8); cx.moveTo(3, 0); cx.lineTo(4, -6); cx.stroke(); }
     else if (d.k < .8) { cx.fillStyle = 'rgba(0,0,0,.12)'; ell(cx, 1, 1.5, 4.5, 2.2); cx.fillStyle = '#9e978a'; ell(cx, 0, 0, 4, 2.6); }
     else { cx.fillStyle = ['#f2e36b', '#f4f1ea', '#d987c9'][Math.floor(d.k * 30) % 3]; circ(cx, 0, -1, 1.8); circ(cx, 4, 1, 1.5); }
   }
@@ -242,299 +278,624 @@ function drawTree(t) {
   cx.fillStyle = greens[1]; circ(cx, -3, -38, 15); circ(cx, 9, -31, 10);
   cx.fillStyle = greens[2]; circ(cx, -7, -44, 7);
 }
+function drawChest(c) {
+  at(c.x, c.y);
+  cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 2, 16, 5);
+  cx.fillStyle = '#6b3f1d'; rr(cx, -13, -14, 26, 15, 2);
+  cx.fillStyle = '#c9952c'; cx.fillRect(-13, -9, 26, 2.5); cx.fillRect(-2, -12, 4, 6);
+  if (c.open) { cx.fillStyle = '#4a2a12'; rr(cx, -13, -24, 26, 9, 3); cx.fillStyle = '#2a170a'; cx.fillRect(-11, -15, 22, 3); }
+  else { cx.fillStyle = '#7e4a22'; rr(cx, -13, -21, 26, 9, 4); cx.fillStyle = '#c9952c'; cx.fillRect(-13, -15, 26, 2); if (Math.sin(G.t * 4 + c.x) > .6) { cx.fillStyle = 'rgba(255,240,170,.8)'; circ(cx, 8, -20, 1.6); } }
+}
+
+// ---------- hero numbers ----------
+const xpNeed = l => 20 + l * 18;
+function stats() {
+  const R = G.run, gw = R.gear.weapon, ga = R.gear.armour, gc = R.gear.charm;
+  return { dmg: 5 + (R.lvl - 1) * .8 + (gw ? gw.v : 0), hp: 100 + (R.lvl - 1) * 12 + (ga ? ga.v : 0), crit: 5 + (gc ? gc.v : 0) };
+}
 
 // ---------- game state ----------
 let G = null;
 const keys = {}, inp = { id: -1, on: 0, sx: 0, sy: 0, x: 0, y: 0 };
 function mkUnit(t, x, y, side, extra) {
-  const T = UT[t]; return Object.assign({ t, T, x, y, side, hp: T.hp, max: T.hp, cd: rnd(0, T.cd), face: 1, mv: 0, atk: 0, walk: 0, dead: 0, hit: 0, vx: 0, vy: 0 }, extra || {});
+  const T = UT[t]; return Object.assign({ t, T, x, y, side, hp: T.hp, max: T.hp, cd: rnd(.4, 1.2), face: 1, aim: 0, mv: 0, atk: 0, dead: 0, hit: 0, vx: 0, vy: 0, stun: 0 }, extra || {});
 }
-function newRun() {
-  const camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 90, max: 90, v: i % 5, burnt: 0, spawn: 6, fire: 0 }));
-  return { hero: { x: START.x, y: START.y + 40, hp: UT.ren.hp }, camps: camps.map(c => c.burnt), xp: 0, t: 0 };
-}
+function newRun() { return { hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, t: 0 }; }
 function start(fresh) {
   if (fresh || !SV.run) SV.run = newRun();
   const R = SV.run;
-  G = { t: 0, units: [], shots: [], fx: [], texts: [], over: 0, paused: 0, whirl: 0, rally: 0, xp: R.xp || 0, kills: 0, saveT: 0, msg: null, msgT: 0 };
-  G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 90, max: 90, v: (i * 2 + 1) % 5, burnt: R.camps[i] ? 1 : 0, spawn: 8 }));
-  G.hero = mkUnit('ren', R.hero.x, R.hero.y, 0, { hero: 1, name: 'Ren' }); G.hero.hp = clamp(R.hero.hp, 20, G.hero.max);
+  G = { t: 0, run: R, units: [], shots: [], fx: [], texts: [], loot: [], over: 0, paused: 0, stop: 0, saveT: 0, msg: null, msgT: 0, kills: 0, cd: { whirl: 0, rush: 0, cry: 0, roll: 0, pot: 0 }, cryT: 0, atkHeld: 0, atkQ: 0 };
+  G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 140, max: 140, v: (i * 2 + 1) % 5, burnt: R.camps[i], spawn: 8 }));
+  G.chests = CHESTS.map((c, i) => ({ x: c.x, y: c.y, open: R.chests[i] }));
+  const st = stats();
+  G.hero = mkUnit('ren', R.hero.x, R.hero.y, 0, { hero: 1, name: 'Ren', combo: 0, swing: 0, swingDur: 0, swingHit: 0, comboT: 0, roll: 0, inv: 0, rushT: 0 });
+  G.hero.max = st.hp; G.hero.hp = clamp(R.hero.hp, 30, st.hp);
   G.units.push(G.hero);
   [['sword', 'Tomas', -34, 26], ['archer', 'Lin', 30, 30], ['mage', 'Edda', 0, 52]].forEach(([t, n, ox, oy], i) => G.units.push(mkUnit(t, G.hero.x + ox, G.hero.y + oy, 0, { name: n, slot: i, down: 0 })));
-  // raiders: guards at each standing camp, and a few patrols on the roads
+  G.met = R.met || (R.met = {}); G.grpPos = {};
   G.camps.forEach((c, i) => { if (!c.burnt) guards(c, i); });
-  const patrols = [[1050, 2550], [2100, 2420], [750, 1800], [1700, 1050], [2000, 1650], [2850, 1700]];
-  patrols.forEach(([x, y], i) => { for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : ['grunt', 'runner', 'grunt'][j % 3], x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1 })); });
+  const patrols = [[1050, 2550], [2100, 2420], [750, 1800], [1700, 1050], [2000, 1650], [2850, 1700], [1300, 700], [2900, 2000]];
+  patrols.forEach(([x, y], i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4], x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
   cam.x = G.hero.x; cam.y = G.hero.y;
   ['menu', 'pause', 'over'].forEach(id => $(id).classList.remove('on'));
-  say(R.t ? 'Welcome back. ' + left() + ' camps still stand.' : 'Raiders hold four camps in the Marches. Burn them all.');
+  if (R.t) say('Welcome back. ' + left() + ' camps still stand.'); else openingScene();
 }
 function guards(c, i) {
   const mix = [['grunt', 'grunt', 'runner', 'grunt', 'rarcher'], ['grunt', 'shield', 'rarcher', 'runner', 'grunt', 'rarcher'], ['shield', 'grunt', 'rarcher', 'grunt', 'runner', 'shield'], ['shield', 'rarcher', 'grunt', 'rarcher', 'shield', 'grunt', 'brute']][i];
-  mix.forEach((t, j) => { const a = j / mix.length * TAU; G.units.push(mkUnit(t, c.x + Math.cos(a) * 90, c.y + 40 + Math.sin(a) * 60, 1, { home: { x: c.x, y: c.y + 40 }, camp: i })); });
+  mix.forEach((t, j) => { const a = j / mix.length * TAU; G.units.push(mkUnit(t, c.x + Math.cos(a) * 90, c.y + 40 + Math.sin(a) * 60, 1, { home: { x: c.x, y: c.y + 40 }, camp: i, grp: 'c' + i })); });
+  G.grpPos['c' + i] = 1;
 }
 const left = () => G.camps.filter(c => !c.burnt).length;
-function say(m) { G.msg = m; G.msgT = 4; }
+function say(m, t) { G.msg = m; G.msgT = t || 3.5; }
 function saveRun() {
   if (!G || G.over) return;
-  SV.run = { hero: { x: Math.round(G.hero.x), y: Math.round(G.hero.y), hp: Math.round(G.hero.hp) }, camps: G.camps.map(c => c.burnt), xp: G.xp, t: (SV.run && SV.run.t || 0) + G.t };
-  save();
+  const R = G.run;
+  R.hero = { x: Math.round(G.hero.x), y: Math.round(G.hero.y), hp: Math.round(G.hero.hp) };
+  R.camps = G.camps.map(c => c.burnt); R.chests = G.chests.map(c => c.open); R.t = (R.t || 0) + G.t - (G.savedT || 0); G.savedT = G.t;
+  SV.run = R; save();
 }
 
+// ---------- loot, experience and gear ----------
+function drop(x, y, k, v) { const a = rnd(0, TAU), s = rnd(40, 110); G.loot.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, z: 0, vz: 120, k, v, t: 0 }); }
+function dropsFor(o) {
+  const T = o.T;
+  if (Math.random() < .55) drop(o.x, o.y, 'gold', Math.ceil(T.xp / 2 + rnd(0, 3)));
+  if (Math.random() < .07) drop(o.x, o.y, 'potion');
+  if (Math.random() < (o.t === 'brute' ? 1 : .035)) drop(o.x, o.y, 'gear', rollGear(o.t === 'brute' ? 1 : 0));
+}
+function rollGear(bonus) {
+  const slots = ['weapon', 'armour', 'charm'], slot = slots[Math.floor(rnd(0, 3))];
+  const tier = clamp(Math.floor((G.run.lvl - 1) / 2 + rnd(-1, 1.5)) + bonus, 0, 4), [name, v] = GEAR[slot][tier];
+  return { slot, tier, name, v };
+}
+function pickUp(l) {
+  const R = G.run;
+  if (l.k === 'gold') { R.gold += l.v; SFX.coin(); pop(G.hero.x, G.hero.y - 52, '+' + l.v + ' gold', '#ffd166'); }
+  if (l.k === 'potion') { if (R.potions < 5) { R.potions++; SFX.potion(); pop(G.hero.x, G.hero.y - 52, 'Potion', '#ff8fb0'); } else { G.hero.hp = Math.min(G.hero.max, G.hero.hp + 25); SFX.potion(); } }
+  if (l.k === 'gear') {
+    const g = l.v, cur = R.gear[g.slot];
+    if (!cur || g.v > cur.v) { R.gear[g.slot] = g; const st = stats(), was = G.hero.max; G.hero.max = st.hp; G.hero.hp += G.hero.max - was; SFX.gear(); say('Found ' + g.name + ' (+' + g.v + ' ' + SLOTN[g.slot] + '). Equipped.'); }
+    else { const p = 5 + g.tier * 8; R.gold += p; SFX.coin(); say('Found ' + g.name + '. Not better than yours, sold for ' + p + ' gold.'); }
+    saveRun();
+  }
+}
+function gainXp(n) {
+  const R = G.run; R.xp += n;
+  while (R.xp >= xpNeed(R.lvl)) {
+    R.xp -= xpNeed(R.lvl); R.lvl++;
+    const st = stats(); G.hero.max = st.hp; G.hero.hp = st.hp;
+    SFX.level(); say('Level ' + R.lvl + '! Ren grows stronger.', 3);
+    G.fx.push({ k: 'ring', x: G.hero.x, y: G.hero.y, t: .8, m: .8, s: 90, c: '#ffd166' });
+    for (let i = 0; i < 18; i++) G.fx.push({ k: 'spark', x: G.hero.x + rnd(-20, 20), y: G.hero.y - rnd(0, 40), vy: -rnd(30, 90), t: rnd(.6, 1.2), m: 1.2, c: '#ffe08a' });
+  }
+}
+function pop(x, y, v, c, big) { G.texts.push({ x: x + rnd(-6, 6), y, v, t: .8, c, big }); }
+
 // ---------- combat ----------
+function foesNear(x, y, rad) { return G.units.filter(o => o.side === 1 && !o.dead && Math.hypot(o.x - x, o.y - y) < rad); }
 function nearestFoe(u, rad) {
   let best = null, bd = rad * rad;
-  for (const o of G.units) { if (o.side === u.side || o.dead || o.down) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d < bd) { bd = d; best = o; } }
+  for (const o of G.units) { if (o.side === u.side || o.dead || o.down || (o.grp && !G.met[o.grp])) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d < bd) { bd = d; best = o; } }
   return best;
 }
 function nearestCamp(u, rad) { let best = null, bd = rad; for (const c of G.camps) { if (c.burnt) continue; const d = Math.hypot(c.x - u.x, c.y - u.y); if (d < bd) { bd = d; best = c; } } return best; }
-function hurt(o, d, from) {
+// damage to a raider from Ren or an ally. ang = direction of the blow, for shields and knockback
+function hurtFoe(o, d, ang, kb, fromHero) {
+  if (o.dead) return;
+  if (o.grp && !G.met[o.grp]) startFight(o.grp, 0);
+  if (o.T.guard && !o.stun && ang !== undefined && Math.abs(angDiff(ang + Math.PI, o.aim)) < .9 && !kb) { d = Math.ceil(d * .3); pop(o.x, o.y - 44, 'Blocked', '#cfd7e2'); SFX.block(); }
+  let crit = 0; if (fromHero && Math.random() * 100 < stats().crit) { d *= 2; crit = 1; }
+  if (fromHero && G.cryT > 0) d *= 1.3;
+  d = Math.round(d); o.hp -= d; o.hit = .12;
+  pop(o.x, o.y - 40 * o.T.k * (o.T.ds || 1), crit ? d + '!' : '' + d, crit ? '#ffb13b' : '#fff3c4', crit);
+  if (crit) SFX.crit(); else SFX.hit();
+  if (ang !== undefined) { const p = (kb || 70) / (o.T.slam ? 4 : 1); o.vx += Math.cos(ang) * p; o.vy += Math.sin(ang) * p; }
+  if (kb > 150 && o.wind > 0 && !o.T.slam) o.wind = 0; // a heavy hit interrupts their swing
+  if (o.hp <= 0) { o.dead = 1; o.deadT = 1.4; G.kills++; gainXp(o.T.xp); dropsFor(o); if (o.grp && o.grp[0] === 'p' && !groupOf(o.grp).length) meet(o.grp, 3); }
+}
+function hurtPlayer(o, d) {
   if (o.dead || o.down) return;
+  if (o.hero) { if (o.inv > 0 || o.roll > 0) { pop(o.x, o.y - 56, 'Dodged', '#9fe8ff'); return; } o.inv = .45; SFX.hurt(); cam.shake = .3; G.flash = .25; }
   o.hp -= d; o.hit = .15;
-  G.texts.push({ x: o.x + rnd(-6, 6), y: o.y - 30 * o.T.k, v: d, t: .7, c: o.side ? '#fff3c4' : '#ff8a7a' });
-  if (o.hero) { SFX.hurt(); cam.shake = .25; }
+  pop(o.x, o.y - 40 * o.T.k, '' + d, '#ff7a6a');
   if (o.hp <= 0) {
-    if (o.side === 1) { o.dead = 1; o.deadT = 1.6; G.kills++; G.xp += o.T.xp || 1; }
-    else if (o.hero) { o.hp = 0; lose(); }
-    else { o.down = 1; o.downT = 25; o.hp = 0; say(o.name + ' has fallen. They will get back up if the fight moves on.'); }
+    if (o.hero) { o.hp = 0; lose(); }
+    else { o.down = 1; o.downT = 25; o.hp = 0; say(o.name + ' has fallen. They will get back up once the fight moves on.'); }
   }
 }
 function hitCamp(c, d) {
-  if (c.burnt) return; c.hp -= d; c.hit = .15;
+  if (c.burnt) return; c.hp -= d; c.hit = .12;
   if (c.hp <= 0) {
-    c.burnt = 1; SFX.burn(); cam.shake = .6; G.xp += 25;
+    c.burnt = 1; SFX.burn(); cam.shake = .6; gainXp(30);
     for (let i = 0; i < 26; i++) G.fx.push({ k: 'smoke', x: c.x + rnd(-50, 50), y: c.y + rnd(-20, 30), t: rnd(1, 2.4), m: 2.4, s: rnd(10, 24) });
-    // surviving guards scatter and flee
-    for (const o of G.units) if (o.camp === G.camps.indexOf(c) && !o.dead) { o.flee = 1; }
+    for (let i = 0; i < 6; i++) drop(c.x, c.y, 'gold', 6 + Math.floor(rnd(0, 6)));
+    drop(c.x, c.y, 'gear', rollGear(1));
+    const i = G.camps.indexOf(c); for (const o of G.units) if (o.camp === i && !o.dead) o.flee = 1;
     const n = left(); say(n ? 'Camp burned. ' + n + ' still stand.' : 'The last camp is burning.');
     saveRun();
-    if (!n) setTimeout(win, 1800);
+    if (!n) setTimeout(win, 2200);
   }
 }
-function fire(u, tgt) {
-  const T = u.T; u.cd = T.cd; u.atk = .25; u.face = tgt.x >= u.x ? 1 : -1;
-  if (T.shot) { G.shots.push({ x: u.x, y: u.y - 18, tx: tgt.x, ty: tgt.y - 12, tgt, side: u.side, dmg: T.dmg, spd: T.splash ? 330 : 520, mage: !!T.splash, splash: T.splash || 0, life: 1.2 }); SFX.arrow(); }
-  else { if (tgt.max && tgt.hp !== undefined && tgt.T) hurt(tgt, T.dmg, u); else hitCamp(tgt, T.dmg); SFX.slash(); }
+
+// ---------- Ren's moves ----------
+function aimDir(range) {
+  const h = G.hero, mx = inp.on ? inp.x : 0, my = inp.on ? inp.y : 0, moving = Math.hypot(mx, my) > .3;
+  const want = moving ? Math.atan2(my, mx) : h.aim;
+  // gentle aim help: lock on to the closest raider roughly in front, or any raider very close
+  let best = null, bs = 1e9;
+  for (const o of G.units) { if (o.side !== 1 || o.dead) continue; const d = Math.hypot(o.x - h.x, o.y - h.y); if (d > range) continue; const a = Math.atan2(o.y - h.y, o.x - h.x), off = Math.abs(angDiff(a, want)); const score = d + off * 60; if ((off < 1.3 || d < 40 || !moving) && score < bs) { bs = score; best = o; } }
+  return best ? Math.atan2(best.y - h.y, best.x - h.x) : want;
+}
+function attack() {
+  const h = G.hero; if (!G || G.over || h.roll > 0 || h.rushT > 0) return;
+  if (h.swing > 0 && h.swing > h.swingDur * .45) { G.atkQ = 1; return; } // queue the next blow of the combo
+  if (h.swing > 0) { G.atkQ = 1; return; }
+  h.combo = h.comboT > 0 ? (h.combo + 1) % 3 : 0;
+  h.swingDur = h.combo === 2 ? .42 : .28; h.swing = h.swingDur; h.swingHit = 0; h.comboT = .55 + h.swingDur;
+  h.aim = aimDir(110); h.face = Math.cos(h.aim) >= 0 ? 1 : -1;
+  h.vx += Math.cos(h.aim) * (h.combo === 2 ? 160 : 70); h.vy += Math.sin(h.aim) * (h.combo === 2 ? 160 : 70);
+  SFX.swing(h.combo);
+}
+function swingLands() {
+  const h = G.hero, big = h.combo === 2, reach = big ? 52 : 44, arc = big ? 1.5 : 1.15, d = stats().dmg * (big ? 1.8 : 1);
+  let n = 0;
+  for (const o of G.units) {
+    if (o.side !== 1 || o.dead) continue;
+    const dx = o.x - h.x, dy = o.y - h.y, dist = Math.hypot(dx, dy) - o.T.r;
+    if (dist > reach) continue;
+    if (Math.abs(angDiff(Math.atan2(dy, dx), h.aim)) > arc && dist > 8) continue;
+    hurtFoe(o, d, h.aim, big ? 220 : 80, 1); n++;
+  }
+  for (const c of G.camps) if (!c.burnt && Math.hypot(c.x - h.x, c.y + 10 - h.y) < 80) { hitCamp(c, d); n++; }
+  G.fx.push({ k: 'slash', x: h.x, y: h.y - 16, a: h.aim, t: .16, m: .16, s: reach + 6, big, flip: h.combo === 1 });
+  if (n) { G.stop = big ? .09 : .045; cam.shake = Math.max(cam.shake, big ? .3 : .12); }
+}
+function roll() {
+  const h = G.hero; if (!G || G.over || G.cd.roll > 0 || h.roll > 0 || h.rushT > 0) return;
+  const m = inp.on && Math.hypot(inp.x, inp.y) > .2 ? Math.atan2(inp.y, inp.x) : (keys.ArrowLeft || keys.KeyA || keys.ArrowRight || keys.KeyD || keys.ArrowUp || keys.KeyW || keys.ArrowDown || keys.KeyS) ? Math.atan2((keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0), (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)) : h.aim;
+  h.roll = .3; h.rollA = m; h.swing = 0; G.atkQ = 0; G.cd.roll = .8; h.face = Math.cos(m) >= 0 ? 1 : -1; SFX.roll();
 }
 function whirlwind() {
-  if (!G || G.whirl > 0 || G.over) return;
-  G.whirl = 8; SFX.whirl(); cam.shake = .3;
-  const h = G.hero; h.atk = .4;
-  for (const o of G.units) if (o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 85) { hurt(o, 6, h); const a = Math.atan2(o.y - h.y, o.x - h.x); o.vx += Math.cos(a) * 260; o.vy += Math.sin(a) * 260; }
-  for (const c of G.camps) if (!c.burnt && Math.hypot(c.x - h.x, c.y - h.y) < 110) hitCamp(c, 10);
-  G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .35, m: .35, s: 85 });
+  const h = G.hero; if (!G || G.over || G.cd.whirl > 0 || h.roll > 0) return;
+  G.cd.whirl = 7; SFX.whirl(); cam.shake = .35; h.swing = .4; h.swingDur = .4; h.swingHit = 1; h.spin = .4; G.stop = .06;
+  for (const o of foesNear(h.x, h.y, 80)) hurtFoe(o, stats().dmg * 2, Math.atan2(o.y - h.y, o.x - h.x), 260, 1);
+  for (const c of G.camps) if (!c.burnt && Math.hypot(c.x - h.x, c.y - h.y) < 110) hitCamp(c, stats().dmg * 2);
+  G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .35, m: .35, s: 80 });
 }
-function rally() {
-  if (!G || G.rally > 0 || G.over) return;
-  G.rally = 14; SFX.rally();
-  for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) { u.regroup = 2.5; u.hp = Math.min(u.max, u.hp + u.max * .25); }
-  G.fx.push({ k: 'ring', x: G.hero.x, y: G.hero.y, t: .6, m: .6, s: 140, c: '#ffd166' });
-  say('To me!');
+function rush() {
+  const h = G.hero; if (!G || G.over || G.cd.rush > 0 || h.roll > 0) return;
+  G.cd.rush = 6; SFX.rush(); h.aim = aimDir(200); h.face = Math.cos(h.aim) >= 0 ? 1 : -1;
+  h.rushT = .32; h.rushHit = new Set(); h.swing = 0;
+}
+function battleCry() {
+  if (!G || G.over || G.cd.cry > 0) return;
+  G.cd.cry = 18; G.cryT = 6; SFX.cry();
+  for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) { u.regroup = 2; u.hp = Math.min(u.max, u.hp + u.max * .3); }
+  for (const o of foesNear(G.hero.x, G.hero.y, 120)) { o.stun = Math.max(o.stun, 1); o.wind = 0; }
+  G.fx.push({ k: 'ring', x: G.hero.x, y: G.hero.y, t: .6, m: .6, s: 130, c: '#ffd166' });
+  say('For Aldmere! Allies, to me!', 2);
+}
+function drinkPotion() {
+  const R = G.run, h = G.hero; if (!G || G.over || R.potions <= 0 || G.cd.pot > 0 || h.hp >= h.max) return;
+  R.potions--; G.cd.pot = 1; h.hp = Math.min(h.max, h.hp + h.max * .45); SFX.potion();
+  G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 50, c: '#ff8fb0' });
 }
 
 // ---------- update ----------
 function blocked(x, y, r) {
   for (const t of TREES) { const rr2 = t.r * t.s + r; if (Math.abs(t.x - x) < rr2 && Math.abs(t.y - y) < rr2 && (t.x - x) ** 2 + (t.y - y) ** 2 < rr2 * rr2) return t; }
+  for (const c of G.camps) if (!c.burnt && Math.abs(c.x - x) < 70 && Math.abs(c.y - 20 - y) < 34) return { x: c.x, y: c.y - 20, r: 50, s: 1 };
   return null;
 }
-function moveUnit(u, dx, dy, dt) {
-  const d = Math.hypot(dx, dy); if (d < 1e-3) { u.mv = 0; return; }
-  const sp = u.T.spd * (u.flee ? 1.2 : 1), nx = u.x + dx / d * sp * dt * Math.min(1, d / 12), ny = u.y + dy / d * sp * dt * Math.min(1, d / 12);
-  u.mv = 1; if (Math.abs(dx) > 2) u.face = dx > 0 ? 1 : -1;
+function step(u, nx, ny) {
   const r = u.T.r * .8;
   if (!blocked(nx, ny, r)) { u.x = nx; u.y = ny; }
   else if (!blocked(nx, u.y, r)) u.x = nx;
   else if (!blocked(u.x, ny, r)) u.y = ny;
-  else { // slide round the obstacle
-    const t = blocked(nx, ny, r), a = Math.atan2(u.y - t.y, u.x - t.x) + (((dx * (u.y - t.y) - dy * (u.x - t.x)) > 0) ? -.6 : .6);
-    const px = t.x + Math.cos(a) * (t.r * t.s + r + 1), py = t.y + Math.sin(a) * (t.r * t.s + r + 1);
-    if (!blocked(px, py, r)) { u.x += (px - u.x) * .3; u.y += (py - u.y) * .3; }
-  }
   u.x = clamp(u.x, 40, MW - 40); u.y = clamp(u.y, 40, MH - 40);
 }
+function moveUnit(u, dx, dy, dt, k) {
+  const d = Math.hypot(dx, dy); if (d < 1e-3) { u.mv = 0; return; }
+  const sp = u.T.spd * (u.flee ? 1.2 : 1) * (k || 1), m = Math.min(1, d / 12);
+  u.mv = 1; if (Math.abs(dx) > 2) u.face = dx > 0 ? 1 : -1;
+  const nx = u.x + dx / d * sp * dt * m, ny = u.y + dy / d * sp * dt * m;
+  const before = u.x + u.y; step(u, nx, ny);
+  if (u.x + u.y === before && !u.hero) { const a = Math.atan2(dy, dx) + (u.side ? 1.3 : -1.3); step(u, u.x + Math.cos(a) * sp * dt, u.y + Math.sin(a) * sp * dt); }
+}
 function update(dt) {
-  G.t += dt; G.whirl = Math.max(0, G.whirl - dt); G.rally = Math.max(0, G.rally - dt); G.msgT -= dt; cam.shake = Math.max(0, cam.shake - dt);
+  if (G.stop > 0) { G.stop -= dt; return; } // hit stop: a tiny freeze that makes blows feel solid
+  G.t += dt; G.msgT -= dt; G.flash = Math.max(0, (G.flash || 0) - dt); cam.shake = Math.max(0, cam.shake - dt); G.cryT = Math.max(0, G.cryT - dt);
+  for (const k in G.cd) G.cd[k] = Math.max(0, G.cd[k] - dt);
   G.saveT += dt; if (G.saveT > 5) { G.saveT = 0; saveRun(); }
   const h = G.hero;
-  // hero input
-  let ix = inp.x, iy = inp.y;
-  if (keys.ArrowLeft || keys.KeyA) ix = -1; if (keys.ArrowRight || keys.KeyD) ix = 1; if (keys.ArrowUp || keys.KeyW) iy = -1; if (keys.ArrowDown || keys.KeyS) iy = 1;
-  const im = Math.hypot(ix, iy); if (im > 1) { ix /= im; iy /= im; }
-  if (im > .05) moveUnit(h, ix * 40, iy * 40, dt * Math.min(1, im * 1.3)); else h.mv = 0;
-  const anyFight = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 320);
-  if (!anyFight) h.hp = Math.min(h.max, h.hp + dt * 2.5); // breathing space heals
-  // camps spawn more guards while they stand
+  updateHero(h, dt);
+  checkEncounters(); if (G.dlg) return;
+  const anyFight = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 300);
+  if (!anyFight) h.hp = Math.min(h.max, h.hp + dt * 3);
   G.camps.forEach((c, i) => {
     if (c.burnt) return; c.hit = Math.max(0, (c.hit || 0) - dt);
     const mine = G.units.filter(o => o.camp === i && !o.dead).length;
-    c.spawn -= dt; if (c.spawn <= 0) { c.spawn = 14 - i; if (mine < 4 + i) G.units.push(mkUnit(['grunt', 'runner', 'rarcher', 'shield'][Math.floor(rnd(0, i + 1.99)) % 4], c.x + rnd(-30, 30), c.y + 30, 1, { home: { x: c.x, y: c.y + 40 }, camp: i })); }
+    c.spawn -= dt; if (c.spawn <= 0) { c.spawn = 15 - i; if (mine < 4 + i) G.units.push(mkUnit(['grunt', 'runner', 'rarcher', 'shield'][Math.floor(rnd(0, i + 1.99)) % 4], c.x + rnd(-30, 30), c.y + 34, 1, { home: { x: c.x, y: c.y + 40 }, camp: i, grp: 'c' + i })); }
   });
+  // only a few raiders swing at Ren at once, so fights stay readable and fair
+  G.tokens = G.units.filter(o => o.side === 1 && !o.dead && o.wind > 0 && o.tgt === h).length;
   for (const u of G.units) {
     if (u.dead) { u.deadT -= dt; continue; }
-    u.cd -= dt; u.atk = Math.max(0, u.atk - dt); u.hit = Math.max(0, u.hit - dt);
-    if (u.vx || u.vy) { u.x += u.vx * dt; u.y += u.vy * dt; u.vx *= .85; u.vy *= .85; if (Math.abs(u.vx) + Math.abs(u.vy) < 5) u.vx = u.vy = 0; }
+    u.cd -= dt; u.atk = Math.max(0, u.atk - dt); u.hit = Math.max(0, u.hit - dt); u.stun = Math.max(0, u.stun - dt);
+    if (u.vx || u.vy) { step(u, u.x + u.vx * dt, u.y + u.vy * dt); u.vx *= Math.pow(.004, dt); u.vy *= Math.pow(.004, dt); if (Math.abs(u.vx) + Math.abs(u.vy) < 4) u.vx = u.vy = 0; }
+    if (u.hero) continue;
     if (u.down) { u.downT -= dt; if (u.downT <= 0 && !anyFight) { u.down = 0; u.hp = u.max * .4; say(u.name + ' is back on their feet.'); } continue; }
-    if (u.hero) { const f = nearestFoe(u, u.T.reach + 18); if (f) { if (u.cd <= 0) fire(u, f); } else { const c = nearestCamp(u, 95); if (c && u.cd <= 0) { u.cd = u.T.cd; u.atk = .25; u.face = c.x >= u.x ? 1 : -1; hitCamp(c, u.T.dmg); SFX.slash(); } } continue; }
     if (u.side === 0) allyAI(u, dt, h); else foeAI(u, dt, h);
   }
-  // gentle separation so crowds do not stack
   for (let i = 0; i < G.units.length; i++) { const a = G.units[i]; if (a.dead || a.down) continue;
-    for (let j = i + 1; j < G.units.length; j++) { const b = G.units[j]; if (b.dead || b.down) continue; const dx = b.x - a.x, dy = b.y - a.y, m = (a.T.r + b.T.r) * .9; if (Math.abs(dx) > m || Math.abs(dy) > m) continue; const d = Math.hypot(dx, dy) || .1; if (d < m) { const p = (m - d) / 2 / d; if (!a.hero) { a.x -= dx * p; a.y -= dy * p; } if (!b.hero) { b.x += dx * p; b.y += dy * p; } } } }
+    for (let j = i + 1; j < G.units.length; j++) { const b = G.units[j]; if (b.dead || b.down) continue; if ((a.hero && a.roll > 0) || (b.hero && b.roll > 0)) continue; const dx = b.x - a.x, dy = b.y - a.y, m = (a.T.r + b.T.r) * .9; if (Math.abs(dx) > m || Math.abs(dy) > m) continue; const d = Math.hypot(dx, dy) || .1; if (d < m) { const p = (m - d) / 2 / d; if (!a.hero) { a.x -= dx * p; a.y -= dy * p; } if (!b.hero) { b.x += dx * p; b.y += dy * p; } } } }
   G.units = G.units.filter(u => !u.dead || u.deadT > 0);
-  // shots
+  updateShots(dt);
+  // loot pops out, settles, then flies to Ren when he is close
+  for (const l of G.loot) {
+    l.t += dt; l.vz -= 400 * dt; l.z = Math.max(0, l.z + l.vz * dt); if (l.z === 0) { l.vz = 0; l.vx *= .8; l.vy *= .8; }
+    l.x += l.vx * dt; l.y += l.vy * dt;
+    const d = Math.hypot(h.x - l.x, h.y - l.y);
+    if (l.t > .5 && d < 70) { l.x += (h.x - l.x) * Math.min(1, dt * 9); l.y += (h.y - l.y) * Math.min(1, dt * 9); }
+    if (l.t > .5 && d < 14) { l.gone = 1; pickUp(l); }
+  }
+  G.loot = G.loot.filter(l => !l.gone);
+  for (const c of G.chests) if (!c.open && Math.hypot(c.x - h.x, c.y - h.y) < 30) openChest(c);
+  for (const f of G.fx) { f.t -= dt; if (f.vy) f.y += f.vy * dt; } G.fx = G.fx.filter(f => f.t > 0);
+  for (const t of G.texts) { t.t -= dt; t.y -= 30 * dt; } G.texts = G.texts.filter(t => t.t > 0);
+  const lead = inp.on ? 30 : 0;
+  cam.x += (h.x + inp.x * lead - cam.x) * Math.min(1, dt * 6); cam.y += (h.y + inp.y * lead - cam.y) * Math.min(1, dt * 6);
+}
+function openChest(c) {
+  c.open = 1; SFX.gear();
+  for (let i = 0; i < 5; i++) drop(c.x, c.y - 10, 'gold', 4 + Math.floor(rnd(0, 6) + G.run.lvl));
+  drop(c.x, c.y - 10, 'potion'); if (Math.random() < .75) drop(c.x, c.y - 10, 'gear', rollGear(1));
+  say('A hidden chest!'); saveRun();
+}
+function updateHero(h, dt) {
+  h.inv = Math.max(0, h.inv - dt); h.hit = Math.max(0, h.hit - dt); h.spin = Math.max(0, (h.spin || 0) - dt);
+  let ix = inp.x, iy = inp.y;
+  if (keys.ArrowLeft || keys.KeyA) ix = -1; if (keys.ArrowRight || keys.KeyD) ix = 1; if (keys.ArrowUp || keys.KeyW) iy = -1; if (keys.ArrowDown || keys.KeyS) iy = 1;
+  const im = Math.hypot(ix, iy); if (im > 1) { ix /= im; iy /= im; }
+  if (h.roll > 0) { h.roll -= dt; step(h, h.x + Math.cos(h.rollA) * 330 * dt, h.y + Math.sin(h.rollA) * 330 * dt); h.mv = 1; return; }
+  if (h.rushT > 0) {
+    h.rushT -= dt; step(h, h.x + Math.cos(h.aim) * 520 * dt, h.y + Math.sin(h.aim) * 520 * dt); h.mv = 1; h.inv = .1;
+    for (const o of foesNear(h.x, h.y, 34)) if (!h.rushHit.has(o)) { h.rushHit.add(o); hurtFoe(o, stats().dmg * 1.6, h.aim, 240, 1); o.stun = Math.max(o.stun, 1); o.wind = 0; G.stop = .05; }
+    for (const c of G.camps) if (!c.burnt && Math.hypot(c.x - h.x, c.y - h.y) < 80 && !h.rushHit.has(c)) { h.rushHit.add(c); hitCamp(c, stats().dmg * 1.6); }
+    if (Math.random() < .6) G.fx.push({ k: 'dust', x: h.x, y: h.y, t: .4, m: .4, s: 6 });
+    return;
+  }
+  if (h.swing > 0) {
+    h.swing -= dt;
+    if (!h.swingHit && h.swing < h.swingDur * .55) { h.swingHit = 1; swingLands(); }
+    if (h.swing <= 0 && (G.atkQ || G.atkHeld)) { G.atkQ = 0; h.swing = 0; attack(); }
+  } else if (G.atkHeld) attack();
+  h.comboT = Math.max(0, h.comboT - dt);
+  const k = h.swing > 0 ? .35 : 1;
+  if (im > .05) { moveUnit(h, ix * 40, iy * 40, dt * Math.min(1, im * 1.3) * k); if (h.swing <= 0) h.aim = Math.atan2(iy, ix); } else h.mv = 0;
+  if (h.swing > 0) h.face = Math.cos(h.aim) >= 0 ? 1 : -1;
+}
+function updateShots(dt) {
   for (const s of G.shots) {
-    s.life -= dt; if (s.tgt && !s.tgt.dead && !s.tgt.down) { s.tx = s.tgt.x; s.ty = s.tgt.y - 12; }
+    s.life -= dt;
+    if (s.side === 1) { // raider arrows fly straight and can be dodged
+      s.x += s.vx * dt; s.y += s.vy * dt;
+      for (const o of G.units) if (o.side === 0 && !o.down && !o.dead && Math.hypot(o.x - s.x, o.y - 14 - s.y) < o.T.r + 4) { hurtPlayer(o, s.dmg); s.life = 0; break; }
+      if (blocked(s.x, s.y + 14, 0)) s.life = 0;
+      continue;
+    }
+    if (s.tgt && !s.tgt.dead) { s.tx = s.tgt.x; s.ty = s.tgt.y - 12; }
     const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), st = s.spd * dt;
     if (d <= st) { s.life = 0;
-      if (s.splash) { for (const o of G.units) if (o.side !== s.side && !o.dead && !o.down && Math.hypot(o.x - s.tx, o.y - 12 - s.ty) < s.splash) hurt(o, s.dmg); G.fx.push({ k: 'ring', x: s.tx, y: s.ty + 12, t: .3, m: .3, s: s.splash, c: '#9fe8ff' }); }
-      else if (s.tgt && !s.tgt.dead && !s.tgt.down) hurt(s.tgt, s.dmg);
+      if (s.camp) hitCamp(s.camp, s.dmg);
+      else if (s.splash) { for (const o of G.units) if (o.side === 1 && !o.dead && Math.hypot(o.x - s.tx, o.y - 12 - s.ty) < s.splash) hurtFoe(o, s.dmg, Math.atan2(o.y - s.y, o.x - s.x), 60); G.fx.push({ k: 'ring', x: s.tx, y: s.ty + 12, t: .3, m: .3, s: s.splash, c: '#9fe8ff' }); }
+      else if (s.tgt && !s.tgt.dead) hurtFoe(s.tgt, s.dmg, Math.atan2(dy, dx), 40);
     } else { s.x += dx / d * st; s.y += dy / d * st; s.a = Math.atan2(dy, dx); }
   }
   G.shots = G.shots.filter(s => s.life > 0);
-  for (const f of G.fx) f.t -= dt; G.fx = G.fx.filter(f => f.t > 0);
-  for (const t of G.texts) { t.t -= dt; t.y -= 26 * dt; } G.texts = G.texts.filter(t => t.t > 0);
-  // camera
-  cam.x += (h.x - cam.x) * Math.min(1, dt * 6); cam.y += (h.y - cam.y) * Math.min(1, dt * 6);
 }
 function allyAI(u, dt, h) {
   if (u.regroup > 0) u.regroup -= dt;
   const dh = Math.hypot(h.x - u.x, h.y - u.y);
-  // fight what is near Ren or near me, but never wander far from Ren
   let f = null;
-  if (!(u.regroup > 0) && dh < 380) { f = nearestFoe(u, u.T.shot ? u.T.reach + 30 : 170); if (f && Math.hypot(f.x - h.x, f.y - h.y) > 360) f = null; }
+  if (!(u.regroup > 0) && dh < 360) { f = nearestFoe(u, u.T.shot ? u.T.reach + 30 : 160); if (f && Math.hypot(f.x - h.x, f.y - h.y) > 330) f = null; }
   if (f) {
     const d = Math.hypot(f.x - u.x, f.y - u.y);
-    if (d <= u.T.reach + f.T.r) { u.mv = 0; u.face = f.x >= u.x ? 1 : -1; if (u.cd <= 0) fire(u, f); }
+    if (d <= u.T.reach + f.T.r) { u.mv = 0; u.face = f.x >= u.x ? 1 : -1; if (u.cd <= 0) allyHit(u, f); }
     else moveUnit(u, f.x - u.x, f.y - u.y, dt);
     return;
   }
-  const c = !(u.regroup > 0) && nearestCamp(h, 160);
-  if (c && !u.T.shot) { const d = Math.hypot(c.x - u.x, c.y - u.y); if (d < 90) { u.mv = 0; if (u.cd <= 0) { u.cd = u.T.cd; u.atk = .25; hitCamp(c, u.T.dmg); } } else moveUnit(u, c.x - u.x, c.y - u.y, dt); return; }
-  if (c && u.T.shot && Math.hypot(c.x - u.x, c.y - u.y) < u.T.reach) { u.mv = 0; if (u.cd <= 0) { u.cd = u.T.cd; u.atk = .25; hitCamp(c, u.T.dmg); G.shots.push({ x: u.x, y: u.y - 18, tx: c.x, ty: c.y - 20, side: 0, dmg: 0, spd: 520, life: 1, mage: !!u.T.splash }); } return; }
-  // follow in a loose fan behind Ren
+  const c = !(u.regroup > 0) && nearestCamp(h, 170);
+  if (c) { const d = Math.hypot(c.x - u.x, c.y - u.y); if (d < (u.T.shot ? u.T.reach : 85)) { u.mv = 0; if (u.cd <= 0) allyHit(u, c); } else moveUnit(u, c.x - u.x, c.y - u.y, dt); return; }
   const back = h.mv ? -h.face : 0, sl = [[-38, 22], [34, 28], [0, 54]][u.slot] || [0, 40];
-  const tx = h.x + sl[0] + back * 20, ty = h.y + sl[1];
-  const d = Math.hypot(tx - u.x, ty - u.y);
-  if (d > 14) moveUnit(u, tx - u.x, ty - u.y, dt * (d > 200 ? 1.35 : 1)); else u.mv = 0;
+  const tx = h.x + sl[0] + back * 20, ty = h.y + sl[1], d = Math.hypot(tx - u.x, ty - u.y);
+  if (d > 14) moveUnit(u, tx - u.x, ty - u.y, dt * (d > 200 ? 1.4 : 1)); else u.mv = 0;
+}
+function allyHit(u, tgt) {
+  const T = u.T, camp = !tgt.T; u.cd = T.cd; u.atk = .25; u.face = tgt.x >= u.x ? 1 : -1;
+  if (T.shot) { G.shots.push({ x: u.x, y: u.y - 18, tx: tgt.x, ty: tgt.y - 12, tgt: camp ? null : tgt, camp: camp ? tgt : null, side: 0, dmg: T.dmg, spd: T.splash ? 330 : 520, mage: !!T.splash, splash: camp ? 0 : T.splash || 0, life: 1.4 }); SFX.arrow(); }
+  else if (camp) hitCamp(tgt, T.dmg); else hurtFoe(tgt, T.dmg, Math.atan2(tgt.y - u.y, tgt.x - u.x), 50);
 }
 function foeAI(u, dt, h) {
-  if (u.flee) { const a = Math.atan2(u.y - h.y, u.x - h.x); moveUnit(u, Math.cos(a) * 50, Math.sin(a) * 50, dt); if (Math.hypot(u.x - h.x, u.y - h.y) > 700) { u.dead = 1; u.deadT = 0; } return; }
-  const home = u.home, fromHome = Math.hypot(u.x - home.x, u.y - home.y);
-  const sight = u.camp !== undefined ? 260 : 230;
-  let f = nearestFoe(u, sight + (u.chase ? 120 : 0));
-  if (f && Math.hypot(f.x - home.x, f.y - home.y) > 560) f = null; // will not be lured too far
-  u.chase = !!f;
-  if (f) {
-    const d = Math.hypot(f.x - u.x, f.y - u.y);
-    if (d <= u.T.reach + f.T.r) { u.mv = 0; u.face = f.x >= u.x ? 1 : -1; if (u.cd <= 0) fire(u, f); }
-    else moveUnit(u, f.x - u.x, f.y - u.y, dt);
+  const T = u.T;
+  if (u.flee) { const a = Math.atan2(u.y - h.y, u.x - h.x); moveUnit(u, Math.cos(a) * 50, Math.sin(a) * 50, dt); if (Math.hypot(u.x - h.x, u.y - h.y) > 600) { u.dead = 1; u.deadT = 0; } return; }
+  if (u.stun > 0) { u.mv = 0; return; }
+  // winding up a blow: the warning shows on the ground, then it lands where it was aimed
+  if (u.wind > 0) {
+    u.wind -= dt; u.mv = 0;
+    if (u.wind <= 0) { u.atk = .3; u.cd = T.cd + rnd(0, .6); foeStrike(u); }
     return;
   }
-  // idle: drift round home
+  if (u.grp && !G.met[u.grp]) u.chase = 0; // waiting to talk
+  const home = u.home, sight = u.grp && !G.met[u.grp] ? 0 : u.camp !== undefined ? 240 : 210;
+  let f = null, bd = (sight + (u.chase ? 120 : 0)) ** 2;
+  for (const o of G.units) { if (o.side !== 0 || o.dead || o.down) continue; const d = ((o.x - u.x) ** 2 + (o.y - u.y) ** 2) * (o.hero ? .7 : 1); if (d < bd) { bd = d; f = o; } }
+  if (f && Math.hypot(f.x - home.x, f.y - home.y) > 560) f = null;
+  u.chase = !!f; u.tgt = f;
+  if (f) {
+    const d = Math.hypot(f.x - u.x, f.y - u.y), a = Math.atan2(f.y - u.y, f.x - u.x), want = T.reach + f.T.r - 4;
+    u.face = f.x >= u.x ? 1 : -1; u.aim = a;
+    const busy = f.hero && !T.shot && G.tokens >= 3;
+    if (d <= want + 2 && u.cd <= 0 && !busy) { u.wind = T.wind; u.windA = a; u.windX = u.x; u.windY = u.y; if (f.hero) G.tokens++; return; }
+    if (T.shot && d < 90) { moveUnit(u, -Math.cos(a) * 30, -Math.sin(a) * 30, dt, .8); return; } // archers keep their distance
+    if (busy && d < 70) { const s = a + Math.PI / 2 * (u.x % 2 > 1 ? 1 : -1); moveUnit(u, Math.cos(s) * 20 - Math.cos(a) * 10, Math.sin(s) * 20 - Math.sin(a) * 10, dt, .5); return; } // circle and wait for a gap
+    if (d > want) moveUnit(u, f.x - u.x, f.y - u.y, dt); else u.mv = 0;
+    return;
+  }
   if (!u.wp || Math.hypot(u.wp.x - u.x, u.wp.y - u.y) < 10) { u.wait = (u.wait || 0) - dt; if (u.wait <= 0) { const r = u.roam ? 160 : 90, a = rnd(0, TAU); u.wp = { x: home.x + Math.cos(a) * rnd(20, r), y: home.y + Math.sin(a) * rnd(10, r * .7) }; u.wait = rnd(1, 3); } else { u.mv = 0; return; } }
-  if (fromHome > 600) u.wp = { x: home.x, y: home.y };
-  moveUnit(u, u.wp.x - u.x, u.wp.y - u.y, dt * .55);
+  if (Math.hypot(u.x - home.x, u.y - home.y) > 600) u.wp = { x: home.x, y: home.y };
+  moveUnit(u, u.wp.x - u.x, u.wp.y - u.y, dt, .5);
+}
+function foeStrike(u) {
+  const T = u.T, a = u.windA;
+  if (T.shot) { const s = 300; G.shots.push({ x: u.x, y: u.y - 16, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a, side: 1, dmg: T.dmg, life: T.reach / s + .25 }); SFX.arrow(); return; }
+  if (T.slam) { cam.shake = Math.max(cam.shake, .4); G.fx.push({ k: 'ring', x: u.x + Math.cos(a) * 26, y: u.y + Math.sin(a) * 26, t: .35, m: .35, s: T.reach, c: '#ff9a6a' }); }
+  for (const o of G.units) {
+    if (o.side !== 0 || o.dead || o.down) continue;
+    const dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) - o.T.r;
+    if (T.slam) { if (Math.hypot(o.x - (u.x + Math.cos(a) * 26), o.y - (u.y + Math.sin(a) * 26)) < T.reach + o.T.r) hurtPlayer(o, T.dmg); continue; }
+    if (d <= T.reach + 4 && Math.abs(angDiff(Math.atan2(dy, dx), a)) < 1.0) hurtPlayer(o, T.dmg);
+  }
 }
 
 // ---------- draw ----------
 function drawSprite(u) {
   const A = A2[u.T.sp]; if (!A || !A.ok) { at(u.x, u.y); cx.fillStyle = u.side ? '#d33' : '#37c'; circ(cx, 0, -10, 8); return; }
-  const fr = u.dead || u.down ? 3 : u.atk > 0 ? 2 : u.mv && Math.floor(G.t * 7 + u.x * .01) % 2 ? 1 : 0;
+  const swinging = u.hero ? u.swing > 0 && u.swing < u.swingDur * .8 || u.rushT > 0 : u.atk > 0;
+  const fr = u.dead || u.down ? 3 : swinging ? 2 : u.wind > 0 ? 0 : u.mv && Math.floor(G.t * 8 + u.x * .01) % 2 ? 1 : 0;
   const [x, y, w, hh, fx, fy] = A.fr[fr], g = A.sc * u.T.k * (u.T.ds || 1);
   at(u.x, u.y);
   cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 0, 11 * u.T.k, 4 * u.T.k);
   if (u.dead) cx.globalAlpha = clamp(u.deadT, 0, 1) * .8;
+  if (u.hero && u.inv > 0 && !u.roll && Math.floor(G.t * 20) % 2) cx.globalAlpha = .5;
+  if (u.hero && u.roll > 0) { cx.translate(0, -6); cx.rotate(u.face * (1 - u.roll / .3) * TAU); cx.translate(0, 6); cx.scale(.85, .85); }
+  if (u.hero && u.spin > 0) cx.scale(Math.cos(u.spin * 40) > 0 ? 1 : -1, 1);
+  if (u.wind > 0) { const sh = Math.sin(G.t * 60) * .8; cx.translate(sh, 0); }
   if (u.face < 0) cx.scale(-1, 1);
   cx.drawImage(A.img, x, y, w, hh, -fx * g, -fy * g, w * g, hh * g);
-  if (u.hit > 0) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = .45; cx.drawImage(A.img, x, y, w, hh, -fx * g, -fy * g, w * g, hh * g); cx.globalCompositeOperation = 'source-over'; }
+  if (u.hit > 0 || (u.wind > 0 && u.wind < .2)) { cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = .5; cx.drawImage(A.img, x, y, w, hh, -fx * g, -fy * g, w * g, hh * g); cx.globalCompositeOperation = 'source-over'; }
   cx.globalAlpha = 1;
+  if (u.stun > 0 && !u.dead) { cx.setTransform(1, 0, 0, 1, 0, 0); at(u.x, u.y); for (let i = 0; i < 3; i++) { const a = G.t * 5 + i * 2.1; cx.fillStyle = '#ffe08a'; circ(cx, Math.cos(a) * 9, -44 * u.T.k * (u.T.ds || 1) + Math.sin(a) * 3, 2); } }
+}
+function drawWarnings() {
+  for (const u of G.units) {
+    if (u.side !== 1 || u.dead || !(u.wind > 0) || !onScreen(u.x, u.y, 200)) continue;
+    const T = u.T, p = 1 - u.wind / T.wind, a = u.windA;
+    if (T.shot) { at(u.x, u.y - 14); cx.rotate(a); cx.strokeStyle = 'rgba(255,60,40,' + (.25 + p * .5) + ')'; cx.lineWidth = 2; cx.setLineDash([6, 5]); cx.beginPath(); cx.moveTo(10, 0); cx.lineTo(T.reach, 0); cx.stroke(); cx.setLineDash([]); continue; }
+    if (T.slam) { at(u.x + Math.cos(a) * 26, u.y + Math.sin(a) * 26); cx.fillStyle = 'rgba(255,50,30,.18)'; ell(cx, 0, 0, T.reach, T.reach * .75); cx.fillStyle = 'rgba(255,50,30,.35)'; ell(cx, 0, 0, T.reach * p, T.reach * .75 * p); cx.strokeStyle = 'rgba(255,80,60,.8)'; cx.lineWidth = 1.5; cx.beginPath(); cx.ellipse(0, 0, T.reach, T.reach * .75, 0, 0, TAU); cx.stroke(); continue; }
+    at(u.x, u.y); const R = T.reach + 10;
+    cx.fillStyle = 'rgba(255,50,30,.16)'; cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, R, a - 1, a + 1); cx.closePath(); cx.fill();
+    cx.fillStyle = 'rgba(255,50,30,.38)'; cx.beginPath(); cx.moveTo(0, 0); cx.arc(0, 0, R * p, a - 1, a + 1); cx.closePath(); cx.fill();
+  }
 }
 function bImg(k, fr) { const A = BA[k]; if (!A.ok) return; const [x, y, w, h, ax, ay] = A.fr[fr], g = (A.z || 1) / 3 * 1.5; cx.drawImage(A.img, x, y, w, h, -ax * g, -ay * g, w * g, h * g); }
 function hpBar(x, y, w, f, col) { scr(); cx.fillStyle = 'rgba(0,0,0,.55)'; rr(cx, x - w / 2 - 1, y - 1, w + 2, 6, 3); cx.fillStyle = col; rr(cx, x - w / 2, y, Math.max(0, w * f), 4, 2); }
+function drawLoot(l) {
+  at(l.x, l.y); cx.fillStyle = 'rgba(0,0,0,.22)'; ell(cx, 0, 0, 5, 2); cx.translate(0, -l.z - 4 - Math.sin(G.t * 4 + l.x) * 1.2);
+  if (l.k === 'gold') { cx.fillStyle = '#a8740f'; circ(cx, 0, .6, 4.2); cx.fillStyle = '#ffcf3a'; circ(cx, 0, 0, 4); cx.fillStyle = '#ffe27a'; circ(cx, -1, -1, 2); }
+  else if (l.k === 'potion') { cx.fillStyle = '#e8435f'; circ(cx, 0, 0, 4.5); cx.fillStyle = '#cfd7e2'; cx.fillRect(-1.5, -8, 3, 4); cx.fillStyle = 'rgba(255,255,255,.6)'; circ(cx, -1.5, -1.5, 1.3); }
+  else { const col = ['#cfd7e2', '#6fd36f', '#5fa8ff', '#c07aff', '#ffb13b'][l.v.tier]; cx.fillStyle = col; cx.globalAlpha = .35 + Math.sin(G.t * 6) * .15; circ(cx, 0, -2, 9); cx.globalAlpha = 1; cx.fillStyle = '#3a2a1a'; rr(cx, -5, -7, 10, 10, 2); cx.fillStyle = col; rr(cx, -4, -6, 8, 8, 2); }
+}
 function draw() {
   drawGround();
+  drawWarnings();
   const list = [];
   for (const t of TREES) if (onScreen(t.x, t.y, 80 * Z)) list.push({ y: t.y, d: () => drawTree(t) });
   for (const v of VILLAGE) if (onScreen(v.x, v.y, 200 * Z)) list.push({ y: v.y, d: () => { at(v.x, v.y); bImg(v.k, v.fr); } });
-  for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) bImg('rubble', 2); else { bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .25; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
+  for (const c of G.chests) if (onScreen(c.x, c.y, 40 * Z)) list.push({ y: c.y, d: () => drawChest(c) });
+  for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) bImg('rubble', 2); else { bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
+  for (const l of G.loot) if (onScreen(l.x, l.y, 30)) list.push({ y: l.y - 2, d: () => drawLoot(l) });
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
   list.sort((a, b) => a.y - b.y); for (const o of list) o.d();
-  // ally markers and health
   for (const u of G.units) {
-    if (u.dead || !onScreen(u.x, u.y, 60)) continue;
+    if (u.dead || u.hero || !onScreen(u.x, u.y, 60)) continue;
     const X = sx(u.x), Y = sy(u.y) - 44 * u.T.k * Z * (u.T.ds || 1);
-    if (u.side === 0) { if (!u.hero) { hpBar(X, Y, 30 * Z, u.hp / u.max, u.down ? '#777' : '#6fd36f'); cx.font = '600 ' + Math.round(10 * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = u.down ? '#bbb' : '#e9f7e0'; cx.fillText(u.name, X, Y - 4); } }
-    else if (u.hp < u.max) hpBar(X, Y, (u.T.k > 1.5 ? 50 : 26) * Z, u.hp / u.max, '#ff6b5a');
+    if (u.side === 0) { hpBar(X, Y, 26 * Z, u.hp / u.max, u.down ? '#777' : '#6fd36f'); cx.font = '600 ' + Math.round(8 * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = u.down ? '#bbb' : '#e9f7e0'; cx.fillText(u.name, X, Y - 3); }
+    else if (u.hp < u.max) hpBar(X, Y, (u.T.k > 1.5 ? 44 : 22) * Z, u.hp / u.max, '#ff6b5a');
   }
-  for (const c of G.camps) if (!c.burnt && c.hp < c.max && onScreen(c.x, c.y, 100)) hpBar(sx(c.x), sy(c.y) - 120 * Z, 80 * Z, c.hp / c.max, '#ff9a3a');
-  // shots
-  for (const s of G.shots) { at(s.x, s.y); if (s.mage) { cx.fillStyle = '#9fe8ff'; circ(cx, 0, 0, 4.5); cx.fillStyle = '#fff'; circ(cx, -1, -1, 1.8); } else { cx.rotate(s.a || 0); cx.strokeStyle = s.side ? '#5a2010' : '#4a3018'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(-9, 0); cx.lineTo(4, 0); cx.stroke(); cx.fillStyle = '#ddd'; cx.beginPath(); cx.moveTo(6, 0); cx.lineTo(2, -2); cx.lineTo(2, 2); cx.closePath(); cx.fill(); } }
+  for (const c of G.camps) if (!c.burnt && c.hp < c.max && onScreen(c.x, c.y, 100)) hpBar(sx(c.x), sy(c.y) - 110 * Z, 70 * Z, c.hp / c.max, '#ff9a3a');
+  for (const s of G.shots) { at(s.x, s.y); if (s.mage) { cx.fillStyle = '#9fe8ff'; circ(cx, 0, 0, 4); cx.fillStyle = '#fff'; circ(cx, -1, -1, 1.6); } else { cx.rotate(s.a || 0); cx.strokeStyle = s.side ? '#7a2010' : '#4a3018'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(-9, 0); cx.lineTo(4, 0); cx.stroke(); cx.fillStyle = s.side ? '#ff6a4a' : '#ddd'; cx.beginPath(); cx.moveTo(6, 0); cx.lineTo(2, -2); cx.lineTo(2, 2); cx.closePath(); cx.fill(); } }
   for (const f of G.fx) {
     at(f.x, f.y); const p = 1 - f.t / f.m;
-    if (f.k === 'ring') { cx.strokeStyle = f.c || '#fff'; cx.globalAlpha = 1 - p; cx.lineWidth = 4; cx.beginPath(); cx.ellipse(0, 0, f.s * (.4 + p * .6), f.s * .6 * (.4 + p * .6), 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
+    if (f.k === 'ring') { cx.strokeStyle = f.c || '#fff'; cx.globalAlpha = 1 - p; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(0, 0, f.s * (.4 + p * .6), f.s * .7 * (.4 + p * .6), 0, 0, TAU); cx.stroke(); cx.globalAlpha = 1; }
+    else if (f.k === 'slash') {
+      cx.rotate(f.a); const s = f.s, sw = f.big ? 1.5 : 1.15, from = f.flip ? sw : -sw, to = f.flip ? -sw : sw, cur = from + (to - from) * Math.min(1, p * 1.6);
+      cx.globalAlpha = 1 - p * .7; cx.strokeStyle = f.big ? '#ffe08a' : '#ffffff'; cx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) { cx.lineWidth = (f.big ? 7 : 5) - i * 2; cx.globalAlpha = (1 - p) * (.35 + i * .3); cx.beginPath(); cx.arc(0, 0, s - i * 3, Math.min(from, cur), Math.max(from, cur)); cx.stroke(); }
+      cx.globalAlpha = 1;
+    }
+    else if (f.k === 'dust') { cx.globalAlpha = (1 - p) * .5; cx.fillStyle = '#d8c8a0'; circ(cx, 0, 0, f.s * (1 + p * 2)); cx.globalAlpha = 1; }
+    else if (f.k === 'spark') { cx.globalAlpha = 1 - p; cx.fillStyle = f.c; circ(cx, 0, 0, 2); cx.globalAlpha = 1; }
     else { cx.globalAlpha = (1 - p) * .5; cx.fillStyle = p < .25 ? '#ff9a3a' : '#555'; circ(cx, 0, -p * 90, f.s * (1 + p)); cx.globalAlpha = 1; }
   }
-  for (const t of G.texts) { scr(); cx.globalAlpha = clamp(t.t * 2, 0, 1); cx.font = '800 ' + Math.round(13 * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.5)'; cx.fillText(t.v, sx(t.x) + 1, sy(t.y) + 1); cx.fillStyle = t.c; cx.fillText(t.v, sx(t.x), sy(t.y)); cx.globalAlpha = 1; }
+  for (const t of G.texts) { scr(); cx.globalAlpha = clamp(t.t * 2, 0, 1); cx.font = '800 ' + Math.round((t.big ? 13 : 9.5) * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillText(t.v, sx(t.x) + 1, sy(t.y) + 1); cx.fillStyle = t.c; cx.fillText(t.v, sx(t.x), sy(t.y)); cx.globalAlpha = 1; }
+  if (G.flash > 0) { scr(); cx.fillStyle = 'rgba(200,0,0,' + G.flash * .5 + ')'; cx.fillRect(0, 0, W, H); }
   drawHUD();
 }
 const BTN = {};
 function drawHUD() {
-  scr(); const h = G.hero, L = SAFE.l + 12, T = SAFE.t + 12;
-  // hero panel
-  cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T, 190, 52, 12);
+  scr(); const h = G.hero, R = G.run, L = SAFE.l + 12, T = SAFE.t + 12;
+  cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T, 200, 64, 12);
   cx.font = '700 15px Georgia, serif'; cx.textAlign = 'left'; cx.fillStyle = '#ffe9b0'; cx.fillText('Ren', L + 12, T + 20);
-  cx.font = '600 11px -apple-system, sans-serif'; cx.fillStyle = '#cfe3c8'; cx.fillText('Experience ' + G.xp, L + 60, T + 19);
-  cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 30, 166, 10, 5); cx.fillStyle = h.hp / h.max > .35 ? '#5fd35f' : '#ff6b5a'; rr(cx, L + 12, T + 30, 166 * clamp(h.hp / h.max, 0, 1), 10, 5);
-  // camps left
-  cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T + 60, 190, 26, 10);
-  cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffd9a0'; cx.fillText('Raider camps left: ' + left() + ' of 4', L + 12, T + 77);
+  cx.font = '700 11px -apple-system, sans-serif'; cx.fillStyle = '#cfe3c8'; cx.fillText('Level ' + R.lvl, L + 50, T + 19);
+  cx.fillStyle = '#ffd166'; cx.textAlign = 'right'; cx.fillText(R.gold + ' gold', L + 188, T + 19); cx.textAlign = 'left';
+  cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 28, 176, 12, 6); cx.fillStyle = h.hp / h.max > .35 ? '#5fd35f' : '#ff6b5a'; rr(cx, L + 12, T + 28, 176 * clamp(h.hp / h.max, 0, 1), 12, 6);
+  cx.font = '700 9.5px -apple-system, sans-serif'; cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText(Math.ceil(h.hp) + ' / ' + h.max, L + 100, T + 37.5);
+  cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 47, 176, 6, 3); cx.fillStyle = '#9f7aff'; rr(cx, L + 12, T + 47, 176 * clamp(R.xp / xpNeed(R.lvl), 0, 1), 6, 3);
+  cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T + 72, 200, 26, 10);
+  cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffd9a0'; cx.textAlign = 'left'; cx.fillText('Raider camps left: ' + left() + ' of 4', L + 12, T + 89);
   // minimap
-  const mm = Math.round(clamp(Math.min(W, H) * .26, 96, 150)), MX = W - SAFE.r - 12 - mm, MY = T, k = mm / MW;
+  const mm = Math.round(clamp(Math.min(W, H) * .24, 90, 140)), MX = W - SAFE.r - 12 - mm, MY = T, k = mm / MW;
   cx.fillStyle = 'rgba(20,36,18,.78)'; rr(cx, MX, MY, mm, mm, 10);
   cx.strokeStyle = 'rgba(230,210,160,.35)'; cx.lineWidth = 3; for (const [a, b] of ROADS) { cx.beginPath(); cx.moveTo(MX + a.x * k, MY + a.y * k); cx.lineTo(MX + b.x * k, MY + b.y * k); cx.stroke(); }
+  for (const c of G.chests) if (!c.open && Math.hypot(c.x - h.x, c.y - h.y) < 500) { cx.fillStyle = '#ffd166'; cx.fillRect(MX + c.x * k - 2, MY + c.y * k - 2, 4, 4); }
   for (const c of G.camps) { cx.fillStyle = c.burnt ? '#666' : '#ff5a3a'; circ(cx, MX + c.x * k, MY + c.y * k, c.burnt ? 3 : 4.5); }
   cx.fillStyle = '#ffe08a'; circ(cx, MX + START.x * k, MY + START.y * k, 3);
-  cx.strokeStyle = 'rgba(255,255,255,.5)'; cx.lineWidth = 1; cx.strokeRect(MX + (cam.x - W / 2 / Z) * k, MY + (cam.y - H / 2 / Z) * k, W / Z * k, H / Z * k);
   cx.fillStyle = '#fff'; circ(cx, MX + h.x * k, MY + h.y * k, 3.5);
   BTN.p = { x: MX, y: MY + mm + 8, w: mm, h: 30 };
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, BTN.p.x, BTN.p.y, BTN.p.w, BTN.p.h, 10); cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.font = '700 13px -apple-system, sans-serif'; cx.fillText('Pause', BTN.p.x + BTN.p.w / 2, BTN.p.y + 20);
-  // skill buttons, bottom right
-  const r = Math.round(clamp(Math.min(W, H) * .085, 30, 42)), bx = W - SAFE.r - 18 - r, by = H - SAFE.b - 18 - r;
-  BTN.w = { x: bx, y: by, r }; BTN.r = { x: bx - r * 2.4, y: by + r * .25, r: r * .8 };
-  skillBtn(BTN.w, 'Whirlwind', G.whirl / 8, '#c0392b');
-  skillBtn(BTN.r, 'Rally', G.rally / 14, '#b8862b');
-  // drag stick
-  if (inp.on) { cx.globalAlpha = .35; cx.fillStyle = '#fff'; circ(cx, inp.sx, inp.sy, 46); cx.globalAlpha = .7; circ(cx, inp.sx + inp.x * 46, inp.sy + inp.y * 46, 20); cx.globalAlpha = 1; }
-  // message
+  // action buttons: big attack in the corner, dodge and three skills around it
+  const r = Math.round(clamp(Math.min(W, H) * .1, 34, 50)), ax = W - SAFE.r - 22 - r, ay = H - SAFE.b - 22 - r, s = r * .62, d = r + s + 14;
+  BTN.atk = { x: ax, y: ay, r };
+  BTN.roll = { x: ax - d, y: ay + r - s, r: s };
+  BTN.whirl = { x: ax - d * Math.cos(.95), y: ay - d * Math.sin(.95), r: s };
+  BTN.rush = { x: ax, y: ay - d, r: s };
+  BTN.cry = { x: ax - d * 1.75, y: ay - d * .55, r: s * .9 };
+  BTN.pot = { x: L + 30, y: T + 128, r: 22 };
+  actBtn(BTN.atk, 'Attack', 0, '#c0392b', G.atkHeld);
+  actBtn(BTN.roll, 'Dodge', G.cd.roll / .8, '#3f7fbf');
+  actBtn(BTN.whirl, 'Whirl', G.cd.whirl / 7, '#8a3fb8');
+  actBtn(BTN.rush, 'Rush', G.cd.rush / 6, '#2f8a5a');
+  actBtn(BTN.cry, 'Cry', G.cd.cry / 18, '#b8862b');
+  actBtn(BTN.pot, R.potions + '', R.potions ? 0 : 1, '#c2405a');
+  cx.font = '700 9px -apple-system, sans-serif'; cx.fillStyle = '#ffd0da'; cx.fillText('potion', BTN.pot.x, BTN.pot.y + 34);
+  if (inp.on) { cx.globalAlpha = .3; cx.fillStyle = '#fff'; circ(cx, inp.sx, inp.sy, 50); cx.globalAlpha = .7; circ(cx, inp.sx + inp.x * 50, inp.sy + inp.y * 50, 22); cx.globalAlpha = 1; }
+  else if (G.t < 8) { cx.globalAlpha = .25 * clamp(8 - G.t, 0, 1); cx.strokeStyle = '#fff'; cx.lineWidth = 2; cx.beginPath(); cx.arc(SAFE.l + 90, H - SAFE.b - 100, 50, 0, TAU); cx.stroke(); cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#fff'; cx.fillText('drag here to move', SAFE.l + 90, H - SAFE.b - 96); cx.globalAlpha = 1; }
   if (G.msgT > 0 && G.msg) {
-    cx.globalAlpha = clamp(G.msgT, 0, 1); cx.font = '600 15px -apple-system, sans-serif'; const tw = cx.measureText(G.msg).width;
-    cx.fillStyle = 'rgba(10,16,10,.75)'; rr(cx, W / 2 - tw / 2 - 16, H * .22 - 22, tw + 32, 34, 12); cx.fillStyle = '#fff6dc'; cx.textAlign = 'center'; cx.fillText(G.msg, W / 2, H * .22);
+    cx.globalAlpha = clamp(G.msgT, 0, 1); cx.font = '600 14px -apple-system, sans-serif'; const tw = Math.min(cx.measureText(G.msg).width, W - 40);
+    cx.fillStyle = 'rgba(10,16,10,.75)'; rr(cx, W / 2 - tw / 2 - 14, H * .2 - 21, tw + 28, 32, 12); cx.fillStyle = '#fff6dc'; cx.textAlign = 'center'; cx.fillText(G.msg, W / 2, H * .2, W - 40);
     cx.globalAlpha = 1;
   }
 }
-function skillBtn(b, label, cdf, col) {
+function actBtn(b, label, cdf, col, held) {
   cx.fillStyle = 'rgba(0,0,0,.35)'; circ(cx, b.x, b.y + 3, b.r);
-  cx.fillStyle = cdf > 0 ? 'rgba(90,90,90,.85)' : col; circ(cx, b.x, b.y, b.r);
+  cx.fillStyle = cdf > 0 ? 'rgba(80,80,80,.85)' : col; cx.globalAlpha = held ? 1 : .92; circ(cx, b.x, b.y, b.r * (held ? .94 : 1)); cx.globalAlpha = 1;
   if (cdf > 0) { cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.moveTo(b.x, b.y); cx.arc(b.x, b.y, b.r, -Math.PI / 2, -Math.PI / 2 + TAU * cdf); cx.closePath(); cx.fill(); }
   cx.strokeStyle = 'rgba(255,255,255,.6)'; cx.lineWidth = 2; cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, TAU); cx.stroke();
-  cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.font = '700 ' + Math.round(b.r * .32) + 'px -apple-system, sans-serif'; cx.fillText(label, b.x, b.y + b.r * .12);
+  cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.font = '700 ' + Math.round(clamp(b.r * .34, 10, 17)) + 'px -apple-system, sans-serif'; cx.fillText(label, b.x, b.y + b.r * .12);
+}
+
+// ---------- conversations ----------
+// each raider band (a patrol, or the guards of a camp) talks once before it fights, unless Ren strikes first
+const RNAMES = ['Gorrik', 'Skarn', 'Vell', 'Brask', 'Ulda', 'Hesk', 'Rauk', 'Mord', 'Tarra', 'Grell', 'Kesh', 'Dunmar'];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const SPEAK = { Ren: { sp: 'hero', pitch: .9, rate: 1 }, Tomas: { sp: 'ally', pitch: 1, rate: 1.05 }, Lin: { sp: 'bow', pitch: 1.35, rate: 1.05 }, Edda: { sp: 'mage', pitch: 1.2, rate: .95 } };
+function groupOf(id) { return G.units.filter(o => o.grp === id && !o.dead); }
+function strength(id) { return groupOf(id).reduce((s, o) => s + o.max, 0) / 15; }
+function alliesUp() { return G.units.filter(u => u.side === 0 && !u.hero && !u.down).length; }
+function speak(who, text) {
+  if (!SV.voice || !window.speechSynthesis) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text), v = SPEAK[who] || { pitch: .65, rate: .95 }; u.pitch = v.pitch; u.rate = v.rate; u.volume = .9; speechSynthesis.speak(u); } catch (e) {}
+}
+function drawPortrait(sp) {
+  const c = $('dPort'), g = c.getContext('2d'), A = A2[sp]; g.clearRect(0, 0, 168, 168);
+  if (!A || !A.ok) return;
+  const [x, y, w, , fx] = A.fr[0], cw = Math.min(w, 160), sx0 = clamp(x + fx - cw / 2, x, x + w - cw); // head and shoulders from the standing frame
+  g.drawImage(A.img, sx0, y, cw, cw, 4, 8, 160, 160);
+}
+// lines: [{who, sp, text}], then optional choices: [{label, sub, cls, off, act}]
+function talk(lines, choices, done) {
+  G.dlg = { lines, i: 0, choices: choices || null, done: done || null, shown: 0 };
+  G.atkHeld = 0; inp.id = -1; inp.on = 0; inp.x = inp.y = 0;
+  $('dlg').classList.add('on'); showLine();
+}
+function showLine() {
+  const D = G.dlg, L = D.lines[D.i];
+  $('dName').textContent = L.who; $('dText').textContent = L.text; drawPortrait(L.sp); speak(L.who, L.text);
+  const last = D.i === D.lines.length - 1, ch = $('dChoices'); ch.innerHTML = '';
+  if (last && D.choices) {
+    $('dHint').style.display = 'none';
+    for (const c of D.choices) { const b = document.createElement('button'); b.className = c.cls || ''; b.disabled = !!c.off; b.innerHTML = c.label + (c.sub ? '<small>' + c.sub + '</small>' : ''); b.onclick = e => { e.stopPropagation(); closeTalk(); c.act(); }; ch.appendChild(b); }
+  } else $('dHint').style.display = '';
+}
+function nextLine() {
+  const D = G && G.dlg; if (!D) return;
+  if (D.i === D.lines.length - 1) { if (D.choices) return; const f = D.done; closeTalk(); if (f) f(); return; }
+  D.i++; showLine();
+}
+function closeTalk() { G.dlg = null; $('dlg').classList.remove('on'); try { speechSynthesis.cancel(); } catch (e) {} }
+$('dlg').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); nextLine(); });
+
+function meet(id, how) { G.met[id] = how || 1; G.run.met = G.met; }
+function startFight(id, angry) { meet(id, 1); for (const o of groupOf(id)) { o.chase = 1; if (angry) o.cd = 0; } }
+function bandLeaves(id, gold) {
+  meet(id, 2); const g = groupOf(id);
+  for (const o of g) { o.flee = 1; o.camp = undefined; }
+  if (gold && g[0]) for (let i = 0; i < 3; i++) drop(g[0].x, g[0].y, 'gold', gold);
+  saveRun();
+}
+function raiderTalk(id) {
+  const g = groupOf(id); if (!g.length) { meet(id); return; }
+  const lead = g.find(o => o.t === 'brute') || g.find(o => o.t === 'shield') || g[0], camp = id[0] === 'c', ci = +id.slice(1), nm = lead.rname || (lead.rname = pick(RNAMES));
+  const R = G.run, st = strength(id), al = alliesUp();
+  const cost = Math.round(8 + st * 2.5), conv = clamp(Math.round(30 + 7 * R.lvl - st * 2.5 + al * 3), 10, 90), scare = clamp(Math.round(18 + 9 * R.lvl + al * 6 - st * 3.5), 5, 90);
+  const who = nm + (camp ? ', camp chief' : ', raider'), sp = lead.T.sp;
+  const opener = camp ? [
+    { who, sp, text: pick(['This camp belongs to the Iron Horn now. Turn round, little captain.', 'So the exile comes crawling to our fires. Vorhak will pay well for your head.', 'Every village from here to the river pays us. Why should this one be different?']) },
+    { who: 'Ren', sp: 'hero', text: pick(['These people were never yours to tax. Leave the Marches tonight and you keep your lives.', 'I have walked past enough burned farms. Your camp ends here, one way or another.']) },
+  ] : [
+    { who, sp, text: pick(['Hold there. This road has a toll, and you look like you can pay it.', 'Well, well. Soldiers without a banner. Whose dogs are you?', 'Lost, are we? The Marches are no place for wanderers now.', 'Another band of heroes. The last ones fed the crows.']) },
+    { who: 'Ren', sp: 'hero', text: pick(['Step aside. We have no quarrel with you unless you make one.', 'We are the ones sending your kind home. You can walk, or be carried.', 'The villagers want their road back. So do I.']) },
+  ];
+  if (Math.random() < .5 && !camp) opener.push(pick([{ who: 'Lin', sp: 'bow', text: 'Three bows on the ridge would make this easier. Sadly, there is only me.' }, { who: 'Tomas', sp: 'ally', text: 'Say the word, captain. My sword arm is getting cold.' }, { who: 'Edda', sp: 'mage', text: 'They are hungry and scared, Ren. Frightened men can be talked to.' }]));
+  const fail = (txt) => () => talk([{ who, sp, text: txt }], null, () => startFight(id, 1));
+  const choices = [
+    { label: 'Fight', sub: 'Draw steel', cls: 'fight', act: () => startFight(id, 0) },
+    { label: 'Convince', sub: 'Talk them down · ' + conv + '% chance', act: () => Math.random() * 100 < conv
+      ? talk([{ who: 'Ren', sp: 'hero', text: pick(['Vorhak pays you in promises. The winter will not wait for him. Go home to your families.', 'You are not soldiers, you are farmers with spears. Put them down while you still can.']) }, { who, sp, text: pick(['...Maybe you are right. We are done here, lads.', 'Hah. Fine. The warlord is not paying enough for this.']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .6)); say('Talked down. No blood spilt.'); bandLeaves(id); })
+      : fail(pick(['Pretty words. Let us see if you bleed as nicely.', 'Enough talk! Take them!'])) },
+    { label: 'Intimidate', sub: 'Scare them off · ' + scare + '% chance', act: () => Math.random() * 100 < scare
+      ? talk([{ who: 'Ren', sp: 'hero', text: pick(['I was a captain of the royal guard. I have cut down better men than you before breakfast.', 'Look at my blade, then look at your friends. Count again.']) }, { who, sp, text: pick(['Run! Leave the loot, just run!', 'This is not worth it. Back, back!']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .4)); say('They fled and dropped their purse.'); bandLeaves(id, 3 + R.lvl); })
+      : fail(pick(['You do not frighten me, exile.', 'Big words for a man with no army!'])) },
+  ];
+  if (lead.t !== 'brute') choices.splice(1, 0, { label: 'Pay them off', sub: cost + ' gold' + (R.gold < cost ? ' · not enough' : ''), off: R.gold < cost, act: () => { R.gold -= cost; SFX.coin(); talk([{ who, sp, text: pick(['Pleasure doing business. The road is yours.', 'Smart. Very smart. We were never here.']) }], null, () => bandLeaves(id)); } });
+  else opener.push({ who, sp, text: 'Gold? I will take it from your corpse.' });
+  talk(opener, choices);
+}
+function openingScene() {
+  talk([
+    { who: 'Edda', sp: 'mage', text: 'The smoke to the east is from Harrow\'s Ford. The raiders burned it two nights ago.' },
+    { who: 'Tomas', sp: 'ally', text: 'Four camps, captain. They take food, coin, and anyone strong enough to work the warlord\'s foundries.' },
+    { who: 'Ren', sp: 'hero', text: 'The crown sent me away for refusing to burn a village. I will not stand by while Vorhak does it instead.' },
+    { who: 'Lin', sp: 'bow', text: 'Then let us start. Some of them will talk before they fight. Some of them are only scared.' },
+    { who: 'Ren', sp: 'hero', text: 'We give every one of them the chance to walk away. After that, we burn the camps.' },
+  ], null, () => say('Drag on the left to move. Attack on the right.', 4));
+}
+function checkEncounters() {
+  const h = G.hero;
+  for (const id in G.grpPos) {
+    if (G.met[id]) continue;
+    const g = groupOf(id); if (!g.length) { meet(id); continue; }
+    const near = g.some(o => Math.hypot(o.x - h.x, o.y - h.y) < (id[0] === 'c' ? 200 : 150));
+    if (near) { raiderTalk(id); return; }
+  }
 }
 
 // ---------- end ----------
 function win() {
-  if (G.over) return; G.over = 1; SFX.win();
-  const mins = Math.round(((SV.run && SV.run.t) || 0) / 60 + G.t / 60);
-  SV.run = null; save();
+  if (G.over) return; saveRun(); G.over = 1; SFX.win();
+  const R = G.run; SV.run = null; save();
   $('overTitle').textContent = 'The Marches are free';
-  $('overInfo').textContent = 'All four raider camps are ash. Ren and his band earned ' + G.xp + ' experience. This is as far as the test build goes for now.';
+  $('overInfo').textContent = 'All four raider camps are ash. Ren reached level ' + R.lvl + ' and carries ' + R.gold + ' gold. This is as far as the test build goes for now.';
+  $('again').textContent = 'Play the stage again';
   $('over').classList.add('on');
 }
 function lose() {
-  if (G.over) return; G.over = 1; SFX.lose();
-  SV.run.hero.hp = UT.ren.hp; SV.run.hero.x = START.x; SV.run.hero.y = START.y + 40; save();
+  if (G.over) return; saveRun(); G.over = 1; SFX.lose();
+  const R = SV.run; R.hero = { x: START.x, y: START.y + 40, hp: stats().hp }; R.gold = Math.floor(R.gold * .8); save();
   $('overTitle').textContent = 'Ren has fallen';
-  $('overInfo').textContent = 'His band carries him back to the village. Camps you burned stay burned.';
-  $('againBtn').textContent = 'Carry on from the village';
+  $('overInfo').textContent = 'His band carries him back to the village. He keeps his level and gear, but drops some gold. Camps you burned stay burned.';
+  $('again').textContent = 'Carry on from the village';
   $('over').classList.add('on');
 }
 
@@ -544,46 +905,68 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (!G) return;
-  if (!G.paused && !G.over) update(dt);
+  if (!G.paused && !G.over && !G.dlg) update(dt);
   draw();
 }
 
-// ---------- input ----------
-const inCirc = (b, x, y) => b && Math.hypot(x - b.x, y - b.y) < b.r + 8;
+// ---------- input: joystick on the left half, buttons on the right ----------
+const inCirc = (b, x, y, pad) => b && Math.hypot(x - b.x, y - b.y) < b.r + (pad || 8);
 const inBox = (b, x, y) => b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y - 6 && y <= b.y + b.h + 6;
+let atkId = -1;
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); if (AC && AC.state === 'suspended') AC.resume();
-  if (!G || G.over || G.paused) return;
+  if (!G || G.over || G.paused || G.dlg) return;
   const x = e.clientX, y = e.clientY;
   if (inBox(BTN.p, x, y)) { pause(); return; }
-  if (inCirc(BTN.w, x, y)) { whirlwind(); return; }
-  if (inCirc(BTN.r, x, y)) { rally(); return; }
+  if (inCirc(BTN.atk, x, y, 14)) { atkId = e.pointerId; G.atkHeld = 1; attack(); return; }
+  if (inCirc(BTN.roll, x, y)) { roll(); return; }
+  if (inCirc(BTN.whirl, x, y)) { whirlwind(); return; }
+  if (inCirc(BTN.rush, x, y)) { rush(); return; }
+  if (inCirc(BTN.cry, x, y)) { battleCry(); return; }
+  if (inCirc(BTN.pot, x, y)) { drinkPotion(); return; }
+  if (x > W * .55) { atkId = e.pointerId; G.atkHeld = 1; attack(); return; } // a tap on the open right side also attacks
   if (inp.id === -1) { inp.id = e.pointerId; inp.on = 1; inp.sx = x; inp.sy = y; inp.x = inp.y = 0; }
 });
 cv.addEventListener('pointermove', e => {
   if (e.pointerId !== inp.id) return;
-  let dx = e.clientX - inp.sx, dy = e.clientY - inp.sy; const d = Math.hypot(dx, dy), max = 46;
+  let dx = e.clientX - inp.sx, dy = e.clientY - inp.sy; const d = Math.hypot(dx, dy), max = 50;
   if (d > max) { inp.sx += dx / d * (d - max); inp.sy += dy / d * (d - max); dx = dx / d * max; dy = dy / d * max; }
   const m = Math.min(1, d / max), n = Math.max(1, Math.hypot(dx, dy)); inp.x = d > 4 ? dx / n * m : 0; inp.y = d > 4 ? dy / n * m : 0;
 });
-const endPtr = e => { if (e.pointerId === inp.id) { inp.id = -1; inp.on = 0; inp.x = inp.y = 0; } };
+const endPtr = e => { if (e.pointerId === inp.id) { inp.id = -1; inp.on = 0; inp.x = inp.y = 0; } if (e.pointerId === atkId) { atkId = -1; if (G) G.atkHeld = 0; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
-addEventListener('keydown', e => { keys[e.code] = 1; if (!G) return; if (e.code === 'Space') whirlwind(); if (e.code === 'KeyR') rally(); if (e.code === 'Escape' || e.code === 'KeyP') { if (!G.over) G.paused ? resume() : pause(); } });
-addEventListener('keyup', e => { keys[e.code] = 0; });
+addEventListener('keydown', e => {
+  keys[e.code] = 1; if (!G || e.repeat) return;
+  if (G.dlg) { if (e.code === 'Space' || e.code === 'Enter') nextLine(); return; }
+  if (e.code === 'KeyJ' || e.code === 'Space') { G.atkHeld = 1; attack(); }
+  if (e.code === 'KeyK' || e.code === 'ShiftLeft') roll();
+  if (e.code === 'Digit1') whirlwind(); if (e.code === 'Digit2') rush(); if (e.code === 'Digit3') battleCry(); if (e.code === 'KeyQ') drinkPotion();
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (!G.over) G.paused ? resume() : pause(); }
+});
+addEventListener('keyup', e => { keys[e.code] = 0; if (G && (e.code === 'KeyJ' || e.code === 'Space')) G.atkHeld = 0; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G && !G.over && !G.paused) pause(); });
 
 // ---------- screens ----------
-function pause() { G.paused = 1; saveRun(); inp.id = -1; inp.on = 0; inp.x = inp.y = 0; $('pauseInfo').textContent = left() + ' of 4 raider camps still stand. Experience ' + G.xp + '.'; $('pause').classList.add('on'); }
+function gearLine(slot) { const g = G.run.gear[slot]; return '<div class="gear"><span>' + slot[0].toUpperCase() + slot.slice(1) + '</span><b>' + (g ? g.name + ' <i>+' + g.v + ' ' + SLOTN[slot] + '</i>' : 'none yet') + '</b></div>'; }
+function pause() {
+  G.paused = 1; G.atkHeld = 0; saveRun(); inp.id = -1; inp.on = 0; inp.x = inp.y = 0;
+  const R = G.run, st = stats();
+  $('pauseInfo').textContent = left() + ' of 4 raider camps still stand.';
+  $('pauseStats').innerHTML = '<div class="gear"><span>Level</span><b>' + R.lvl + ' <i>' + R.xp + ' / ' + xpNeed(R.lvl) + ' to next</i></b></div><div class="gear"><span>Attack</span><b>' + Math.round(st.dmg * 10) / 10 + '</b></div><div class="gear"><span>Health</span><b>' + st.hp + '</b></div><div class="gear"><span>Critical</span><b>' + st.crit + '%</b></div>' + gearLine('weapon') + gearLine('armour') + gearLine('charm') + '<div class="gear"><span>Gold</span><b>' + R.gold + '</b></div>';
+  $('pause').classList.add('on');
+}
 function resume() { G.paused = 0; $('pause').classList.remove('on'); }
-function menu() { if (G && !G.over) saveRun(); G = null; ['pause', 'over'].forEach(id => $(id).classList.remove('on')); refreshMenu(); $('menu').classList.add('on'); }
-function refreshMenu() { $('playBtn').textContent = SV.run ? 'Continue' : 'Begin'; $('newBtn').style.display = SV.run ? '' : 'none'; $('sndBtn').textContent = 'Sound: ' + (SV.snd ? 'on' : 'off'); }
+function menu() { if (G && G.dlg) closeTalk(); if (G && !G.over) saveRun(); G = null; ['pause', 'over'].forEach(id => $(id).classList.remove('on')); refreshMenu(); $('menu').classList.add('on'); }
+function refreshMenu() { $('voiceBtn').textContent = 'Voices: ' + (SV.voice ? 'on' : 'off'); $('playBtn').textContent = SV.run ? 'Continue' : 'Begin'; $('newBtn').style.display = SV.run ? '' : 'none'; $('sndBtn').textContent = 'Sound: ' + (SV.snd ? 'on' : 'off'); }
 $('playBtn').onclick = () => start(false);
 $('newBtn').onclick = () => start(true);
 $('resumeBtn').onclick = resume;
 $('quitBtn').onclick = menu;
 $('menuBtn').onclick = menu;
-$('againBtn').onclick = () => { $('againBtn').textContent = 'Play the stage again'; start(false); };
+$('again').onclick = () => start(false);
+$('voiceBtn').onclick = () => { SV.voice = SV.voice ? 0 : 1; save(); refreshMenu(); if (SV.voice) speak('Ren', 'For Aldmere.'); };
 $('sndBtn').onclick = () => { SV.snd = SV.snd ? 0 : 1; save(); refreshMenu(); };
+try { localStorage.removeItem('bannersSave1'); } catch (e) {}
 
 resize(); makeWorld(); TEX = { grass: noiseTex('#4f8a3c', 11, .5), road: noiseTex('#c9ad7a', 37, .3) }; refreshMenu();
 requestAnimationFrame(frame);
