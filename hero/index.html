@@ -161,6 +161,9 @@ const UT = {
   ren:     { sp: 'hero',    k: 1.3,  hp: 100, spd: 150, r: 10 },
   sera:    { sp: 'bow',     k: 1.3,  hp: 85,  spd: 158, r: 10 },
   mira:    { sp: 'mage',    k: 1.3,  hp: 72,  spd: 145, r: 10 },
+  brann:   { sp: 'brann',   k: 1.3,  hp: 130, spd: 138, r: 11 },
+  aldric:  { sp: 'aldric',  k: 1.3,  hp: 110, spd: 150, r: 10 },
+  kaida:   { sp: 'kaida',   k: 1.3,  hp: 80,  spd: 170, r: 10 },
   sword:   { sp: 'ally',    k: 1,    hp: 45, spd: 140, dmg: 3, cd: .8,  reach: 24, r: 8 },
   archer:  { sp: 'bow',     k: 1,    hp: 30, spd: 140, dmg: 3, cd: 1.3, reach: 170, r: 8, shot: 1 },
   mage:    { sp: 'mage',    k: 1,    hp: 26, spd: 132, dmg: 4, cd: 2.2, reach: 150, r: 8, shot: 1, splash: 40 },
@@ -200,6 +203,9 @@ const ART = {
   tobin: { sc: .12, fr: [[0,0,178,300,76.0,298.5],[182,0,174,296,74.5,294.5],[360,0,228,296,74.0,294.5],[592,0,274,158,137.0,113.8]] },
   ulla: { sc: .12, fr: [[0,0,205,300,95.5,298.5],[209,0,242,298,109.0,296.5],[455,0,287,317,98.5,315.5],[746,0,269,179,134.5,128.9]] },
   moss: { sc: .12, fr: [[0,0,255,300,107.5,298.5],[259,0,257,325,110.0,323.5],[520,0,251,380,95.5,378.5],[775,0,303,206,151.5,148.3]] },
+  brann: { sc: .12, fr: [[0,0,199,300,94.5,298.5],[203,0,205,298,99.5,296.5],[412,0,223,308,94.0,306.5],[639,0,270,142,135.0,102.2]] },
+  aldric: { sc: .12, fr: [[0,0,215,300,93.5,298.5],[219,0,202,299,116.0,297.5],[425,0,263,289,122.0,287.5],[692,0,270,148,135.0,106.6]] },
+  kaida: { sc: .12, fr: [[0,0,202,300,81.0,298.5],[206,0,160,299,83.5,297.5],[370,0,301,291,118.0,289.5],[675,0,275,143,137.5,103.0]] },
 };
 Object.assign(A2, ART, { hero: ART.ren, ally: ART.tomas, bow: ART.lin, mage: ART.edda });
 for (const k in ART) ART[k].src = 'art/' + k + '.webp';
@@ -212,9 +218,12 @@ const HEROES = {
     style: 'Archer. Shoots from range, looses a volley at every raider near her, and leaps clear of danger.', goal: 'Protect the border people, and learn who forged the orders that kept the army away.', strong: 'Bow, scouting', weak: 'Leadership: used to fighting alone' },
   mira: { name: 'Mira', title: 'The Apprentice', ut: 'mira', sp: 'mage', hp: 72, dmg: 5.2, ready: 1, ranged: 1, magic: 1, nick: 'witch', skills: ['Nova', 'Blink', 'Ward'],
     style: 'Mage. Bolts that burst on groups, a freezing ring, a short teleport and a healing ward.', goal: 'Find the three shards of the ancient crown before the warlord does.', strong: 'Magic, learning', weak: 'Toughness: fragile in a fight' },
-  brann: { name: 'Brann', title: 'The Blacksmith', goal: 'Bring home his daughter, forced to forge weapons for the warlord.', style: 'Shield bearer.', strong: 'Crafting, guard', weak: 'Blade: cannot really fight at first' },
-  aldric: { name: 'Aldric', title: 'The Last Heir', goal: 'Retake the throne as the last of the royal line.', style: 'Knight.', strong: 'Leadership, blade', weak: 'Humility: early allies will not follow a spoiled prince' },
-  kaida: { name: 'Kaida', title: 'The Turncoat', goal: 'Free her younger brother, who still serves in the warlord\'s ranks.', style: 'Assassin.', strong: 'Stealth, blade, scouting', weak: 'Trust: hunted by both sides' },
+  brann: { name: 'Brann', title: 'The Blacksmith', ut: 'brann', sp: 'brann', hp: 130, dmg: 4.2, ready: 1, nick: 'smith', skills: ['Slam', 'Guard', 'Cry'],
+    style: 'Shield bearer. Slow and very tough. Slams the ground to stagger raiders and raises his shield to take the blows for everyone.', goal: 'Bring home his daughter, forced to forge weapons for the warlord.', strong: 'Toughness, crafting', weak: 'Blade: hits softly at first' },
+  aldric: { name: 'Aldric', title: 'The Last Heir', ut: 'aldric', sp: 'aldric', hp: 110, dmg: 5.4, ready: 1, nick: 'princeling', skills: ['Sweep', 'Charge', 'Rally'],
+    style: 'Knight. Strong sword combos, a wide sweep, a charge and a rally that heals and steadies the party.', goal: 'Retake the throne as the last of the royal line.', strong: 'Blade, leadership', weak: 'Humility: early allies do not trust a prince' },
+  kaida: { name: 'Kaida', title: 'The Turncoat', ut: 'kaida', sp: 'kaida', hp: 80, dmg: 5, crit: 15, ready: 1, nick: 'traitor', skills: ['Flurry', 'Shadow', 'Vanish'],
+    style: 'Assassin. Fast, fragile and deadly. Strikes from behind, unleashes a flurry of cuts and slips out of sight.', goal: 'Free her younger brother, who still serves in the warlord\'s ranks.', strong: 'Speed, critical hits', weak: 'Trust: hunted by both sides' },
 };
 const HERO = () => HEROES[(G && G.run && G.run.heroId) || 'ren'], HN = () => HERO().name, HSP = () => HERO().sp;
 // people who can join: the guardsman Tomas, and the two heroes you did not choose
@@ -222,6 +231,9 @@ const ALLYDEF = {
   Tomas: { type: 'sword', skin: 'ally', role: 'Former guardsman', spec: 'Holds the line in close fights.' },
   Ren: { type: 'sword', skin: 'hero', role: 'Exiled captain', spec: 'A veteran blade. Holds the line in close fights.' },
   Sera: { type: 'archer', skin: 'bow', role: 'Border ranger', spec: 'Shoots from long range.' },
+  Brann: { type: 'sword', skin: 'brann', role: 'Blacksmith', spec: 'Tough as an anvil. Holds the front line.' },
+  Aldric: { type: 'sword', skin: 'aldric', role: 'Last heir', spec: 'A trained knight. Strong in close fights.' },
+  Kaida: { type: 'sword', skin: 'kaida', role: 'Turncoat', spec: 'Quick blades. Hits hard and often.' },
   Mira: { type: 'mage', skin: 'mage', role: 'Apprentice mage', spec: 'Blasts whole groups of raiders.' },
 };
 const SKINS = { grunt: ['bram', 'jory', 'ottilie'], runner: ['pip', 'edric'], shield: ['hulda', 'gorran'], rarcher: ['wren', 'fennick'], brute: ['ulla', 'moss'], bomber: ['mags', 'tobin'] };
@@ -528,7 +540,7 @@ const xpNeed = l => 20 + l * 18;
 function stats(gear) {
   const R = G.run, gg = gear || R.gear, gw = gg.weapon, ga = gg.armour, gc = gg.charm;
   const H = HEROES[R.heroId] || HEROES.ren;
-  return { dmg: H.dmg + (R.lvl - 1) * .8 + (gw ? gw.v : 0), hp: H.hp + (R.lvl - 1) * Math.round(H.hp * .12) + (ga ? ga.v : 0), crit: 5 + (gc ? gc.v : 0) };
+  return { dmg: H.dmg + (R.lvl - 1) * .8 + (gw ? gw.v : 0), hp: H.hp + (R.lvl - 1) * Math.round(H.hp * .12) + (ga ? ga.v : 0), crit: 5 + (H.crit || 0) + (gc ? gc.v : 0) };
 }
 
 // ---------- game state ----------
@@ -644,7 +656,7 @@ function hurtFoe(o, d, ang, kb, fromHero, by) {
   if (o.dead) return;
   if (o.grp && !G.met[o.grp]) startFight(o.grp, 0);
   if (o.T.guard && !o.stun && ang !== undefined && Math.abs(angDiff(ang + Math.PI, o.aim)) < .9 && !kb) { d = Math.ceil(d * .3); pop(o.x, o.y - 44, 'Blocked', '#cfd7e2'); SFX.block(); }
-  let crit = 0; if (fromHero && Math.random() * 100 < stats().crit) { d *= 2; crit = 1; }
+  let crit = 0; if (fromHero && (G.vanishT > 0 || Math.random() * 100 < stats().crit)) { d *= 2; crit = 1; }
   if (fromHero && G.cryT > 0) d *= 1.3;
   d = Math.round(d); o.hp -= d; o.hit = .12;
   pop(o.x, o.y - 40 * o.T.k * (o.T.ds || 1), crit ? d + '!' : '' + d, crit ? '#ffb13b' : '#fff3c4', crit);
@@ -656,6 +668,7 @@ function hurtFoe(o, d, ang, kb, fromHero, by) {
 function hurtPlayer(o, d) {
   if (o.dead || o.down) return;
   if (o.hero) { if (o.inv > 0 || o.roll > 0) { pop(o.x, o.y - 56, 'Dodged', '#9fe8ff'); return; } o.inv = .45; SFX.hurt(); cam.shake = .3; G.flash = .25; }
+  if (o.hero && G.guardT > 0) { d = Math.max(1, Math.round(d / 3)); pop(o.x - 20, o.y - 70, 'Blocked', '#c8d0d8'); }
   o.hp -= d; o.hit = .15;
   pop(o.x, o.y - 40 * o.T.k, '' + d, '#ff7a6a');
   if (o.hp <= 0) {
@@ -745,6 +758,18 @@ function whirlwind() {
     for (const o of foesNear(h.x, h.y, 115)) { hurtFoe(o, stats().dmg * 1.2, Math.atan2(o.y - h.y, o.x - h.x), 140, 1); o.stun = Math.max(o.stun, 1.8); o.wind = 0; }
     G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 115, c: '#9fe8ff' }); return;
   }
+  if (G.run.heroId === 'brann') { // Slam: the hammer hits the ground and staggers everyone close
+    G.cd.whirl = 7; SFX.whirl(); cam.shake = .5; h.swing = .4; h.swingDur = .4; h.swingHit = 1; G.stop = .08;
+    for (const o of foesNear(h.x, h.y, 100)) { hurtFoe(o, stats().dmg * 1.8, Math.atan2(o.y - h.y, o.x - h.x), 200, 1); o.stun = Math.max(o.stun, 1.4); o.wind = 0; }
+    for (const c of G.camps) if (!c.burnt && Math.hypot(c.x - h.x, c.y - h.y) < 120) hitCamp(c, stats().dmg * 2);
+    G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .45, m: .45, s: 100, c: '#ffb070' }); return;
+  }
+  if (G.run.heroId === 'kaida') { // Flurry: five quick cuts on the nearest raider
+    const f = nearestFoe(h, 95); if (!f) { say('No raider close enough.', 1.2); return; }
+    G.cd.whirl = 6; h.swing = .45; h.swingDur = .45; h.swingHit = 1; h.face = f.x >= h.x ? 1 : -1; SFX.whirl();
+    for (let k = 0; k < 5; k++) setTimeout(() => { if (G && !f.dead) { hurtFoe(f, stats().dmg * .85, Math.atan2(f.y - h.y, f.x - h.x), 20, 1); SFX.hit && SFX.hit(); } }, k * 80);
+    return;
+  }
   G.cd.whirl = 7; SFX.whirl(); cam.shake = .35; h.swing = .4; h.swingDur = .4; h.swingHit = 1; h.spin = .4; G.stop = .06;
   for (const o of foesNear(h.x, h.y, 80)) hurtFoe(o, stats().dmg * 2, Math.atan2(o.y - h.y, o.x - h.x), 260, 1);
   for (const c of G.camps) if (!c.burnt && Math.hypot(c.x - h.x, c.y - h.y) < 110) hitCamp(c, stats().dmg * 2);
@@ -764,6 +789,16 @@ function rush() {
       G.fx.push({ k: 'ring', x, y, t: .35, m: .35, s: 40, c: '#c9a6ff' }); return; } }
     say('No room to blink there.', 1.2); return;
   }
+  if (G.run.heroId === 'brann') { // Guard: shield up, blows do a third of their damage
+    G.cd.rush = 9; G.guardT = 3.5; SFX.gear(); G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 40, c: '#c8d0d8' }); say('Shield up!', 1.2); return;
+  }
+  if (G.run.heroId === 'kaida') { // Shadow: step behind the nearest raider and strike
+    const f = nearestFoe(h, 230); if (!f) { say('No raider close enough.', 1.2); return; }
+    const a = Math.atan2(f.y - h.y, f.x - h.x), x = f.x + Math.cos(a) * 26, y = f.y + Math.sin(a) * 26;
+    if (blocked(x, y, 10)) { say('No way through there.', 1.2); return; }
+    G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .35, m: .35, s: 30, c: '#8a7aff' }); h.x = x; h.y = y; h.face = f.x >= h.x ? 1 : -1; h.inv = .4; G.cd.rush = 6;
+    h.swing = .3; h.swingDur = .3; h.swingHit = 1; SFX.rush(); hurtFoe(f, stats().dmg * 2.6, a, 120, 1); return;
+  }
   G.cd.rush = 6; SFX.rush(); h.aim = aimDir(200); h.face = Math.cos(h.aim) >= 0 ? 1 : -1;
   h.rushT = .32; h.rushHit = new Set(); h.swing = 0;
 }
@@ -774,11 +809,15 @@ function battleCry() {
     for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = Math.min(u.max, u.hp + u.max * .35);
     G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .7, m: .7, s: 140, c: '#8fffc0' }); say('Mira\'s ward mends the party.', 2); return;
   }
+  if (G.run.heroId === 'kaida') { // Vanish: unseen and untouchable for a moment, and the next blows land as critical hits
+    const h = G.hero; G.cd.cry = 16; G.vanishT = 3; h.inv = 3; SFX.roll(); G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 60, c: '#8a7aff' }); return;
+  }
   G.cd.cry = 18; G.cryT = 6; SFX.cry();
   for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) { u.regroup = 2; u.hp = Math.min(u.max, u.hp + u.max * .3); }
   for (const o of foesNear(G.hero.x, G.hero.y, 120)) { o.stun = Math.max(o.stun, 1); o.wind = 0; }
   G.fx.push({ k: 'ring', x: G.hero.x, y: G.hero.y, t: .6, m: .6, s: 130, c: '#ffd166' });
-  say(G.run.heroId === 'sera' ? 'On me! Watch the flanks!' : 'For Aldmere! Allies, to me!', 2);
+  say({ sera: 'On me! Watch the flanks!', brann: 'Stand behind me!', aldric: 'Stand with your prince! For Aldmere!' }[G.run.heroId] || 'For Aldmere! Allies, to me!', 2);
+  if (G.run.heroId === 'aldric') { const h = G.hero; h.hp = Math.min(h.max, h.hp + h.max * .15); }
 }
 function drinkPotion() {
   const R = G.run, h = G.hero; if (!G || G.over || R.potions <= 0 || G.cd.pot > 0 || h.hp >= h.max) return;
@@ -831,7 +870,7 @@ function moveUnit(u, dx, dy, dt, k) {
 }
 function update(dt) {
   if (G.stop > 0) { G.stop -= dt; return; } // hit stop: a tiny freeze that makes blows feel solid
-  G.t += dt; G.msgT -= dt; G.flash = Math.max(0, (G.flash || 0) - dt); cam.shake = Math.max(0, cam.shake - dt); G.cryT = Math.max(0, G.cryT - dt);
+  G.t += dt; G.msgT -= dt; G.flash = Math.max(0, (G.flash || 0) - dt); cam.shake = Math.max(0, cam.shake - dt); G.cryT = Math.max(0, G.cryT - dt); G.guardT = Math.max(0, (G.guardT || 0) - dt); G.vanishT = Math.max(0, (G.vanishT || 0) - dt);
   for (const k in G.cd) G.cd[k] = Math.max(0, G.cd[k] - dt);
   G.saveT += dt; if (G.saveT > 5) { G.saveT = 0; saveRun(); }
   const h = G.hero;
@@ -1027,7 +1066,8 @@ function drawSprite(u) {
   at(u.x, u.y);
   cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 0, 11 * u.T.k, 4 * u.T.k);
   if (u.dead) cx.globalAlpha = clamp(u.deadT, 0, 1) * .8;
-  if (u.hero && u.inv > 0 && !u.roll && Math.floor(G.t * 20) % 2) cx.globalAlpha = .5;
+  if (u.hero && G.vanishT > 0) cx.globalAlpha = .35;
+  else if (u.hero && u.inv > 0 && !u.roll && Math.floor(G.t * 20) % 2) cx.globalAlpha = .5;
   if (u.hero && u.roll > 0) { cx.translate(0, -6); cx.rotate(u.face * (1 - u.roll / .3) * TAU); cx.translate(0, 6); cx.scale(.85, .85); }
   if (u.hero && u.spin > 0) cx.scale(Math.cos(u.spin * 40) > 0 ? 1 : -1, 1);
   if (u.wind > 0) { const sh = Math.sin(G.t * 60) * .8; cx.translate(sh, 0); }
@@ -1111,8 +1151,8 @@ const BTN = {};
 function drawHUD() {
   scr(); const h = G.hero, R = G.run, L = SAFE.l + 12, T = SAFE.t + 12;
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T, 200, 64, 12);
-  cx.font = '700 15px Georgia, serif'; cx.textAlign = 'left'; cx.fillStyle = '#ffe9b0'; cx.fillText(HN(), L + 12, T + 20);
-  cx.font = '700 11px -apple-system, sans-serif'; cx.fillStyle = '#cfe3c8'; cx.fillText('Level ' + R.lvl, L + 50, T + 19);
+  cx.font = '700 15px Georgia, serif'; cx.textAlign = 'left'; cx.fillStyle = '#ffe9b0'; cx.fillText(HN(), L + 12, T + 20); const nw = cx.measureText(HN()).width;
+  cx.font = '700 11px -apple-system, sans-serif'; cx.fillStyle = '#cfe3c8'; cx.fillText('Level ' + R.lvl, L + 20 + nw, T + 19);
   cx.fillStyle = '#ffd166'; cx.textAlign = 'right'; cx.fillText(R.gold + ' gold', L + 188, T + 19); cx.textAlign = 'left';
   cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 28, 176, 12, 6); cx.fillStyle = h.hp / h.max > .35 ? '#5fd35f' : '#ff6b5a'; rr(cx, L + 12, T + 28, 176 * clamp(h.hp / h.max, 0, 1), 12, 6);
   cx.font = '700 9.5px -apple-system, sans-serif'; cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText(Math.ceil(h.hp) + ' / ' + h.max, L + 100, T + 37.5);
@@ -1163,7 +1203,7 @@ function actBtn(b, label, cdf, col, held) {
 // each raider band (a patrol, or the guards of a camp) talks once before it fights, unless Ren strikes first
 const RNAMES = ['Gorrik', 'Skarn', 'Vell', 'Brask', 'Ulda', 'Hesk', 'Rauk', 'Mord', 'Tarra', 'Grell', 'Kesh', 'Dunmar'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const SPEAK = { Ren: { sp: 'hero', pitch: .9, rate: 1 }, Tomas: { sp: 'ally', pitch: 1, rate: 1.05 }, Sera: { sp: 'bow', pitch: 1.35, rate: 1.05 }, Mira: { sp: 'mage', pitch: 1.2, rate: .95 } };
+const SPEAK = { Ren: { sp: 'hero', pitch: .9, rate: 1 }, Tomas: { sp: 'ally', pitch: 1, rate: 1.05 }, Sera: { sp: 'bow', pitch: 1.35, rate: 1.05 }, Mira: { sp: 'mage', pitch: 1.2, rate: .95 }, Brann: { sp: 'brann', pitch: .7, rate: .9 }, Aldric: { sp: 'aldric', pitch: 1.05, rate: 1.05 }, Kaida: { sp: 'kaida', pitch: 1.25, rate: 1.1 } };
 function groupOf(id) { return G.units.filter(o => o.grp === id && !o.dead); }
 function strength(id) { return groupOf(id).reduce((s, o) => s + o.max, 0) / 15; }
 function alliesUp() { return G.units.filter(u => u.side === 0 && !u.hero && !u.down).length; }
@@ -1243,6 +1283,9 @@ function raiderTalk(id) {
   talk(opener, choices);
 }
 const HLINES = {
+  brann: { camp: ['I have shod your horses and mended your blades. Now I am here to end this camp.', 'Somewhere a smith is forging for you against her will. I am taking her home.'], road: ['I do not want to hurt anyone. Step aside.', 'Put the axe down, lad. I made better ones than that.'], conv: ['You have children too, some of you. Go home to them while you still can.', 'The warlord will spend you like scrap iron. Do not let him.'], scare: ['I have spent thirty years swinging a hammer. Your skull is softer than an anvil.', 'Look at the size of this shield. Now look at your spear.'] },
+  aldric: { camp: ['By the blood of the royal line, this camp is finished.', 'These lands belong to Aldmere. Leave them.'], road: ['Stand aside, in the name of the crown.', 'I do not want to start my reign by cutting down my own people.'], conv: ['Lay down your arms and I will remember it when I take the throne.', 'Vorhak will never pardon you. I will. Go home.'], scare: ['I was trained by the finest knights in the kingdom. You were trained by no one.', 'My father\'s sword has never lost a duel. Shall we test it?'] },
+  kaida: { camp: ['I know this camp. I know where the guards sleep. You should leave before I show my friends.', 'I used to sit around this fire. Not any more.'], road: ['You know who I am. You know I can do it. Walk away.', 'I am not here for you. Do not make me change my mind.'], conv: ['You think the warlord cares about you? I did too. Go home before he spends you.', 'I got out. So can you. Tonight.'], scare: ['Remember the night the scouts never came back? That was me.', 'You will not even see the blade.'] },
   sera: { camp: ['I have watched this camp for three nights. I know how many of you there are. Leave.', 'These are my people you are robbing. Pack up and go.'], road: ['Lower your weapons. I would rather track you home than bury you here.', 'My arrows find people who run. Do not make me use them.'], conv: ['The warlord will not remember your names. The villages will, if you go home now.', 'Your families are hungry too. Go back to them before winter does.'], scare: ['I have put an arrow through a running deer at two hundred paces. You are not a deer.', 'Count my arrows, then count your friends.'] },
   mira: { camp: ['This camp sits on old ground. The river spirit does not want you here, and neither do I.', 'Leave tonight, or I will set your tents alight myself.'], road: ['Please step aside. I really would rather not set anyone on fire.', 'You can go home, or you can find out what my master taught me.'], conv: ['You were promised gold and got mud and cold. The warlord is using you. Go home.', 'I have seen what is coming for Vorhak. You do not want to be standing next to him when it does.'], scare: ['The last raider who laughed at me is still trying to put out his beard.', 'My staff remembers every spell my master knew. Shall I pick one at random?'] },
 };
@@ -1260,6 +1303,9 @@ function openingScene() {
     ren: ['Smoke over Harrow\'s Ford. The raiders burned it two nights ago.', 'The crown sent me away for refusing to burn a village. I will not stand by while Vorhak does it instead.', 'I cannot burn four camps alone. They say a raider patrol took one of my old guardsmen on the road nearby. I start there.'],
     sera: ['Four raider camps on my border, and the army never came. Someone made sure of that.', 'I have fought alone long enough. If I am to free the Marches, I need people at my back.', 'A guardsman was taken by a raider patrol on the road nearby. That is where I start.'],
     mira: ['My master saw the fire in her bowl before it came. She sent me away, and the raiders came anyway.', 'I cannot fight four camps with spells alone. I need friends who can stand in front of me.', 'There is a guardsman held by raiders on the road nearby. If I free him, perhaps he will help me.'],
+    brann: ['They took my Lysa. Fourteen years old, and they took her to forge their blades.', 'I am a smith. I have never fought a man in my life. I will learn.', 'There is a guardsman held by a patrol on the road nearby. A man who can fight is what I need.'],
+    aldric: ['Everyone says the last heir should hide until the throne is safe. I am tired of hiding.', 'I know the people will not follow me because of a crown. I will have to earn it.', 'A guardsman of the old guard is held by raiders on the road nearby. I start by freeing him.'],
+    kaida: ['I marched with the Ash Band for two years. I know how they think, and they know my face.', 'My brother is still with them. To get him back, I need people who will not stab me in the back.', 'They have a guardsman tied up by the road nearby. Freeing him is a start.'],
   }[G.run.heroId];
   talk(L.map(t => ({ who: H, sp, text: t })), null, () => say('Drag on the left to move. Attack on the right. Find the captured guardsman.', 5));
 }
@@ -1270,6 +1316,9 @@ function fixLine(t) { const k = HERO().nick; return G.run.heroId === 'ren' ? t :
 const JOIN = {
   Ren: ['You followed the smoke as well. I came too late to stop them.', 'Ren. I was a captain once, before the crown sent me away. If you are going after the raiders, so am I.'],
   Sera: ['Easy. I am not one of them. Sera, of the border wardens.', 'I have tracked these raiders alone for two days. If you are hunting them too, I hunt with you.'],
+  Brann: ['I came looking for my girl. Lysa. They dragged her off to forge for the warlord.', 'Brann. I am a smith, not a soldier, but I can hold a shield. If you are going east, I am coming.'],
+  Aldric: ['Do not look at me like that. Yes, this armour was my father\'s. Aldric. The last of the royal line, they tell me.', 'I have no army and no throne. But I will not hide while my people burn. Let me fight with you.'],
+  Kaida: ['Do not reach for your weapon. I wore the handprint once. I scrubbed it off.', 'Kaida. My brother still marches with them. Help me reach him, and I will show you every path the raiders use.'],
   Mira: ['Mira. I was apprentice to the old seer here. They burned her house with all her books in it.', 'My master said the warlord seeks the shards of the old crown. Take me with you. I will be useful.'],
 };
 function joinScene(n, place) {
@@ -1277,7 +1326,9 @@ function joinScene(n, place) {
   const lines = [{ who: n, sp: me.sp, text: JOIN[n][0] }, { who: H, sp: HSP(), text: place === 'ford' ? 'The whole village is gone. Do you know where they were taken?' : 'We are going after the raider camps. We could use you.' }, { who: n, sp: me.sp, text: JOIN[n][1] }];
   talk(lines, null, () => recruit(n));
 }
-const otherHeroes = () => ['Ren', 'Sera', 'Mira'].filter(n => n !== HN());
+// the two heroes who join you, chosen to cover your weak spot: [at Harrow's Ford, at the shrine]
+const COMPANIONS = { ren: ['Sera', 'Mira'], sera: ['Ren', 'Mira'], mira: ['Brann', 'Sera'], brann: ['Ren', 'Mira'], aldric: ['Brann', 'Sera'], kaida: ['Brann', 'Sera'] };
+const otherHeroes = () => COMPANIONS[G.run.heroId] || ['Sera', 'Mira'];
 function checkEncounters() {
   const h = G.hero;
   for (const id in G.grpPos) {
