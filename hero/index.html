@@ -139,10 +139,7 @@ const angDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if
 const cv = $('cv'), cx = cv.getContext('2d');
 
 // ---------- world ----------
-const MW = 3200, MH = 3200, START = { x: 520, y: 2700 };
-const CAMPS = [{ x: 1500, y: 2350 }, { x: 2650, y: 2500 }, { x: 900, y: 1150 }, { x: 2450, y: 900 }];
-const CHESTS = [{ x: 260, y: 2200 }, { x: 1900, y: 2950 }, { x: 2950, y: 2950 }, { x: 420, y: 1500 }, { x: 1600, y: 1500 }, { x: 2950, y: 1350 }, { x: 1350, y: 420 }, { x: 2950, y: 300 }];
-const VILLAGE = [{ k: 'hall', fr: 1, x: 380, y: 2560 }, { k: 'mine', fr: 0, x: 660, y: 2880 }, { k: 'barracks', fr: 0, x: 300, y: 2860 }];
+let MW = 3600, MH = 3600, START = { x: 500, y: 3100 }, CAMPS = [], CHESTS = [], VILLAGE = [];
 
 // unit types. sp = sprite sheet in ../siege, k = draw size. wind = warning time before a raider's blow lands
 const UT = {
@@ -173,6 +170,8 @@ const BA = {
   barracks: { z: 1.2, fr: [[0,0,297,211,148.5,151.7]] },
   mine: { z: 1.3, fr: [[0,0,174,137,87.2,102.0]] },
   camp: { z: 1.2, fr: [[0,0,285,214,142.3,111.5],[289,0,300,240,149.9,119.9],[593,0,303,251,151.7,129.2],[900,0,298,232,149.0,101.1],[1202,0,300,253,149.9,127.8]] },
+  archer: { z: 1.2, fr: [[0,0,148,209,74.1,179.3]] },
+  shrine: { z: 1.25, fr: [[0,0,166,203,83.1,169.9]] },
   rubble: { fr: [[0,0,124,55,62.2,29.5],[128,0,149,85,74.6,47.1],[281,0,183,105,91.6,58.0]] },
 };
 for (const k in BA) { const A = BA[k]; A.img = new Image(); A.img.onload = () => { A.ok = 1; }; A.img.src = '../siege/b_' + k + '.webp'; }
@@ -266,43 +265,182 @@ function noiseTex(hex, seed, amt) {
   return cx.createPattern(c, 'repeat');
 }
 let TEX = null;
-const ROADS = [[START, { x: 1500, y: 2350 }], [{ x: 1500, y: 2350 }, { x: 2650, y: 2500 }], [START, { x: 900, y: 1150 }], [{ x: 900, y: 1150 }, { x: 2450, y: 900 }], [{ x: 1500, y: 2350 }, { x: 2450, y: 900 }]];
-function distSeg(px, py, a, b) { const dx = b.x - a.x, dy = b.y - a.y, t = clamp(((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(px - a.x - t * dx, py - a.y - t * dy); }
-const nearRoad = (x, y, m) => ROADS.some(([a, b]) => distSeg(x, y, a, b) < m);
-let TREES = [], DECO = [];
-function makeWorld() {
-  seedN = 4242; TREES = []; DECO = [];
-  const clear = (x, y, m) => CAMPS.some(c => Math.hypot(x - c.x, y - c.y) < 260 + m) || CHESTS.some(c => Math.hypot(x - c.x, y - c.y) < 70 + m) || Math.hypot(x - START.x, y - START.y) < 380 + m || nearRoad(x, y, 70 + m);
-  for (let i = 0; i < 70; i++) {
-    const cxm = srnd() * MW, cym = srnd() * MH, n = 4 + Math.floor(srnd() * 9);
-    for (let j = 0; j < n; j++) { const x = cxm + (srnd() - .5) * 280, y = cym + (srnd() - .5) * 280; if (x > 60 && y > 60 && x < MW - 60 && y < MH - 60 && !clear(x, y, 0)) TREES.push({ x, y, s: .8 + srnd() * .6, v: Math.floor(srnd() * 3), r: 16, rock: 0 }); }
-  }
-  for (let x = 0; x <= MW; x += 70) for (const y of [20, MH - 20]) TREES.push({ x: x + (srnd() - .5) * 30, y: y + (srnd() - .5) * 40, s: 1 + srnd() * .5, v: Math.floor(srnd() * 3), r: 18, rock: 0 });
-  for (let y = 0; y <= MH; y += 70) for (const x of [20, MW - 20]) TREES.push({ x: x + (srnd() - .5) * 40, y: y + (srnd() - .5) * 30, s: 1 + srnd() * .5, v: Math.floor(srnd() * 3), r: 18, rock: 0 });
-  for (let i = 0; i < 90; i++) { const x = srnd() * MW, y = srnd() * MH; if (!clear(x, y, -40)) TREES.push({ x, y, s: .7 + srnd() * .7, v: 0, r: 14, rock: 1 }); }
-  for (let i = 0; i < 1600; i++) DECO.push({ x: srnd() * MW, y: srnd() * MH, k: srnd(), s: .7 + srnd() * .8 });
+// ---------- the world: made fresh from a seed for every new adventure ----------
+let ROADS = [], RIVER = [], BRIDGES = [], FORD = null, LAKE = null, TOWERS = [], SHRINE = null, RUINS = [], FARMS = [], BURNED = null, PATROLS = [], TREES = [], DECO = [], TGRID = null, WORLDSEED = null;
+const RIVW = 74, TCELL = 120;
+function distSeg(px, py, a, b) { const dx = b.x - a.x, dy = b.y - a.y, t = clamp(((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(px - a.x - t * dx, py - a.y - t * dy); }
+function distLine(px, py, pts) { let d = 1e9; for (let i = 1; i < pts.length; i++) d = Math.min(d, distSeg(px, py, pts[i - 1], pts[i])); return d; }
+const nearRoad = (x, y, m) => ROADS.some(r => distLine(x, y, r) < m);
+const riverX = y => { for (let i = 1; i < RIVER.length; i++) if (RIVER[i].y >= y) { const a = RIVER[i - 1], b = RIVER[i], t = (y - a.y) / (b.y - a.y); return a.x + (b.x - a.x) * t; } return RIVER[RIVER.length - 1].x; };
+const inLake = (x, y, m) => LAKE && ((x - LAKE.x) / (LAKE.rx + m)) ** 2 + ((y - LAKE.y) / (LAKE.ry + m)) ** 2 < 1;
+const nearWater = (x, y, m) => distLine(x, y, RIVER) < RIVW / 2 + m || inLake(x, y, m);
+const onCrossing = (x, y) => BRIDGES.some(b => Math.hypot(x - b.x, y - b.y) < 48) || (FORD && Math.hypot(x - FORD.x, y - FORD.y) < 62);
+function segX(a, b, c, d) { // where segment ab crosses segment cd, if it does
+  const r = { x: b.x - a.x, y: b.y - a.y }, s = { x: d.x - c.x, y: d.y - c.y }, den = r.x * s.y - r.y * s.x; if (Math.abs(den) < 1e-6) return null;
+  const t = ((c.x - a.x) * s.y - (c.y - a.y) * s.x) / den, u = ((c.x - a.x) * r.y - (c.y - a.y) * r.x) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { x: a.x + r.x * t, y: a.y + r.y * t, a: Math.atan2(r.y, r.x) } : null;
 }
+function buildGrid() { // a spatial grid so collision checks only look at nearby trees
+  const gn = Math.ceil(MW / TCELL); TGRID = []; for (let i = 0; i < gn * gn; i++) TGRID.push([]);
+  for (const t of TREES) { const gx = clamp(Math.floor(t.x / TCELL), 0, gn - 1), gy = clamp(Math.floor(t.y / TCELL), 0, gn - 1); TGRID[gy * gn + gx].push(t); }
+}
+function makeWorld(seed) {
+  if (WORLDSEED === seed) return; WORLDSEED = seed;
+  seedN = seed % 2147483646 + 1; for (let i = 0; i < 5; i++) srnd();
+  const R1 = (a, b) => a + srnd() * (b - a);
+  ROADS = []; RIVER = []; BRIDGES = []; TOWERS = []; RUINS = []; FARMS = []; PATROLS = []; TREES = []; DECO = []; CAMPS = []; CHESTS = [];
+  START = { x: R1(380, 650), y: R1(3000, 3250) };
+  // the river winds from north to south and splits the Marches in two
+  let rx = R1(1600, 2100); for (let y = -60; y <= MH + 60; y += 150) { RIVER.push({ x: rx, y }); rx = clamp(rx + R1(-150, 150), 1350, 2450); }
+  const used = [START], far = (x, y, m) => used.every(p => Math.hypot(p.x - x, p.y - y) > m);
+  function place(test, m, tries) {
+    for (let i = 0; i < (tries || 400); i++) { const x = R1(200, MW - 200), y = R1(200, MH - 200); if (!nearWater(x, y, 160) && far(x, y, m) && test(x, y)) { const p = { x, y }; used.push(p); return p; } }
+    for (let i = 0; i < 400; i++) { const x = R1(200, MW - 200), y = R1(200, MH - 200); if (!nearWater(x, y, 160) && far(x, y, m * .6)) { const p = { x, y }; used.push(p); return p; } }
+    const p = { x: R1(300, MW - 300), y: R1(300, MH - 300) }; used.push(p); return p;
+  }
+  const west = (x, y) => x < riverX(y) - 250, east = (x, y) => x > riverX(y) + 250, fromStart = (x, y) => Math.hypot(x - START.x, y - START.y);
+  // the burned village sits on the far bank, by the ford
+  const by = R1(1700, 2500); BURNED = { x: riverX(by) + R1(330, 420), y: by }; used.push(BURNED); FORD = { x: riverX(by - 40), y: by - 40 };
+  TOWERS.push(place((x, y) => west(x, y) && fromStart(x, y) > 900 && y < 2000, 600));
+  TOWERS.push(place((x, y) => east(x, y) && y < 1500, 700));
+  TOWERS.push(place((x, y) => east(x, y) && y > 2100, 700));
+  SHRINE = place((x, y) => fromStart(x, y) > 1100 && Math.abs(x - riverX(y)) < 800, 600);
+  FARMS.push(Object.assign(place((x, y) => west(x, y) && fromStart(x, y) > 450 && fromStart(x, y) < 1100, 450), { w: R1(160, 220), h: R1(110, 150) }));
+  FARMS.push(Object.assign(place((x, y) => east(x, y) && Math.hypot(x - BURNED.x, y - BURNED.y) < 700, 400), { w: R1(160, 220), h: R1(110, 150) }));
+  // raider camps: one on this side of the river, three beyond it, hardest furthest away
+  CAMPS.push(place((x, y) => west(x, y) && fromStart(x, y) > 1000, 800));
+  const ec = [0, 1, 2].map(() => place((x, y) => east(x, y) && fromStart(x, y) > 1300, 850)).sort((a, b) => fromStart(a.x, a.y) - fromStart(b.x, b.y));
+  CAMPS.push(...ec);
+  RUINS.push(place((x, y) => fromStart(x, y) > 1000, 600), place((x, y) => fromStart(x, y) > 1000, 600));
+  // roads join the safe places, never the camps; where a road meets the river there is a bridge
+  const nodes = [START, BURNED, SHRINE].concat(TOWERS, FARMS), inTree = [0], edges = [];
+  while (inTree.length < nodes.length) { let best = null; for (const i of inTree) for (let j = 0; j < nodes.length; j++) { if (inTree.includes(j)) continue; const d = Math.hypot(nodes[i].x - nodes[j].x, nodes[i].y - nodes[j].y); if (!best || d < best.d) best = { i, j, d }; } inTree.push(best.j); edges.push([nodes[best.i], nodes[best.j]]); }
+  for (const [a, b] of edges) {
+    const pts = [], n = Math.max(3, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 140)), ph = R1(0, 6), amp = R1(30, 80), nx = -(b.y - a.y), ny = b.x - a.x, nl = Math.hypot(nx, ny) || 1;
+    for (let i = 0; i <= n; i++) { const t = i / n, w = Math.sin(t * Math.PI) * Math.sin(t * 7 + ph) * amp; pts.push({ x: a.x + (b.x - a.x) * t + nx / nl * w, y: a.y + (b.y - a.y) * t + ny / nl * w }); }
+    ROADS.push(pts);
+    for (let i = 1; i < pts.length; i++) for (let k = 1; k < RIVER.length; k++) { const c = segX(pts[i - 1], pts[i], RIVER[k - 1], RIVER[k]); if (c && BRIDGES.every(q => Math.hypot(q.x - c.x, q.y - c.y) > 80)) BRIDGES.push(c); }
+  }
+  // a lake somewhere quiet
+  for (let i = 0; i < 200 && !LAKE; i++) { const L = { x: R1(400, MW - 400), y: R1(400, MH - 400), rx: R1(170, 250), ry: R1(110, 160) }; if (distLine(L.x, L.y, RIVER) > L.rx + 200 && used.every(p => Math.hypot(p.x - L.x, p.y - L.y) > L.rx + 220) && !nearRoad(L.x, L.y, L.rx + 60)) LAKE = L; }
+  for (let i = 0; i < 8 && LAKE && ROADS.some(r => r.some(p => inLake(p.x, p.y, 40))); i++) LAKE = null;
+  // chests: two in the ruins, one at each farm, the rest out in the wilds
+  for (const r of RUINS) CHESTS.push({ x: r.x, y: r.y + 10 });
+  for (const f of FARMS) CHESTS.push({ x: f.x + f.w / 2 + 30, y: f.y - f.h / 2 });
+  for (let i = 0; i < 6; i++) { const p = place((x, y) => fromStart(x, y) > 600 && !nearRoad(x, y, 120), 350); CHESTS.push(p); }
+  // patrols: some on the roads, some in the wilds
+  for (let i = 0; i < 10; i++) {
+    let p = null;
+    if (i % 2 === 0 && ROADS.length) for (let k = 0; k < 50 && !p; k++) { const r = ROADS[Math.floor(srnd() * ROADS.length)], q = r[Math.floor(srnd() * r.length)]; if (fromStart(q.x, q.y) > 750 && !nearWater(q.x, q.y, 80) && PATROLS.every(o => Math.hypot(o.x - q.x, o.y - q.y) > 450)) p = { x: q.x, y: q.y }; }
+    if (!p) for (let k = 0; k < 200 && !p; k++) { const x = R1(200, MW - 200), y = R1(200, MH - 200); if (fromStart(x, y) > 800 && !nearWater(x, y, 100) && PATROLS.every(o => Math.hypot(o.x - x, o.y - y) > 450) && CAMPS.every(c => Math.hypot(c.x - x, c.y - y) > 400)) p = { x, y }; }
+    if (p) PATROLS.push(p);
+  }
+  VILLAGE = [{ k: 'hall', fr: 1, x: START.x - 130, y: START.y - 150 }, { k: 'mine', fr: 0, x: START.x + 160, y: START.y + 150 }, { k: 'barracks', fr: 0, x: START.x - 210, y: START.y + 140 }];
+  const poi = [START, BURNED, SHRINE].concat(TOWERS, RUINS);
+  const clear = (x, y, m) => nearRoad(x, y, 62 + m) || nearWater(x, y, 30 + m) || CAMPS.some(c => Math.hypot(x - c.x, y - c.y) < 250 + m) || CHESTS.some(c => Math.hypot(x - c.x, y - c.y) < 60 + m) || poi.some(p => Math.hypot(x - p.x, y - p.y) < 170 + m) || Math.hypot(x - START.x, y - START.y) < 400 + m || FARMS.some(f => Math.abs(x - f.x) < f.w / 2 + 50 + m && Math.abs(y - f.y) < f.h / 2 + 50 + m) || BRIDGES.some(b => Math.hypot(x - b.x, y - b.y) < 110) || (FORD && Math.hypot(x - FORD.x, y - FORD.y) < 120);
+  // rocky ridges with a pass or two
+  for (let i = 0; i < 4; i++) {
+    let x = R1(400, MW - 400), y = R1(400, MH - 400), a = R1(0, TAU); const len = Math.floor(R1(22, 38)), gap = Math.floor(R1(5, len - 8));
+    for (let s = 0; s < len; s++) { a += R1(-.25, .25); x += Math.cos(a) * 26; y += Math.sin(a) * 26; if (s >= gap && s < gap + 4) continue; if (x < 100 || y < 100 || x > MW - 100 || y > MH - 100) break; if (!clear(x, y, 10)) continue; TREES.push({ x: x + R1(-6, 6), y: y + R1(-6, 6), s: R1(1, 1.5), v: 0, r: 15, rock: 1 }); }
+  }
+  // ruins: broken stone walls round a chest
+  for (const r of RUINS) for (let s = 0; s < 28; s++) { const side = Math.floor(s / 7), t = (s % 7) / 6 - .5, px = side < 2 ? r.x + t * 170 : r.x + (side === 2 ? -85 : 85), py = side < 2 ? r.y + (side === 0 ? -80 : 80) : r.y + t * 160; if (srnd() < .3 || (side === 1 && Math.abs(t) < .2)) continue; TREES.push({ x: px, y: py, s: 1, v: Math.floor(srnd() * 3), r: 13, wall: 1, hgt: R1(10, 30) }); }
+  // woods: thick in some places, thin in others
+  const ph = [R1(0, 9), R1(0, 9), R1(0, 9), R1(0, 9)], dens = (x, y) => Math.sin(x / 410 + ph[0]) * Math.cos(y / 380 + ph[1]) + .6 * Math.sin((x + y) / 230 + ph[2]) + .35 * Math.cos((x - y) / 150 + ph[3]);
+  for (let gy = 60; gy < MH - 60; gy += 46) for (let gx = 60; gx < MW - 60; gx += 46) {
+    const x = gx + R1(-18, 18), y = gy + R1(-18, 18), d = dens(x, y);
+    if (d > .45 && srnd() < .25 + (d - .45) * .9 && !clear(x, y, 0)) TREES.push({ x, y, s: R1(.8, 1.4), v: Math.floor(srnd() * 3), r: 16, rock: 0 });
+    else if (d > .1 && srnd() < .04 && !clear(x, y, 0)) TREES.push({ x, y, s: R1(.8, 1.3), v: Math.floor(srnd() * 3), r: 16, rock: 0 });
+    else if (srnd() < .006 && !clear(x, y, -30)) TREES.push({ x, y, s: R1(.7, 1.3), v: 0, r: 14, rock: 1 });
+  }
+  for (let x = 0; x <= MW; x += 70) for (const y of [20, MH - 20]) TREES.push({ x: x + R1(-15, 15), y: y + R1(-20, 20), s: R1(1, 1.5), v: Math.floor(srnd() * 3), r: 18, rock: 0 });
+  for (let y = 0; y <= MH; y += 70) for (const x of [20, MW - 20]) TREES.push({ x: x + R1(-20, 20), y: y + R1(-15, 15), s: R1(1, 1.5), v: Math.floor(srnd() * 3), r: 18, rock: 0 });
+  for (const t of TOWERS) TREES.push({ x: t.x, y: t.y - 6, s: 1, r: 26, hide: 1 });
+  if (SHRINE) TREES.push({ x: SHRINE.x, y: SHRINE.y - 8, s: 1, r: 22, hide: 1 });
+  for (const v of VILLAGE) TREES.push({ x: v.x, y: v.y - 14, s: 1, r: v.k === 'mine' ? 34 : 44, hide: 1 });
+  for (let i = 0; i < 2600; i++) { const x = srnd() * MW, y = srnd() * MH; if (!nearWater(x, y, 0)) DECO.push({ x, y, k: srnd(), s: .7 + srnd() * .8 }); }
+  for (let i = 0; i < 260; i++) { const t = srnd(), k = Math.floor(t * (RIVER.length - 1)), a = RIVER[k], b = RIVER[k + 1], side = srnd() < .5 ? -1 : 1; DECO.push({ x: a.x + (b.x - a.x) * srnd() + side * (RIVW / 2 + 4 + srnd() * 10), y: a.y + (b.y - a.y) * srnd(), k: 2, s: .8 + srnd() * .6 }); }
+  buildGrid();
+  // make sure Ren can walk to everything: cut a trail through the woods to anything sealed in
+  for (let pass = 0; pass < 3; pass++) {
+    const C = 25, n = Math.ceil(MW / C), ok = new Uint8Array(n * n), q = [], sx = Math.floor(START.x / C), sy = Math.floor((START.y + 40) / C);
+    const free = (x, y) => !blocked(x * C + C / 2, y * C + C / 2, 10, 0, 1);
+    q.push(sy * n + sx); ok[sy * n + sx] = 1;
+    while (q.length) { const i = q.pop(), x = i % n, y = (i / n) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 2 || ny < 2 || nx >= n - 2 || ny >= n - 2) continue; const j = ny * n + nx; if (!ok[j] && free(nx, ny)) { ok[j] = 1; q.push(j); } } }
+    const near = (pt, r) => { for (let y = -r; y <= r; y += C) for (let x = -r; x <= r; x += C) { const gx = Math.floor((pt.x + x) / C), gy = Math.floor((pt.y + y) / C); if (gx >= 0 && gy >= 0 && gx < n && gy < n && ok[gy * n + gx]) return 1; } return 0; };
+    const goals = CHESTS.map(c => ({ x: c.x, y: c.y })).concat(CAMPS.map(c => ({ x: c.x, y: c.y + 80 })), TOWERS.map(t => ({ x: t.x, y: t.y + 30 })), [SHRINE]);
+    let cut = 0;
+    for (const g of goals) {
+      if (near(g, 40)) continue;
+      const side = Math.sign(g.x - riverX(g.y)); let best = null, bd = 1e9;
+      for (let i = 0; i < ok.length; i++) if (ok[i]) { const x = (i % n) * C + C / 2, y = ((i / n) | 0) * C + C / 2, d = Math.hypot(x - g.x, y - g.y); if (d < bd && Math.sign(x - riverX(y)) === side) { bd = d; best = { x, y }; } }
+      if (!best) continue;
+      TREES = TREES.filter(t => t.hide || t.x < 40 || t.y < 40 || t.x > MW - 40 || t.y > MH - 40 || distSeg(t.x, t.y, g, best) > 46); cut = 1;
+    }
+    if (!cut) break; buildGrid();
+  }
+  makeMiniMap();
+}
+// the small map's picture of the land, drawn once per world
+let MMAP = null;
+function makeMiniMap() {
+  const n = 360, k = n / MW, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
+  g.fillStyle = '#4c7a3a'; g.fillRect(0, 0, n, n);
+  g.fillStyle = '#2f5a2a'; for (const t of TREES) if (!t.rock && !t.wall && !t.hide) { g.beginPath(); g.arc(t.x * k, t.y * k, 2.2, 0, TAU); g.fill(); }
+  g.fillStyle = '#8d877c'; for (const t of TREES) if (t.rock || t.wall) g.fillRect(t.x * k - 1.2, t.y * k - 1.2, 2.4, 2.4);
+  g.fillStyle = '#c9b56a'; for (const f of FARMS) g.fillRect((f.x - f.w / 2) * k, (f.y - f.h / 2) * k, f.w * k, f.h * k);
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  g.strokeStyle = '#3a8ac2'; g.lineWidth = RIVW * k; g.beginPath(); RIVER.forEach((p, i) => i ? g.lineTo(p.x * k, p.y * k) : g.moveTo(p.x * k, p.y * k)); g.stroke();
+  if (LAKE) { g.fillStyle = '#3a8ac2'; g.beginPath(); g.ellipse(LAKE.x * k, LAKE.y * k, LAKE.rx * k, LAKE.ry * k, 0, 0, TAU); g.fill(); }
+  g.strokeStyle = '#d8c48e'; g.lineWidth = 3; for (const r of ROADS) { g.beginPath(); r.forEach((p, i) => i ? g.lineTo(p.x * k, p.y * k) : g.moveTo(p.x * k, p.y * k)); g.stroke(); }
+  g.fillStyle = '#7a5a30'; for (const b of BRIDGES) { g.beginPath(); g.arc(b.x * k, b.y * k, 3.5, 0, TAU); g.fill(); }
+  if (FORD) { g.fillStyle = '#b9d7e8'; g.beginPath(); g.arc(FORD.x * k, FORD.y * k, 3.5, 0, TAU); g.fill(); }
+  MMAP = c;
+}
+// ---------- fog: what Ren has seen ----------
+const FOGN = 72;
+let FOG = null, FOGC = null, FOGD = null;
+function loadFog(str) {
+  FOG = new Uint8Array(FOGN * FOGN); if (str) for (let i = 0; i < str.length && i < FOG.length; i++) FOG[i] = str.charCodeAt(i) === 49 ? 1 : 0;
+  FOGC = document.createElement('canvas'); FOGC.width = FOGC.height = FOGN; const g = FOGC.getContext('2d'); FOGD = g.createImageData(FOGN, FOGN);
+  for (let i = 0; i < FOG.length; i++) { FOGD.data[i * 4] = 14; FOGD.data[i * 4 + 1] = 20; FOGD.data[i * 4 + 2] = 14; FOGD.data[i * 4 + 3] = FOG[i] ? 0 : 238; }
+  g.putImageData(FOGD, 0, 0);
+}
+const fogStr = () => { let s = ''; for (let i = 0; i < FOG.length; i++) s += FOG[i] ? '1' : '0'; return s; };
+function reveal(x, y, r) {
+  const cs = MW / FOGN, x0 = Math.max(0, Math.floor((x - r) / cs)), x1 = Math.min(FOGN - 1, Math.floor((x + r) / cs)), y0 = Math.max(0, Math.floor((y - r) / cs)), y1 = Math.min(FOGN - 1, Math.floor((y + r) / cs));
+  let ch = 0;
+  for (let gy = y0; gy <= y1; gy++) for (let gx = x0; gx <= x1; gx++) { const i = gy * FOGN + gx; if (!FOG[i] && Math.hypot((gx + .5) * cs - x, (gy + .5) * cs - y) < r) { FOG[i] = 1; FOGD.data[i * 4 + 3] = 0; ch = 1; } }
+  if (ch) FOGC.getContext('2d').putImageData(FOGD, 0, 0);
+}
+const seen = (x, y) => { const cs = MW / FOGN, gx = clamp(Math.floor(x / cs), 0, FOGN - 1), gy = clamp(Math.floor(y / cs), 0, FOGN - 1); return FOG[gy * FOGN + gx]; };
 function drawGround() {
   scr(); cx.fillStyle = '#3e6a32'; cx.fillRect(0, 0, W, H);
   const hw = W / 2 / Z + 60, hh = H / 2 / Z + 60;
   at(0, 0); cx.fillStyle = TEX.grass; cx.fillRect(cam.x - hw, cam.y - hh, hw * 2, hh * 2);
+  drawWater(); at(0, 0);
   cx.lineCap = 'round'; cx.lineJoin = 'round';
-  for (const [a, b] of ROADS) {
-    cx.strokeStyle = 'rgba(60,40,15,.16)'; cx.lineWidth = 70; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke();
-    cx.strokeStyle = TEX.road; cx.lineWidth = 58; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke();
-    cx.strokeStyle = 'rgba(255,250,230,.09)'; cx.lineWidth = 22; cx.beginPath(); cx.moveTo(a.x, a.y); cx.lineTo(b.x, b.y); cx.stroke();
+  const rp = r => { cx.beginPath(); r.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); };
+  for (const r of ROADS) {
+    cx.strokeStyle = 'rgba(60,40,15,.16)'; cx.lineWidth = 58; rp(r); cx.stroke();
+    cx.strokeStyle = TEX.road; cx.lineWidth = 48; rp(r); cx.stroke();
+    cx.strokeStyle = 'rgba(255,250,230,.09)'; cx.lineWidth = 18; rp(r); cx.stroke();
   }
+  drawCrossings(); drawFields(); at(0, 0);
   for (const p of [START].concat(CAMPS)) { cx.fillStyle = TEX.road; cx.globalAlpha = .55; ell(cx, p.x, p.y + 10, 190, 130); cx.globalAlpha = 1; }
   for (const d of DECO) {
     if (!onScreen(d.x, d.y, 20)) continue;
     at(d.x, d.y); cx.scale(d.s, d.s);
-    if (d.k < .55) { cx.strokeStyle = 'rgba(40,80,25,.55)'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(-3, 0); cx.lineTo(-4, -6); cx.moveTo(0, 0); cx.lineTo(0, -8); cx.moveTo(3, 0); cx.lineTo(4, -6); cx.stroke(); }
+    if (d.k === 2) { cx.strokeStyle = '#5d7a34'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(-4, 0); cx.quadraticCurveTo(-6, -8, -3, -16); cx.moveTo(0, 0); cx.lineTo(1, -18); cx.moveTo(4, 0); cx.quadraticCurveTo(6, -9, 5, -14); cx.stroke(); cx.fillStyle = '#6b4a2b'; ell(cx, 1, -18, 1.6, 3.5); }
+    else if (d.k < .55) { cx.strokeStyle = 'rgba(40,80,25,.55)'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(-3, 0); cx.lineTo(-4, -6); cx.moveTo(0, 0); cx.lineTo(0, -8); cx.moveTo(3, 0); cx.lineTo(4, -6); cx.stroke(); }
     else if (d.k < .8) { cx.fillStyle = 'rgba(0,0,0,.12)'; ell(cx, 1, 1.5, 4.5, 2.2); cx.fillStyle = '#9e978a'; ell(cx, 0, 0, 4, 2.6); }
     else { cx.fillStyle = ['#f2e36b', '#f4f1ea', '#d987c9'][Math.floor(d.k * 30) % 3]; circ(cx, 0, -1, 1.8); circ(cx, 4, 1, 1.5); }
   }
 }
 function drawTree(t) {
+  if (t.hide) return;
   at(t.x, t.y); cx.scale(t.s, t.s);
+  if (t.wall) { cx.fillStyle = 'rgba(0,0,0,.2)'; ell(cx, 3, 2, 15, 5); cx.fillStyle = '#857f73'; cx.fillRect(-12, -t.hgt, 24, t.hgt); cx.fillStyle = '#a39d90'; cx.fillRect(-12, -t.hgt - 5, 24, 6); cx.fillStyle = 'rgba(0,0,0,.15)'; cx.fillRect(-12, -t.hgt / 2, 24, 1.5); return; }
   cx.fillStyle = 'rgba(0,0,0,.22)'; ell(cx, 4, 2, 22, 8);
   if (t.rock) {
     cx.fillStyle = '#6f6a62'; cx.beginPath(); cx.moveTo(-18, 2); cx.lineTo(-14, -14); cx.lineTo(-2, -22); cx.lineTo(12, -16); cx.lineTo(19, 2); cx.closePath(); cx.fill();
@@ -337,13 +475,17 @@ const keys = {}, inp = { id: -1, on: 0, sx: 0, sy: 0, x: 0, y: 0 };
 function mkUnit(t, x, y, side, extra) {
   const T = UT[t]; return Object.assign({ t, T, x, y, side, hp: T.hp, max: T.hp, cd: rnd(.4, 1.2), face: 1, aim: 0, mv: 0, atk: 0, dead: 0, hit: 0, vx: 0, vy: 0, stun: 0 }, extra || {});
 }
-function newRun() { return { hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, bag: [], allies: { Tomas: { lvl: 1, xp: 0, gear: {} }, Lin: { lvl: 1, xp: 0, gear: {} }, Edda: { lvl: 1, xp: 0, gear: {} } }, t: 0 }; }
+function newRun() { const sd = Math.floor(Math.random() * 2e9) + 1; makeWorld(sd); return { seed: sd, hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], found: [0, 0, 0, 0], towers: [0, 0, 0], fog: '', chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, bag: [], allies: { Tomas: { lvl: 1, xp: 0, gear: {} }, Lin: { lvl: 1, xp: 0, gear: {} }, Edda: { lvl: 1, xp: 0, gear: {} } }, t: 0 }; }
 function start(fresh) {
   if (fresh || !SV.run) SV.run = newRun();
   const R = SV.run;
-  R.bag = R.bag || []; R.allies = R.allies || newRun().allies;
+  R.bag = R.bag || []; R.allies = R.allies || { Tomas: { lvl: 1, xp: 0, gear: {} }, Lin: { lvl: 1, xp: 0, gear: {} }, Edda: { lvl: 1, xp: 0, gear: {} } };
+  let redrawn = 0;
+  if (!R.seed) { const nr = newRun(); for (const k of ['seed', 'hero', 'camps', 'found', 'towers', 'fog', 'chests', 'met']) R[k] = nr[k]; R.burnedSeen = 0; R.shrineSeen = 0; redrawn = 1; } // saves from before the new map keep the party, not the old world
+  makeWorld(R.seed); loadFog(R.fog);
   G = { t: 0, run: R, units: [], shots: [], fx: [], texts: [], loot: [], over: 0, paused: 0, stop: 0, saveT: 0, msg: null, msgT: 0, kills: 0, cd: { whirl: 0, rush: 0, cry: 0, roll: 0, pot: 0 }, cryT: 0, atkHeld: 0, atkQ: 0 };
-  G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 140, max: 140, v: (i * 2 + 1) % 5, burnt: R.camps[i], spawn: 8 }));
+  G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 140, max: 140, v: (i * 2 + 1) % 5, burnt: R.camps[i], found: R.camps[i] || (R.found && R.found[i]), spawn: 8 }));
+  G.lastRev = { x: -999, y: -999 };
   G.chests = CHESTS.map((c, i) => ({ x: c.x, y: c.y, open: R.chests[i] }));
   const st = stats();
   G.hero = mkUnit('ren', R.hero.x, R.hero.y, 0, { hero: 1, name: 'Ren', combo: 0, swing: 0, swingDur: 0, swingHit: 0, comboT: 0, roll: 0, inv: 0, rushT: 0 });
@@ -353,11 +495,10 @@ function start(fresh) {
   for (const n of ['Tomas', 'Lin', 'Edda']) { refreshMember(n); const u = memberUnit(n); u.hp = u.max; }
   G.met = R.met || (R.met = {}); G.grpPos = {};
   G.camps.forEach((c, i) => { if (!c.burnt) guards(c, i); });
-  const patrols = [[1050, 2550], [2100, 2420], [750, 1800], [1700, 1050], [2000, 1650], [2850, 1700], [1300, 700], [2900, 2000]];
-  patrols.forEach(([x, y], i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4], x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
+  PATROLS.forEach(({ x, y }, i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4], x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
   cam.x = G.hero.x; cam.y = G.hero.y;
   ['menu', 'pause', 'over'].forEach(id => $(id).classList.remove('on'));
-  if (R.t) say('Welcome back. ' + left() + ' camps still stand.'); else openingScene();
+  if (redrawn) say('The Marches have been redrawn. Your party keeps its levels and gear.', 5); else if (R.t) say('Welcome back. ' + left() + ' camps still stand.'); else openingScene();
 }
 function guards(c, i) {
   const mix = [['grunt', 'grunt', 'runner', 'grunt', 'rarcher'], ['grunt', 'shield', 'rarcher', 'runner', 'grunt', 'rarcher'], ['shield', 'grunt', 'rarcher', 'grunt', 'runner', 'shield'], ['shield', 'rarcher', 'grunt', 'rarcher', 'shield', 'grunt', 'brute']][i];
@@ -370,7 +511,7 @@ function saveRun() {
   if (!G || G.over) return;
   const R = G.run;
   R.hero = { x: Math.round(G.hero.x), y: Math.round(G.hero.y), hp: Math.round(G.hero.hp) };
-  R.camps = G.camps.map(c => c.burnt); R.chests = G.chests.map(c => c.open); R.t = (R.t || 0) + G.t - (G.savedT || 0); G.savedT = G.t;
+  R.camps = G.camps.map(c => c.burnt); R.found = G.camps.map(c => c.found ? 1 : 0); R.fog = fogStr(); R.chests = G.chests.map(c => c.open); R.t = (R.t || 0) + G.t - (G.savedT || 0); G.savedT = G.t;
   SV.run = R; save();
 }
 
@@ -522,9 +663,12 @@ function drinkPotion() {
 }
 
 // ---------- update ----------
-function blocked(x, y, r) {
-  for (const t of TREES) { const rr2 = t.r * t.s + r; if (Math.abs(t.x - x) < rr2 && Math.abs(t.y - y) < rr2 && (t.x - x) ** 2 + (t.y - y) ** 2 < rr2 * rr2) return t; }
-  for (const c of G.camps) if (!c.burnt && Math.abs(c.x - x) < 70 && Math.abs(c.y - 20 - y) < 34) return { x: c.x, y: c.y - 20, r: 50, s: 1 };
+const WATERB = { x: 0, y: 0, r: 0, s: 1 };
+function blocked(x, y, r, solidOnly, noCamps) {
+  const gn = Math.ceil(MW / TCELL), gx0 = clamp(Math.floor((x - 70) / TCELL), 0, gn - 1), gx1 = clamp(Math.floor((x + 70) / TCELL), 0, gn - 1), gy0 = clamp(Math.floor((y - 70) / TCELL), 0, gn - 1), gy1 = clamp(Math.floor((y + 70) / TCELL), 0, gn - 1);
+  for (let gy = gy0; gy <= gy1; gy++) for (let gx = gx0; gx <= gx1; gx++) for (const t of TGRID[gy * gn + gx]) { const rr2 = t.r * t.s + r; if (Math.abs(t.x - x) < rr2 && Math.abs(t.y - y) < rr2 && (t.x - x) ** 2 + (t.y - y) ** 2 < rr2 * rr2) return t; }
+  if (!solidOnly && ((Math.abs(x - riverX(y)) < 160 && distLine(x, y, RIVER) < RIVW / 2 - 6 + r * .5) || inLake(x, y, -6)) && !onCrossing(x, y)) return WATERB;
+  if (!noCamps && G) for (const c of G.camps) if (!c.burnt && Math.abs(c.x - x) < 70 && Math.abs(c.y - 20 - y) < 34) return { x: c.x, y: c.y - 20, r: 50, s: 1 };
   return null;
 }
 function step(u, nx, ny) {
@@ -536,7 +680,7 @@ function step(u, nx, ny) {
 }
 function moveUnit(u, dx, dy, dt, k) {
   const d = Math.hypot(dx, dy); if (d < 1e-3) { u.mv = 0; return; }
-  const sp = u.T.spd * (u.flee ? 1.2 : 1) * (k || 1), m = Math.min(1, d / 12);
+  const sp = u.T.spd * (u.flee ? 1.2 : 1) * (k || 1) * (FORD && Math.hypot(u.x - FORD.x, u.y - FORD.y) < 62 ? .55 : 1), m = Math.min(1, d / 12);
   u.mv = 1; if (Math.abs(dx) > 2) u.face = dx > 0 ? 1 : -1;
   const nx = u.x + dx / d * sp * dt * m, ny = u.y + dy / d * sp * dt * m;
   const before = u.x + u.y; step(u, nx, ny);
@@ -549,6 +693,8 @@ function update(dt) {
   G.saveT += dt; if (G.saveT > 5) { G.saveT = 0; saveRun(); }
   const h = G.hero;
   updateHero(h, dt);
+  worldTick(); if (G.dlg) return;
+  if (G.run.autoPot !== false && h.hp < h.max * .25 && G.run.potions > 0 && G.cd.pot <= 0) { drinkPotion(); pop(h.x, h.y - 64, 'Potion', '#ff8fb0', 1); }
   checkEncounters(); if (G.dlg) return;
   const anyFight = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 300);
   if (!anyFight) { h.hp = Math.min(h.max, h.hp + dt * 3); for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = Math.min(u.max, u.hp + u.max * .02 * dt); }
@@ -621,7 +767,7 @@ function updateShots(dt) {
     if (s.side === 1) { // raider arrows fly straight and can be dodged
       s.x += s.vx * dt; s.y += s.vy * dt;
       for (const o of G.units) if (o.side === 0 && !o.down && !o.dead && Math.hypot(o.x - s.x, o.y - 14 - s.y) < o.T.r + 4) { hurtPlayer(o, s.dmg); s.life = 0; break; }
-      if (blocked(s.x, s.y + 14, 0)) s.life = 0;
+      if (blocked(s.x, s.y + 14, 0, 1)) s.life = 0;
       continue;
     }
     if (s.tgt && !s.tgt.dead) { s.tx = s.tgt.x; s.ty = s.tgt.y - 12; }
@@ -637,6 +783,8 @@ function updateShots(dt) {
 function allyAI(u, dt, h) {
   if (u.regroup > 0) u.regroup -= dt;
   const A = G.run.allies[u.name] || {};
+  u.potCd = Math.max(0, (u.potCd || 0) - dt);
+  if (A.autoPot !== false && u.hp < u.max * .25 && G.run.potions > 0 && !u.potCd) { givePotion(u.name); u.potCd = 4; pop(u.x, u.y - 50, 'Potion', '#ff8fb0'); }
   if (A.retreat !== false && u.hp < u.max * .3 && !u.hurtBack) { u.hurtBack = 1; say(u.name + ' is badly hurt and pulls back behind you.', 2.5); }
   if (u.hurtBack && (u.hp > u.max * .6 || A.retreat === false)) u.hurtBack = 0;
   if (A.order === 'back' || u.hurtBack) { holdBack(u, dt, h); return; }
@@ -756,7 +904,10 @@ function draw() {
   drawGround();
   drawWarnings();
   const list = [];
-  for (const t of TREES) if (onScreen(t.x, t.y, 80 * Z)) list.push({ y: t.y, d: () => drawTree(t) });
+  for (const t of TREES) if (!t.hide && onScreen(t.x, t.y, 80 * Z)) list.push({ y: t.y, d: () => drawTree(t) });
+  for (const t of TOWERS) if (onScreen(t.x, t.y, 200 * Z)) list.push({ y: t.y, d: () => { at(t.x, t.y); bImg('archer', 0); } });
+  if (SHRINE && onScreen(SHRINE.x, SHRINE.y, 200 * Z)) list.push({ y: SHRINE.y, d: () => { at(SHRINE.x, SHRINE.y); bImg('shrine', 0); } });
+  if (BURNED) for (const [ox, oy, f] of [[-90, -30, 2], [70, -50, 1], [20, 60, 2], [-120, 70, 0], [130, 50, 1]]) if (onScreen(BURNED.x + ox, BURNED.y + oy, 150 * Z)) list.push({ y: BURNED.y + oy, d: () => { at(BURNED.x + ox, BURNED.y + oy); bImg('rubble', f); } });
   for (const v of VILLAGE) if (onScreen(v.x, v.y, 200 * Z)) list.push({ y: v.y, d: () => { at(v.x, v.y); bImg(v.k, v.fr); } });
   for (const c of G.chests) if (onScreen(c.x, c.y, 40 * Z)) list.push({ y: c.y, d: () => drawChest(c) });
   for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) bImg('rubble', 2); else { bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
@@ -799,15 +950,11 @@ function drawHUD() {
   cx.font = '700 9.5px -apple-system, sans-serif'; cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.fillText(Math.ceil(h.hp) + ' / ' + h.max, L + 100, T + 37.5);
   cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 47, 176, 6, 3); cx.fillStyle = '#9f7aff'; rr(cx, L + 12, T + 47, 176 * clamp(R.xp / xpNeed(R.lvl), 0, 1), 6, 3);
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T + 72, 200, 26, 10);
-  cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffd9a0'; cx.textAlign = 'left'; cx.fillText('Raider camps left: ' + left() + ' of 4', L + 12, T + 89);
+  cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffd9a0'; cx.textAlign = 'left'; cx.fillText('Camps found ' + G.camps.filter(c => c.found).length + ' of 4 · burned ' + G.camps.filter(c => c.burnt).length, L + 12, T + 89);
   // minimap
   const mm = Math.round(clamp(Math.min(W, H) * .24, 90, 140)), MX = W - SAFE.r - 12 - mm, MY = T, k = mm / MW;
-  cx.fillStyle = 'rgba(20,36,18,.78)'; rr(cx, MX, MY, mm, mm, 10);
-  cx.strokeStyle = 'rgba(230,210,160,.35)'; cx.lineWidth = 3; for (const [a, b] of ROADS) { cx.beginPath(); cx.moveTo(MX + a.x * k, MY + a.y * k); cx.lineTo(MX + b.x * k, MY + b.y * k); cx.stroke(); }
-  for (const c of G.chests) if (!c.open && Math.hypot(c.x - h.x, c.y - h.y) < 500) { cx.fillStyle = '#ffd166'; cx.fillRect(MX + c.x * k - 2, MY + c.y * k - 2, 4, 4); }
-  for (const c of G.camps) { cx.fillStyle = c.burnt ? '#666' : '#ff5a3a'; circ(cx, MX + c.x * k, MY + c.y * k, c.burnt ? 3 : 4.5); }
-  cx.fillStyle = '#ffe08a'; circ(cx, MX + START.x * k, MY + START.y * k, 3);
-  cx.fillStyle = '#fff'; circ(cx, MX + h.x * k, MY + h.y * k, 3.5);
+  cx.fillStyle = 'rgba(20,36,18,.78)'; rr(cx, MX, MY, mm, mm, 10); drawMapAt(MX, MY, mm, 0); BTN.m = { x: MX, y: MY, w: mm, h: mm };
+  cx.font = '700 9px -apple-system, sans-serif'; cx.textAlign = 'right'; cx.fillStyle = 'rgba(255,255,255,.75)'; cx.fillText('tap for map', MX + mm - 6, MY + mm - 6);
   BTN.p = { x: MX, y: MY + mm + 8, w: mm, h: 30 }; BTN.b = { x: MX, y: MY + mm + 44, w: mm, h: 30 };
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, BTN.b.x, BTN.b.y, BTN.b.w, BTN.b.h, 10); cx.fillStyle = '#ffe9b0'; cx.textAlign = 'center'; cx.font = '700 13px -apple-system, sans-serif'; cx.fillText('Bag', BTN.b.x + BTN.b.w / 2, BTN.b.y + 20);
   if (R.newItems) { cx.fillStyle = '#ff5a3a'; circ(cx, BTN.b.x + BTN.b.w - 6, BTN.b.y + 6, 6); }
@@ -911,7 +1058,7 @@ function raiderTalk(id) {
   const choices = [
     { label: 'Fight', sub: 'Draw steel', cls: 'fight', act: () => startFight(id, 0) },
     { label: 'Convince', sub: 'Talk them down · ' + conv + '% chance', act: () => Math.random() * 100 < conv
-      ? talk([{ who: 'Ren', sp: 'hero', text: pick(['Vorhak pays you in promises. The winter will not wait for him. Go home to your families.', 'You are not soldiers, you are farmers with spears. Put them down while you still can.']) }, { who, sp, text: pick(['...Maybe you are right. We are done here, lads.', 'Hah. Fine. The warlord is not paying enough for this.']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .6)); say('Talked down. No blood spilt.'); bandLeaves(id); })
+      ? talk([{ who: 'Ren', sp: 'hero', text: pick(['Vorhak pays you in promises. The winter will not wait for him. Go home to your families.', 'You are not soldiers, you are farmers with spears. Put them down while you still can.']) }, { who, sp, text: pick(['...Maybe you are right. We are done here, lads.', 'Hah. Fine. The warlord is not paying enough for this.']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .6)); bandLeaves(id); if (!tellCamp()) say('Talked down. No blood spilt.'); })
       : fail(pick(['Pretty words. Let us see if you bleed as nicely.', 'Enough talk! Take them!'])) },
     { label: 'Intimidate', sub: 'Scare them off · ' + scare + '% chance', act: () => Math.random() * 100 < scare
       ? talk([{ who: 'Ren', sp: 'hero', text: pick(['I was a captain of the royal guard. I have cut down better men than you before breakfast.', 'Look at my blade, then look at your friends. Count again.']) }, { who, sp, text: pick(['Run! Leave the loot, just run!', 'This is not worth it. Back, back!']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .4)); say('They fled and dropped their purse.'); bandLeaves(id, 3 + R.lvl); })
@@ -1022,6 +1169,7 @@ function renderBag() {
       h += '<div class="grp">Orders</div><div class="acts"><button class="ord' + (!back ? ' on' : '') + '" data-ord="fight"><b>Fight</b><small>Joins every fight near Ren</small></button><button class="ord' + (back ? ' on' : '') + '" data-ord="back"><b>Stay behind me</b><small>Keeps out of fights and heals</small></button></div>';
       h += '<button class="slot" data-rt="1" style="margin-top:6px"><span>Pull back when badly hurt</span><b style="color:' + (rt ? '#6fd36f' : '#ff8a7a') + '">' + (rt ? 'On' : 'Off') + '</b></button>';
     }
+    { const ap = isRen ? R.autoPot !== false : A.autoPot !== false; h += '<div class="grp">Potions</div><button class="slot" data-ap="1"><span>Drink a potion below 25% health</span><b style="color:' + (ap ? '#6fd36f' : '#ff8a7a') + '">' + (ap ? 'On' : 'Off') + '</b></button><div class="note2" style="padding-top:0">Uses a potion from your shared stock of ' + R.potions + '.</div>'; }
     h += '<div class="grp">Gear</div>';
     for (const slot of ['weapon', 'armour', 'charm']) {
       const it = gear[slot], open = BG.slot === slot;
@@ -1051,9 +1199,10 @@ function renderBag() {
   body.querySelectorAll('canvas[data-sp]').forEach(c => portraitTo(c, c.dataset.sp));
 }
 $('bagBody').addEventListener('click', e => {
-  const b = e.target.closest('[data-ord],[data-rt],[data-m],[data-slot],[data-eq],[data-off],[data-pot],[data-train],[data-it],[data-give],[data-sell]'); if (!b || b.disabled || !BG) return;
+  const b = e.target.closest('[data-ap],[data-ord],[data-rt],[data-m],[data-slot],[data-eq],[data-off],[data-pot],[data-train],[data-it],[data-give],[data-sell]'); if (!b || b.disabled || !BG) return;
   const R = G.run, d = b.dataset;
-  if (d.ord) { R.allies[BG.sel].order = d.ord; saveRun(); }
+  if (d.ap) { if (BG.sel === 'Ren') R.autoPot = R.autoPot === false; else { const A = R.allies[BG.sel]; A.autoPot = A.autoPot === false; } saveRun(); }
+  else if (d.ord) { R.allies[BG.sel].order = d.ord; saveRun(); }
   else if (d.rt) { const A = R.allies[BG.sel]; A.retreat = A.retreat === false; saveRun(); }
   else if (d.m) { BG.sel = d.m; BG.slot = null; }
   else if (d.slot) BG.slot = BG.slot === d.slot ? null : d.slot;
@@ -1075,6 +1224,115 @@ function unitAt(x, y) {
   return best;
 }
 
+// ---------- drawing the land ----------
+function riverPath() { cx.beginPath(); RIVER.forEach((p, i) => i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); }
+function drawWater() {
+  cx.lineCap = 'round'; cx.lineJoin = 'round';
+  cx.strokeStyle = '#b5a46c'; cx.lineWidth = RIVW + 22; riverPath(); cx.stroke();
+  cx.strokeStyle = '#3c7fae'; cx.lineWidth = RIVW; riverPath(); cx.stroke();
+  cx.strokeStyle = 'rgba(120,190,230,.45)'; cx.lineWidth = RIVW * .45; riverPath(); cx.stroke();
+  cx.strokeStyle = 'rgba(255,255,255,.28)'; cx.lineWidth = 1.5; cx.setLineDash([10, 46]); cx.lineDashOffset = -G.t * 26; riverPath(); cx.stroke(); cx.setLineDash([]);
+  if (LAKE && onScreen(LAKE.x, LAKE.y, (LAKE.rx + 40) * Z)) {
+    cx.fillStyle = '#b5a46c'; ell(cx, LAKE.x, LAKE.y, LAKE.rx + 11, LAKE.ry + 11);
+    cx.fillStyle = '#3c7fae'; ell(cx, LAKE.x, LAKE.y, LAKE.rx, LAKE.ry);
+    cx.fillStyle = 'rgba(120,190,230,.4)'; ell(cx, LAKE.x - LAKE.rx * .15, LAKE.y - LAKE.ry * .15, LAKE.rx * .6, LAKE.ry * .55);
+    cx.strokeStyle = 'rgba(255,255,255,.25)'; cx.lineWidth = 1.5; for (let i = 0; i < 4; i++) { const ph = (G.t * .3 + i * .25) % 1; cx.globalAlpha = 1 - ph; cx.beginPath(); cx.ellipse(LAKE.x + (i - 1.5) * 40, LAKE.y + (i % 2) * 30 - 15, 12 + ph * 20, 4 + ph * 6, 0, 0, TAU); cx.stroke(); } cx.globalAlpha = 1;
+  }
+}
+function drawCrossings() {
+  for (const b of BRIDGES) {
+    if (!onScreen(b.x, b.y, 120 * Z)) continue;
+    at(b.x, b.y); cx.rotate(b.a); const L = RIVW + 70;
+    cx.fillStyle = 'rgba(0,0,0,.25)'; cx.fillRect(-L / 2, -24, L, 56);
+    cx.fillStyle = '#86562a'; cx.fillRect(-L / 2, -28, L, 56);
+    cx.strokeStyle = '#5e3a1c'; cx.lineWidth = 1.5; for (let x = -L / 2 + 7; x < L / 2; x += 9) { cx.beginPath(); cx.moveTo(x, -28); cx.lineTo(x, 28); cx.stroke(); }
+    cx.fillStyle = '#4a2c14'; cx.fillRect(-L / 2, -31, L, 5); cx.fillRect(-L / 2, 26, L, 5);
+    for (const s of [-1, 1]) for (const e of [-1, 1]) { cx.fillStyle = '#3a220f'; cx.fillRect(e * L / 2 - 4, s * 30 - 4, 8, 8); }
+  }
+  if (FORD && onScreen(FORD.x, FORD.y, 120 * Z)) {
+    const k = RIVER.findIndex(p => p.y >= FORD.y), a = Math.atan2(RIVER[k].y - RIVER[k - 1].y, RIVER[k].x - RIVER[k - 1].x) + Math.PI / 2;
+    at(FORD.x, FORD.y); cx.rotate(a);
+    cx.fillStyle = 'rgba(190,220,235,.35)'; ell(cx, 0, 0, RIVW * .7, 52);
+    for (let i = -3; i <= 3; i++) for (const o of [-22, 0, 22]) { const w = 7 + ((i * 7 + o) & 3); cx.fillStyle = 'rgba(0,0,0,.2)'; ell(cx, i * 12 + 1, o + ((i & 1) ? 6 : -4) + 2, w, w * .65); cx.fillStyle = '#9a9488'; ell(cx, i * 12, o + ((i & 1) ? 6 : -4), w, w * .65); }
+  }
+}
+function drawFields() {
+  for (const f of FARMS) {
+    if (!onScreen(f.x, f.y, (f.w + 60) * Z)) continue;
+    at(f.x, f.y); const w = f.w, h = f.h;
+    cx.fillStyle = '#a88a48'; cx.fillRect(-w / 2, -h / 2, w, h);
+    cx.strokeStyle = '#d6b85e'; cx.lineWidth = 6; for (let y = -h / 2 + 8; y < h / 2; y += 14) { cx.beginPath(); cx.moveTo(-w / 2 + 6, y); cx.lineTo(w / 2 - 6, y); cx.stroke(); }
+    cx.strokeStyle = '#7a5a30'; cx.lineWidth = 2.5; cx.strokeRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12);
+    cx.fillStyle = '#5e3e1e'; for (let x = -w / 2 - 6; x <= w / 2 + 6; x += 22) { cx.fillRect(x - 2, -h / 2 - 12, 4, 10); cx.fillRect(x - 2, h / 2 + 2, 4, 10); }
+  }
+  if (BURNED && onScreen(BURNED.x, BURNED.y, 300 * Z)) { at(BURNED.x, BURNED.y); cx.fillStyle = 'rgba(40,30,22,.45)'; ell(cx, 0, 10, 230, 150); cx.fillStyle = 'rgba(30,22,16,.35)'; ell(cx, -60, -10, 90, 50); ell(cx, 80, 30, 80, 46); }
+}
+// ---------- places to find ----------
+function worldTick() {
+  const h = G.hero, R = G.run;
+  if (Math.hypot(h.x - G.lastRev.x, h.y - G.lastRev.y) > 40) { reveal(h.x, h.y, 330); G.lastRev = { x: h.x, y: h.y }; }
+  G.camps.forEach((c, i) => { if (!c.found && Math.hypot(c.x - h.x, c.y - h.y) < 430) findCamp(i, 'Edda', 'mage', 'Smoke and shouting ahead. That is a raider camp.'); });
+  TOWERS.forEach((t, i) => {
+    if (R.towers[i] || Math.hypot(t.x - h.x, t.y - h.y) > 60) return;
+    R.towers[i] = 1; reveal(t.x, t.y, 950); let n = 0;
+    G.camps.forEach((c, j) => { if (!c.found && Math.hypot(c.x - t.x, c.y - t.y) < 1250) { c.found = 1; reveal(c.x, c.y, 260); n++; } });
+    saveRun(); SFX.gear();
+    talk([{ who: 'Lin', sp: 'bow', text: n ? 'From up here I can see for miles. There, ' + (n > 1 ? n + ' columns of smoke. Raider camps.' : 'a column of smoke. A raider camp.') + ' I have marked them on the map.' : 'From up here I can see for miles. No raider smoke nearby, but the land is on the map now.' }]);
+  });
+  if (SHRINE && Math.hypot(SHRINE.x - h.x, SHRINE.y - h.y) < 65 && G.t > (G.shrineT || 0)) {
+    G.shrineT = G.t + 90; h.hp = h.max;
+    for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = u.max;
+    SFX.level(); G.fx.push({ k: 'ring', x: SHRINE.x, y: SHRINE.y, t: .9, m: .9, s: 120, c: '#9fe8ff' });
+    if (!R.shrineSeen) { R.shrineSeen = 1; talk([{ who: 'Edda', sp: 'mage', text: 'An old shrine of the river spirit. I can feel it mending us. We can come back whenever the fighting gets hard.' }]); } else say('The shrine heals your whole party.');
+  }
+  if (BURNED && !R.burnedSeen && Math.hypot(BURNED.x - h.x, BURNED.y - h.y) < 240) {
+    R.burnedSeen = 1; saveRun();
+    talk([{ who: 'Tomas', sp: 'ally', text: 'Harrow\'s Ford. I bought bread here last spring.' }, { who: 'Edda', sp: 'mage', text: 'No bodies. They took the people with them. Wagons went east, towards the hills.' }, { who: 'Ren', sp: 'hero', text: 'Then they are still alive. Every camp we burn brings us closer to where they were taken.' }]);
+  }
+}
+function findCamp(i, who, sp, line) {
+  const c = G.camps[i]; if (c.found) return; c.found = 1; reveal(c.x, c.y, 260); saveRun();
+  if (who) talk([{ who, sp, text: line }], null, () => say('Raider camp found. It is on your map.'));
+}
+function tellCamp() {
+  const h = G.hero; let best = -1, bd = 1e9;
+  G.camps.forEach((c, i) => { const d = Math.hypot(c.x - h.x, c.y - h.y); if (!c.found && !c.burnt && d < bd) { bd = d; best = i; } });
+  if (best < 0) return false; const c = G.camps[best]; c.found = 1; reveal(c.x, c.y, 260); saveRun();
+  say('They told you where their camp is. It is on your map.', 4); return true;
+}
+// ---------- the small map and the full map ----------
+function drawMapAt(X, Y, S, full) {
+  const k = S / MW, h = G.hero, R = G.run;
+  cx.save(); cx.beginPath(); cx.roundRect ? cx.roundRect(X, Y, S, S, full ? 14 : 10) : cx.rect(X, Y, S, S); cx.clip();
+  cx.drawImage(MMAP, X, Y, S, S); cx.imageSmoothingEnabled = true; cx.drawImage(FOGC, X, Y, S, S);
+  const mark = (x, y, col, r, label, shape) => {
+    const px = X + x * k, py = Y + y * k; cx.fillStyle = col;
+    if (shape === 'tri') { cx.beginPath(); cx.moveTo(px, py - r * 1.2); cx.lineTo(px + r, py + r * .8); cx.lineTo(px - r, py + r * .8); cx.closePath(); cx.fill(); }
+    else if (shape === 'sq') cx.fillRect(px - r, py - r, r * 2, r * 2);
+    else circ(cx, px, py, r);
+    if (full && label) { cx.font = '600 12px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.6)'; cx.fillText(label, px + 1, py + r + 14); cx.fillStyle = '#fff6dc'; cx.fillText(label, px, py + r + 13); }
+  };
+  const s = full ? 1.8 : 1;
+  mark(START.x, START.y, '#ffe08a', 3.5 * s, 'Your village');
+  TOWERS.forEach((t, i) => { if (seen(t.x, t.y)) mark(t.x, t.y, R.towers[i] ? '#ffd166' : '#f4f1e6', 3.5 * s, R.towers[i] ? 'Watchtower, climbed' : 'Watchtower', 'tri'); });
+  if (SHRINE && seen(SHRINE.x, SHRINE.y)) mark(SHRINE.x, SHRINE.y, '#9fe8ff', 3.5 * s, 'Shrine');
+  if (BURNED && seen(BURNED.x, BURNED.y)) mark(BURNED.x, BURNED.y, '#3a2a20', 4 * s, 'Harrow\'s Ford');
+  RUINS.forEach(r => { if (seen(r.x, r.y)) mark(r.x, r.y, '#b8b0a0', 3 * s, 'Ruins', 'sq'); });
+  for (const c of G.chests) if (!c.open && seen(c.x, c.y) && Math.hypot(c.x - h.x, c.y - h.y) < 500) mark(c.x, c.y, '#ffd166', 2 * s, full ? 'Chest' : '', 'sq');
+  G.camps.forEach(c => { if (c.found) mark(c.x, c.y, c.burnt ? '#666' : '#ff5a3a', (c.burnt ? 3 : 4.5) * s, c.burnt ? 'Burned camp' : 'Raider camp'); });
+  cx.fillStyle = '#000'; circ(cx, X + h.x * k, Y + h.y * k, 4.5 * s); cx.fillStyle = '#fff'; circ(cx, X + h.x * k, Y + h.y * k, 3.3 * s);
+  cx.restore();
+}
+function openMap() { if (!G || G.over || G.dlg) return; G.paused = 1; G.mapOpen = 1; G.atkHeld = 0; inp.id = -1; inp.on = 0; inp.x = inp.y = 0; }
+function closeMap() { G.mapOpen = 0; G.paused = 0; }
+function drawFullMap() {
+  scr(); cx.fillStyle = 'rgba(8,12,8,.92)'; cx.fillRect(0, 0, W, H);
+  const S = Math.min(W - SAFE.l - SAFE.r - 32, H - SAFE.t - SAFE.b - 90), X = (W - S) / 2, Y = SAFE.t + 50;
+  cx.font = '700 20px Georgia, serif'; cx.textAlign = 'center'; cx.fillStyle = '#ffd98a'; cx.fillText('The Border Marches', W / 2, SAFE.t + 32);
+  drawMapAt(X, Y, S, 1);
+  const f = G.camps.filter(c => c.found).length, b = G.camps.filter(c => c.burnt).length;
+  cx.font = '600 13px -apple-system, sans-serif'; cx.fillStyle = '#e8e2cc'; cx.fillText('Camps found ' + f + ' of 4 · burned ' + b + '   ·   Climb watchtowers to see further   ·   tap to close', W / 2, Y + S + 24, W - 30);
+}
 // ---------- end ----------
 function win() {
   if (G.over) return; saveRun(); G.over = 1; SFX.win();
@@ -1101,6 +1359,7 @@ function frame(t) {
   if (!G) return;
   if (!G.paused && !G.over && !G.dlg) update(dt);
   draw();
+  if (G.mapOpen) drawFullMap();
 }
 
 // ---------- input: joystick on the left half, buttons on the right ----------
@@ -1109,9 +1368,11 @@ const inBox = (b, x, y) => b && x >= b.x - 6 && x <= b.x + b.w + 6 && y >= b.y -
 let atkId = -1;
 cv.addEventListener('pointerdown', e => {
   e.preventDefault(); if (AC && AC.state === 'suspended') AC.resume();
+  if (G && G.mapOpen) { closeMap(); return; }
   if (!G || G.over || G.paused || G.dlg) return;
   const x = e.clientX, y = e.clientY;
   if (inBox(BTN.p, x, y)) { pause(); return; }
+  if (inBox(BTN.m, x, y)) { openMap(); return; }
   if (inBox(BTN.b, x, y)) { openBag('party'); return; }
   if (inCirc(BTN.atk, x, y, 14)) { atkId = e.pointerId; G.atkHeld = 1; attack(); return; }
   if (inCirc(BTN.roll, x, y)) { roll(); return; }
@@ -1134,6 +1395,8 @@ cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', e
 addEventListener('keydown', e => {
   keys[e.code] = 1; if (!G || e.repeat) return;
   if (G.dlg) { if (e.code === 'Space' || e.code === 'Enter') nextLine(); return; }
+  if (e.code === 'KeyM') { G.mapOpen ? closeMap() : openMap(); return; }
+  if (G.mapOpen) { if (e.code === 'Escape') closeMap(); return; }
   if (e.code === 'KeyB' || e.code === 'KeyI') { BG ? closeBag() : openBag('party'); return; }
   if (BG) { if (e.code === 'Escape') closeBag(); return; }
   if (e.code === 'KeyJ' || e.code === 'Space') { G.atkHeld = 1; attack(); }
@@ -1146,7 +1409,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G &
 
 // ---------- screens ----------
 function gearLine(slot) { const g = G.run.gear[slot]; return '<div class="gear"><span>' + slot[0].toUpperCase() + slot.slice(1) + '</span><b>' + (g ? g.name + ' <i>+' + g.v + ' ' + SLOTN[slot] + '</i>' : 'none yet') + '</b></div>'; }
-function pause() { if (BG) closeBag();
+function pause() { if (BG) closeBag(); if (G.mapOpen) G.mapOpen = 0;
   G.paused = 1; G.atkHeld = 0; saveRun(); inp.id = -1; inp.on = 0; inp.x = inp.y = 0;
   const R = G.run, st = stats();
   $('pauseInfo').textContent = left() + ' of 4 raider camps still stand.';
@@ -1166,7 +1429,7 @@ $('voiceBtn').onclick = () => { SV.voice = SV.voice ? 0 : 1; save(); refreshMenu
 $('sndBtn').onclick = () => { SV.snd = SV.snd ? 0 : 1; save(); refreshMenu(); };
 try { localStorage.removeItem('bannersSave1'); } catch (e) {}
 
-resize(); makeWorld(); TEX = { grass: noiseTex('#4f8a3c', 11, .5), road: noiseTex('#c9ad7a', 37, .3) }; refreshMenu();
+resize(); TEX = { grass: noiseTex('#4f8a3c', 11, .5), road: noiseTex('#c9ad7a', 37, .3) }; refreshMenu();
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 </script>
