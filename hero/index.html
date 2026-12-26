@@ -137,7 +137,7 @@
 <div id="scene"><img alt=""></div>
 <div id="dlg"><div class="dbox"><canvas id="dPort" width="168" height="168"></canvas><div class="dmain"><div id="dName"></div><div id="dText"></div><div id="dChoices"></div><div id="dHint">tap to continue</div></div></div></div>
 
-<div id="bag"><div class="bpanel"><div class="bhead"><div class="btitle">Party and bag</div><div class="btabs"><button data-t="party">Party</button><button data-t="items">Bag</button></div><button id="bagX">Back to the fight</button></div><div id="bagBody"></div></div></div>
+<div id="bag"><div class="bpanel"><div class="bhead"><div class="btitle">Party and bag</div><div class="btabs"><button data-t="party">Party</button><button data-t="items">Bag</button><button data-t="journal">Journal</button></div><button id="bagX">Back to the fight</button></div><div id="bagBody"></div></div></div>
 
 <div class="screen dim" id="pause">
   <h2>Paused</h2>
@@ -607,6 +607,7 @@ function start(fresh, heroId) {
   G.met = R.met || (R.met = {}); G.grpPos = {};
   G.camps.forEach((c, i) => { if (!c.burnt) guards(c, i); });
   PATROLS.forEach(({ x, y }, i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : (j === 3 && i >= 4 ? 'bomber' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4]), x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
+  qStart();
   cam.x = G.hero.x; cam.y = G.hero.y;
   ['menu', 'pause', 'over', 'pick'].forEach(id => $(id).classList.remove('on'));
   G.lastRev = { x: -999, y: -999 };
@@ -647,7 +648,7 @@ function pickUp(l) {
   if (l.k === 'potion') { if (R.potions < 9) { R.potions++; SFX.potion(); pop(G.hero.x, G.hero.y - 52, 'Potion', '#ff8fb0'); } else { G.hero.hp = Math.min(G.hero.max, G.hero.hp + 25); SFX.potion(); } }
   if (l.k === 'gear') {
     const g = l.v, cur = R.gear[g.slot];
-    if (!cur) { R.gear[g.slot] = g; const st = stats(), was = G.hero.max; G.hero.max = st.hp; G.hero.hp += G.hero.max - was; SFX.gear(); say('Found ' + g.name + ' (+' + g.v + ' ' + SLOTN[g.slot] + '). Ren put it on.'); }
+    if (!cur) { R.gear[g.slot] = g; const st = stats(), was = G.hero.max; G.hero.max = st.hp; G.hero.hp += G.hero.max - was; SFX.gear(); say('Found ' + g.name + ' (+' + g.v + ' ' + SLOTN[g.slot] + '). ' + HN() + ' put it on.'); }
     else if (R.bag.length < 24) { R.bag.push(g); R.newItems = 1; SFX.gear(); say('Found ' + g.name + '. It is in your bag.'); }
     else { const p = sellPrice(g); R.gold += p; SFX.coin(); say('Bag full. ' + g.name + ' sold for ' + p + ' gold.'); }
     saveRun();
@@ -900,6 +901,7 @@ function update(dt) {
   worldTick(); if (G.dlg) return;
   if (G.run.autoPot !== false && h.hp < h.max * .25 && G.run.potions > 0 && G.cd.pot <= 0) { drinkPotion(); pop(h.x, h.y - 64, 'Potion', '#ff8fb0', 1); }
   checkEncounters(); if (G.dlg) return;
+  qTick(dt); if (G.dlg) return;
   const anyFight = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 300);
   if (!anyFight) { h.hp = Math.min(h.max, h.hp + dt * 3); for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = Math.min(u.max, u.hp + u.max * .02 * dt); }
   G.camps.forEach((c, i) => {
@@ -1144,6 +1146,7 @@ function draw() {
   for (const l of G.loot) if (onScreen(l.x, l.y, 30)) list.push({ y: l.y - 2, d: () => drawLoot(l) });
   if (G.captive && onScreen(G.captive.x, G.captive.y, 80 * Z)) list.push({ y: G.captive.y, d: drawCaptive });
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
+  qDraws(list);
   list.sort((a, b) => a.y - b.y); for (const o of list) o.d();
   for (const u of G.units) {
     if (u.dead || u.hero || !onScreen(u.x, u.y, 60)) continue;
@@ -1183,6 +1186,7 @@ function drawHUD() {
   cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 47, 176, 6, 3); cx.fillStyle = '#9f7aff'; rr(cx, L + 12, T + 47, 176 * clamp(R.xp / xpNeed(R.lvl), 0, 1), 6, 3);
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T + 72, 200, 26, 10);
   cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffd9a0'; cx.textAlign = 'left'; cx.fillText('Camps found ' + G.camps.filter(c => c.found).length + ' of 4 · burned ' + G.camps.filter(c => c.burnt).length, L + 12, T + 89);
+  qHud(L, T);
   // minimap
   const mm = Math.round(clamp(Math.min(W, H) * .24, 90, 140)), MX = W - SAFE.r - 12 - mm, MY = T, k = mm / MW;
   cx.fillStyle = 'rgba(20,36,18,.78)'; rr(cx, MX, MY, mm, mm, 10); drawMapAt(MX, MY, mm, 0); BTN.m = { x: MX, y: MY, w: mm, h: mm };
@@ -1237,6 +1241,7 @@ function speak(who, text) {
 }
 function drawPortrait(sp) {
   const c = $('dPort'), g = c.getContext('2d'), A = A2[sp]; g.clearRect(0, 0, 168, 168);
+  if (sp && sp.startsWith('v:')) { vilPortrait(g, sp.slice(2)); return; }
   if (!A || !A.ok) return;
   const [x, y, w, , fx] = A.fr[0], cw = Math.min(w, 160), sx0 = clamp(x + fx - cw / 2, x, x + w - cw); // head and shoulders from the standing frame
   g.drawImage(A.img, sx0, y, cw, cw, 4, 8, 160, 160);
@@ -1371,6 +1376,374 @@ function checkEncounters() {
   }
 }
 
+// ---------- villagers and their jobs ----------
+// a job is built from parts: a person, a need, a reason, a place and sometimes a twist
+const VNAMES = ['Hal', 'Nell', 'Osric', 'Bettany', 'Garth', 'Ivy', 'Corwin', 'Marta', 'Pell', 'Rosamund', 'Dunstan', 'Ada', 'Willem', 'Tess', 'Elsbeth', 'Cobb', 'Agnes', 'Rufus', 'Hilde', 'Merrin'];
+const QCLUES = {
+  cloth: { n: 'Blue cloth', i: [6, 3], t: 'Torn from a fine blue cloak and caught on a nail at the headman\'s door. Nobody in Harrow\'s Ford could afford cloth like this.' },
+  letter: { n: 'Sealed letter', i: [0, 3], t: 'Half burned. "...the east gate will stand open at the third bell..." The wax is royal red.' },
+  tablet: { n: 'Red hand pass', i: [4, 3], t: 'Clay pressed with a red hand. Raiders say whoever carries one walks freely through any Ash Band camp.' },
+  map: { n: 'Torn map', i: [1, 3], t: 'The army\'s march route, with every border post crossed out in neat ink. Someone knew exactly where the soldiers would be.' },
+  ledger: { n: 'Ledger page', i: [3, 3], t: 'Payments in Ash Band silver to "our friend at court", every month since spring.' },
+};
+const QLOST = [
+  { n: 'wooden horse', i: [7, 3], ch: 1, line: 'My grandad carved it for me. I dropped it when we ran from the raiders.' },
+  { n: 'mill key', i: [5, 3], line: 'Without it the mill stays locked, and the whole village goes without flour.' },
+  { n: 'mother\'s ring', i: [2, 3], line: 'It is all I have left of her.' },
+  { n: 'purse of seed money', i: [2, 2], line: 'It was the money for next year\'s seed. Without it, there is no harvest.' },
+];
+const QTYPES = { rescue: 3, healer: 3, escort: 2, lost: 3, bandits: 3, guard: 2, deliver: 2, thief: 2, search: 5, scout: 2 };
+A2.shaman = { sc: .12, fr: [[0, 0, 178, 300, 80.3, 298.4], [182, 0, 238, 308, 155.9, 306.3], [424, 0, 281, 353, 145.9, 351.8], [709, 0, 341, 232, 170.6, 166.8]] };
+A2.shaman.img = new Image(); A2.shaman.img.onload = () => { A2.shaman.ok = 1; }; A2.shaman.img.src = '../siege/shaman.webp';
+
+function qR() { const R = G.run; if (!R.q) R.q = { n: 0, offers: [], act: null, done: 0, clues: [], looks: {}, ford: 0 }; return R.q; }
+function qLook(name, o) {
+  const Q = qR();
+  if (!Q.looks[name]) { const sk = Math.random() < .45; Q.looks[name] = Object.assign({ tun: pick(['#7a8f4a', '#8a5a3a', '#4f6f8f', '#9a7a4a', '#6a4a6a', '#a8553a', '#5a7a6a']), leg: pick(['#4a3a2a', '#3a3a4a', '#5a4a3a']), hair: pick(['#3a2416', '#6a4222', '#1e1a18', '#a8742c', '#8a8a86']), skin: pick(['#f0c49a', '#d9a477', '#b8835a', '#e8b890']), hat: pick([0, 0, 1, 2, 3]), sk, long: sk ? Math.random() < .8 : Math.random() < .15, ap: Math.random() < .3 }, o || {}); }
+  return Q.looks[name];
+}
+const vsp = n => 'v:' + n;
+// a painted stand in for villagers until their own art arrives: feet at 0,0
+function vilDraw(g, L, t, mv) {
+  const s = L.ch ? .74 : 1, bob = mv ? Math.abs(Math.sin(t * 9)) * 1.4 : Math.sin(t * 2) * .35, st = mv ? Math.sin(t * 9) * 2.5 : 0;
+  g.save(); g.scale(s, s); g.translate(0, -bob);
+  g.fillStyle = '#2a1e14'; ell(g, -3.5 + st, -1, 3.4, 1.8); ell(g, 3.5 - st, -1, 3.4, 1.8);
+  g.fillStyle = L.leg; g.fillRect(-5 + st, -13, 3.6, 12); g.fillRect(1.4 - st, -13, 3.6, 12);
+  g.fillStyle = L.tun;
+  if (L.sk) { g.beginPath(); g.moveTo(-7.5, -26); g.lineTo(7.5, -26); g.lineTo(11, -4); g.lineTo(-11, -4); g.closePath(); g.fill(); }
+  else { g.beginPath(); g.moveTo(-8, -28); g.lineTo(8, -28); g.lineTo(9.5, -12); g.lineTo(-9.5, -12); g.closePath(); g.fill(); }
+  g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(-1, -27, 2, L.sk ? 22 : 15);
+  if (L.ap) { g.fillStyle = '#e8dcc0'; g.fillRect(-5.5, -22, 11, L.sk ? 16 : 10); }
+  g.fillStyle = '#4a3220'; g.fillRect(-8.5, -17, 17, 2.2);
+  g.fillStyle = L.tun; g.fillRect(-11.5, -27, 4, 12); g.fillRect(7.5, -27, 4, 12);
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(-11.5, -27, 4, 12); g.fillRect(7.5, -27, 4, 12);
+  g.fillStyle = L.skin; circ(g, -9.5, -14, 2.2); circ(g, 9.5, -14, 2.2); g.fillRect(-2, -31, 4, 4); circ(g, 0, -35, 6.2);
+  g.fillStyle = L.hair; g.beginPath(); g.arc(0, -35.6, 6.6, Math.PI * .98, TAU * 1.01); g.fill();
+  if (L.long) { g.fillRect(-6.6, -36, 2.6, 10); g.fillRect(4, -36, 2.6, 10); }
+  if (L.hat === 1) { g.fillStyle = '#d8b25a'; ell(g, 0, -39.5, 11, 3); ell(g, 0, -42, 6, 4); g.fillStyle = '#a8553a'; g.fillRect(-6, -41, 12, 1.6); }
+  if (L.hat === 2) { g.fillStyle = L.tun; g.beginPath(); g.arc(0, -35, 8, Math.PI * .85, TAU * 1.08); g.lineTo(6, -28); g.lineTo(-6, -28); g.closePath(); g.fill(); g.fillStyle = L.skin; circ(g, 0, -34.4, 5); }
+  if (L.hat === 3) { g.fillStyle = '#5a4030'; ell(g, 0, -40, 6.8, 3.4); }
+  g.fillStyle = '#2a1a10'; circ(g, -2.1, -34.6, .95); circ(g, 2.1, -34.6, .95);
+  g.fillStyle = 'rgba(200,90,70,.35)'; circ(g, -3.6, -32.6, 1.3); circ(g, 3.6, -32.6, 1.3);
+  if (L.old) { g.strokeStyle = '#6b4a2b'; g.lineWidth = 2; g.beginPath(); g.moveTo(12.5, -1); g.lineTo(12.5, -32); g.stroke(); }
+  g.restore();
+}
+function vilPortrait(g, name) { const L = qLook(name); g.save(); g.translate(84, 196); g.scale(4.2, 4.2); vilDraw(g, L, 0, 0); g.restore(); }
+// draw someone standing in the world: a villager, or a character atlas such as the herb woman or a thief
+function qPerson(p, x, y, mark, face) {
+  const h = G.hero; face = face || (h.x >= x ? 1 : -1);
+  at(x, y); cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 0, 10, 3.6);
+  if (p.atlas) { const A = A2[p.atlas]; if (A && A.ok) { const [fx0, fy0, w, hh, ax, ay] = A.fr[p.mv && Math.floor(G.t * 8) % 2 ? 1 : 0], g = A.sc * 1.05; if (face < 0) cx.scale(-1, 1); cx.drawImage(A.img, fx0, fy0, w, hh, -ax * g, -ay * g, w * g, hh * g); } }
+  else { if (face < 0) cx.scale(-1, 1); cx.scale(1.12, 1.12); vilDraw(cx, qLook(p.name), G.t + x * .01, p.mv); }
+  if (mark) { at(x, y); const by = -56 + Math.sin(G.t * 3) * 2.5; cx.fillStyle = 'rgba(0,0,0,.35)'; circ(cx, 1, by + 1, 9); cx.fillStyle = mark === '!' ? '#ffd166' : '#9fe8ff'; circ(cx, 0, by, 9); cx.fillStyle = '#2a1a08'; cx.font = '900 13px Georgia, serif'; cx.textAlign = 'center'; cx.fillText(mark, 0, by + 4.5); }
+}
+function qSpot(x, y, r0, r1) {
+  for (let i = 0; i < 60; i++) {
+    const a = Math.random() * TAU, d = r0 + Math.random() * (r1 - r0), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+    if (px < 90 || py < 90 || px > MW - 90 || py > MH - 90) continue;
+    if (blocked(px, py, 20) || blocked(px + 26, py, 10) || blocked(px - 26, py, 10) || blocked(px, py + 22, 10) || blocked(px, py - 22, 10)) continue;
+    if (G.camps.some(c => !c.burnt && Math.hypot(c.x - px, c.y - py) < 420)) continue;
+    return { x: Math.round(px), y: Math.round(py) };
+  }
+  return null;
+}
+function qStations() {
+  const s = [{ k: 'home', x: START.x, y: START.y, n: 'your village' }];
+  if (BURNED) s.push({ k: 'ford', x: BURNED.x, y: BURNED.y, n: 'Harrow\'s Ford' });
+  FARMS.forEach((f, i) => s.push({ k: 'farm' + i, x: f.x, y: f.y, n: i ? 'the river farm' : 'the west farm' }));
+  if (SHRINE) s.push({ k: 'shrine', x: SHRINE.x, y: SHRINE.y, n: 'the shrine' });
+  return s;
+}
+function qPlaces(from) {
+  const P = [];
+  RUINS.forEach((r, i) => P.push({ n: i ? 'the old ruins' : 'the chapel ruins', x: r.x, y: r.y }));
+  FARMS.forEach((f, i) => P.push({ n: i ? 'the river farm' : 'the west farm', x: f.x, y: f.y, farm: 1 }));
+  TOWERS.forEach(t => P.push({ n: 'the watchtower', x: t.x, y: t.y }));
+  BRIDGES.forEach(b => { const L = (RIVW + 120) / 2 + 60, sd = Math.random() < .5 ? 1 : -1; P.push({ n: 'the river crossing', x: b.x + Math.cos(b.a) * L * sd, y: b.y + Math.sin(b.a) * L * sd }); });
+  if (BURNED) P.push({ n: 'Harrow\'s Ford', x: BURNED.x, y: BURNED.y + 140 });
+  if (SHRINE) P.push({ n: 'the shrine', x: SHRINE.x, y: SHRINE.y });
+  return P.filter(p => Math.hypot(p.x - from.x, p.y - from.y) > 500 && !G.camps.some(c => !c.burnt && Math.hypot(c.x - p.x, c.y - p.y) < 450));
+}
+function qMake(st) {
+  const Q = qR(), busy = new Set(Q.offers.map(o => o.type).concat(Q.act ? [Q.act.type] : [])), names = new Set(Object.keys(Q.looks));
+  const ok = t => !busy.has(t) && (t !== 'search' || (st.k === 'ford' && !Q.ford)) && (t !== 'scout' || G.camps.some(c => !c.found && !c.burnt)) && (t !== 'guard' || st.k !== 'shrine');
+  const types = Object.keys(QTYPES).filter(ok); if (!types.length) return null;
+  let tot = types.reduce((s, t) => s + QTYPES[t], 0), r = Math.random() * tot, type = types[0];
+  for (const t of types) { r -= QTYPES[t]; if (r <= 0) { type = t; break; } }
+  const gp = qSpot(st.x, st.y, 60, 150); if (!gp) return null;
+  const free = VNAMES.filter(n => !names.has(n)), nm = () => { const n = pick(free.length ? free : VNAMES); free.splice(free.indexOf(n), 1); return n; };
+  const m = { id: ++Q.n, type, st: st.k, g: { name: type === 'search' ? 'Hob' : nm(), x: gp.x, y: gp.y }, step: 0, tw: Math.random() < .4 };
+  const places = qPlaces(gp), pl = type === 'bandits' ? (places.filter(p => p.farm)[0] || pick(places)) : pick(places);
+  if (!pl && !['guard', 'search', 'scout'].includes(type)) return null;
+  if (pl) { const sp = qSpot(pl.x, pl.y, 40, 160); if (!sp && !['guard', 'search', 'scout'].includes(type)) return null; if (sp) { m.place = pl.n; m.tx = sp.x; m.ty = sp.y; } }
+  if (type === 'rescue') { m.steps = ['band', 'free', 'escort']; m.rel = pick(['daughter', 'son', 'brother', 'sister', 'father', 'wife', 'husband']); m.p = nm(); }
+  if (type === 'healer') { m.steps = ['meet', m.tw ? 'escort' : 'return']; m.rel = pick(['mother', 'grandfather', 'little girl', 'husband']); m.p = 'Nessa'; }
+  if (type === 'escort') { m.steps = ['escort']; m.tw = Math.random() < .35; }
+  if (type === 'lost') { m.item = Math.floor(Math.random() * QLOST.length); m.steps = m.tw ? ['band', 'search', 'return'] : ['search', 'return']; if (QLOST[m.item].ch) qLook(m.g.name, { ch: 1, ap: 0, hat: 0 }); }
+  if (type === 'bandits') m.steps = ['band', 'return'];
+  if (type === 'guard') { m.steps = ['guard', 'return']; m.place = st.n; m.tx = gp.x; m.ty = gp.y + 50; }
+  if (type === 'deliver') { m.steps = ['meet']; m.p = nm(); m.tw = Math.random() < .5; }
+  if (type === 'thief') { m.steps = ['meet', 'return']; m.p = pick(['pip', 'edric', 'jory', 'tobin']); m.pn = SKIN[m.p][0]; }
+  if (type === 'search') { m.steps = ['search3', 'return']; m.f = [0, 0, 0]; qLook('Hob', { old: 1, hair: '#bdbab0', hat: 0 }); }
+  if (type === 'scout') {
+    let ci = -1, bd = 1e9; G.camps.forEach((c, i) => { const d = Math.hypot(c.x - gp.x, c.y - gp.y); if (!c.found && !c.burnt && d < bd) { bd = d; ci = i; } });
+    if (ci < 0) return null; m.ci = ci; const a = Math.random() * TAU; m.tx = Math.round(G.camps[ci].x + Math.cos(a) * 220); m.ty = Math.round(G.camps[ci].y + Math.sin(a) * 220); m.place = 'the hills'; m.steps = ['scout', 'return'];
+  }
+  if (type === 'guard' || type === 'search') m.tw = 0;
+  qLook(m.g.name); if (m.p && type !== 'thief' && type !== 'healer') qLook(m.p);
+  return m;
+}
+function qFill() {
+  const Q = qR(); if (Q.offers.length >= 3 || G.t < (G.qFillT || 0)) return; G.qFillT = G.t + 3;
+  const usedSt = new Set(Q.offers.map(o => o.st).concat(Q.act ? [Q.act.st] : []));
+  const sts = qStations().filter(s => !usedSt.has(s.k) && !onScreen(s.x, s.y, 120) && (s.k !== 'ford' || G.run.burnedSeen));
+  if (!sts.length) return;
+  const st = sts.find(s => s.k === 'ford' && !Q.ford) || pick(sts), m = qMake(st);
+  if (m) { Q.offers.push(m); saveRun(); }
+}
+// what each job says
+const He = () => HN();
+function qOfferLines(m) {
+  const G0 = { who: m.g.name, sp: vsp(m.g.name) }, H = { who: He(), sp: HSP() }, L = (o, t) => Object.assign({}, o, { text: t });
+  switch (m.type) {
+    case 'rescue': return [L(G0, 'Please, you have to help. Raiders took my ' + m.rel + ', ' + m.p + ', on the road to ' + m.place + '.'), L(G0, 'They want silver we do not have. If we cannot pay, they will sell ' + m.p + ' to the mines.'), L(H, 'Where are they holding them?'), L(G0, 'Near ' + m.place + '. Bring ' + m.p + ' home and anything I have is yours.')];
+    case 'healer': return [L(G0, 'My ' + m.rel + ' has had a fever for three days and will not wake.'), L(G0, 'Nessa, the herb woman, lives out by ' + m.place + '. She will not come for me. Maybe she will come for you.'), L(H, 'Then I will fetch her.')];
+    case 'escort': return [L(G0, 'I have a cart of salt and cloth for ' + m.place + ', and the Ash Band watches every road.'), L(G0, 'Walk beside me as far as ' + m.place + ' and you will be paid well.')];
+    case 'lost': { const it = QLOST[m.item]; return [L(G0, (it.ch ? 'I lost my ' : 'I lost the ') + it.n + ' out by ' + m.place + '.'), L(G0, it.line), L(H, 'I will look for it.')]; }
+    case 'bandits': return [L(G0, 'A raider band has made camp near ' + m.place + '. They are eating the grain we saved for winter.'), L(G0, 'Drive them off, however you can. Talk, pay or fight. I do not care, as long as they go.')];
+    case 'guard': return [L(G0, 'The raiders came yesterday and said they would be back tonight for the rest of the harvest.'), L(G0, 'Stand with us until they give up. If they see swords here, they may not stay long.')];
+    case 'deliver': return [L(G0, 'There are families hiding near ' + m.place + ', too scared to come home.'), L(G0, 'Take them this bread, and tell them the roads are getting safer. They will believe it from you.')];
+    case 'thief': return [L(G0, 'A thief took my purse, with every coin I had, and ran towards ' + m.place + '.'), L(G0, 'Not a raider. One of our own, I think. That is what hurts most.')];
+    case 'search': return [L(G0, 'Before the fire, a rider in a fine blue cloak came to the headman\'s house. The raiders saluted him.'), L(G0, 'Nobody else saw. Search the burned houses before the rain washes everything away.'), L(H, 'A rider the raiders salute. I want to know who that is.')];
+    case 'scout': return [L(G0, 'Smoke in the hills, every night. My sheep will not go near it.'), L(G0, 'Find where they are camped and mark it on your map. Then come and tell me I was not imagining it.')];
+  }
+}
+function qTitle(m) {
+  return { rescue: 'Rescue ' + m.p, healer: 'A fever that will not break', escort: 'Guard the salt cart', lost: 'The lost ' + (QLOST[m.item] || {}).n, bandits: 'Raiders in the fields', guard: 'Hold the farm', deliver: 'Bread for the hiding families', thief: 'The stolen purse', search: 'The rider in the blue cloak', scout: 'Smoke in the hills' }[m.type];
+}
+function qObj(m) {
+  const k = m.steps[m.step];
+  if (k === 'band') return m.type === 'rescue' ? 'Free ' + m.p + ' from the raiders near ' + m.place : m.type === 'lost' ? 'Raiders are camped where the ' + QLOST[m.item].n + ' was lost' : 'Drive the raiders away from ' + m.place;
+  if (k === 'free') return 'Untie ' + m.p;
+  if (k === 'escort') return m.type === 'escort' ? 'Walk with ' + m.g.name + ' to ' + m.place : 'Bring ' + (m.type === 'healer' ? 'Nessa' : m.p) + ' back to ' + m.g.name;
+  if (k === 'meet') return m.type === 'healer' ? 'Find Nessa near ' + m.place : m.type === 'deliver' ? 'Take the bread to ' + m.place : 'Catch the thief near ' + m.place;
+  if (k === 'search') return 'Search near ' + m.place + ' for the ' + QLOST[m.item].n;
+  if (k === 'search3') return 'Search the burned houses (' + m.f.filter(Boolean).length + ' of 3)';
+  if (k === 'guard') return Math.hypot(G.hero.x - m.tx, G.hero.y - m.ty) > 280 ? 'Go back and hold ' + m.place : 'Hold ' + m.place + ': ' + Math.max(0, Math.ceil(32 - (m.gt || 0))) + 's';
+  if (k === 'scout') return 'Find the raider camp in the hills';
+  if (k === 'return') return 'Go back to ' + m.g.name;
+  return '';
+}
+function qWhere(m) {
+  const k = m.steps[m.step];
+  if (k === 'return' || (k === 'escort' && m.type !== 'escort')) return m.g;
+  if (k === 'search3') { const i = m.f.findIndex(f => !f); return i < 0 ? m.g : qHouse(i); }
+  if (k === 'free') return { x: m.tx + 30, y: m.ty - 14 };
+  return { x: m.tx, y: m.ty };
+}
+const qHouse = i => ({ x: BURNED.x + BURNH[i][0], y: BURNED.y + BURNH[i][1] + 52 });
+function qOffer(m) {
+  const Q = qR(), take = () => {
+    if (Q.act) qDrop();
+    Q.offers = Q.offers.filter(o => o !== m); Q.act = m; m.step = 0; G.qf = null; qStepIn(m); saveRun(); SFX.gear();
+    say('New job: ' + qTitle(m) + '. It is in your journal.', 4);
+  };
+  const lines = qOfferLines(m);
+  talk(lines, [
+    { label: Q.act ? 'Take this job instead' : 'I will help', sub: Q.act ? 'Sets aside: ' + qTitle(Q.act) : qTitle(m), act: take },
+    { label: 'Not now', sub: m.g.name + ' will wait here', act: () => say(m.g.name + ' will be here if you change your mind.', 2.5) },
+  ]);
+}
+function qBand(m) {
+  const id = 'q' + m.id; if (G.qSp[id] || G.met[id] >= 2) return; G.qSp[id] = 1;
+  const lv = G.run.lvl, mix = ['grunt', 'runner', 'rarcher', 'grunt', 'shield', 'rarcher', 'bomber'].slice(0, clamp(3 + Math.floor(lv / 2), 3, 7));
+  mix.forEach((t, j) => { const a = j / mix.length * TAU; G.units.push(mkUnit(t, m.tx + Math.cos(a) * 45, m.ty + Math.sin(a) * 30, 1, { home: { x: m.tx, y: m.ty }, grp: id })); });
+  G.grpPos[id] = 1;
+}
+function qRaid(x, y, n, tag, home) {
+  const lv = G.run.lvl, pool = ['grunt', 'runner', 'rarcher', 'grunt', lv > 3 ? 'shield' : 'runner', lv > 5 ? 'bomber' : 'grunt'];
+  for (let j = 0; j < n; j++) { let px = x + rnd(-40, 40), py = y + rnd(-30, 30); if (blocked(px, py, 10)) { px = x; py = y; } G.units.push(mkUnit(pool[j % pool.length], px, py, 1, { home: home || { x: px, y: py }, chase: 1, qw: tag, cd: 1 })); }
+}
+function qStepIn(m) {
+  const k = m.steps[m.step];
+  if (k === 'band') qBand(m);
+  if (k === 'escort') { const who = m.type === 'escort' ? m.g.name : m.type === 'healer' ? 'Nessa' : m.p, h = G.hero; G.qf = { name: who, atlas: who === 'Nessa' ? 'shaman' : null, x: h.x - 30, y: h.y + 12, mv: 0, slow: m.slow }; const d = m.type === 'escort' ? { x: m.tx, y: m.ty } : m.g; m.dx = d.x; m.dy = d.y; m.d0 = Math.hypot(d.x - h.x, d.y - h.y); if (m.type === 'escort') { if (m.g.ox === undefined) { m.g.ox = m.g.x; m.g.oy = m.g.y; } m.g.x = -999; } }
+  if (k === 'guard') { m.gt = 0; m.w = 0; }
+  if (k === 'search' || k === 'search3') m.sp = 0;
+}
+function qNext(m) { m.step++; m.sp = 0; if (m.step < m.steps.length) qStepIn(m); saveRun(); }
+function qPay(m, mult, gear) {
+  const R = G.run, xp = Math.round((14 + 7 * R.lvl) * mult), gold = Math.round((10 + 4 * R.lvl) * mult);
+  if (gold) { R.gold += gold; SFX.coin(); pop(G.hero.x, G.hero.y - 70, '+' + gold + ' gold', '#ffd166', 1); }
+  if (xp) { gainXp(xp); pop(G.hero.x, G.hero.y - 54, '+' + xp + ' xp', '#c8a8ff'); }
+  if (gear) pickUp({ k: 'gear', v: rollGear(1) });
+}
+function qClue(k) {
+  const Q = qR(); if (Q.clues.includes(k)) return; Q.clues.push(k); G.run.newItems = 1; SFX.gear();
+  G.fx.push({ k: 'ring', x: G.hero.x, y: G.hero.y, t: .8, m: .8, s: 80, c: '#ffe08a' });
+  say('Clue found: ' + QCLUES[k].n + '. It is in your journal.', 4);
+}
+function qDone(m, line) {
+  const Q = qR(); Q.act = null; Q.done++; G.qf = null; G.qFillT = G.t + 20; saveRun();
+  if (line !== false && Math.random() < .6) { const a = pal(['Tomas', 'Sera', 'Mira', 'Brann', 'Aldric', 'Kaida', 'Ren']); if (a.who !== HN()) setTimeout(() => { if (G && !G.dlg) talk([{ ...a, text: pick(['Word will spread about this. People will start to trust us.', 'One family at a time. That is how the Marches come back.', 'That is the kind of thing they will remember when the fighting starts.', 'I did not join you for this kind of work. I am glad I did, though.']) }]); }, 900); }
+}
+function qMeet(m) {
+  const G0 = { who: m.g.name, sp: vsp(m.g.name) }, H = { who: HN(), sp: HSP() }, L = (o, t) => Object.assign({}, o, { text: t });
+  if (m.type === 'healer') {
+    const N = { who: 'Nessa', sp: 'shaman' };
+    if (m.tw) talk([L(N, 'A fever that will not break? I know it. I have the bark for it.'), L(N, 'But the roads are crawling with raiders, and my old legs are slow. Walk with me, and I will come.')], null, () => qNext(m));
+    else talk([L(N, 'A fever that will not break? I know it. I have the bark for it.'), L(N, 'Go back and keep the fire warm. I know the shepherds\' path. I will be there before you.')], null, () => { m.nb = 1; qNext(m); });
+  }
+  if (m.type === 'deliver') {
+    const P = { who: m.p, sp: vsp(m.p) };
+    if (m.tw) {
+      const k = ['map', 'ledger', 'tablet'].find(c => !qR().clues.includes(c));
+      talk([L(P, 'Bread! The children have not eaten since yesterday.'), L(P, 'We have nothing to give you but this. My husband took it off a raider who drowned at the crossing.')], null, () => { if (k) qClue(k); else pickUp({ k: 'gear', v: rollGear(1) }); qPay(m, .8); qDone(m); });
+    } else talk([L(P, 'Bread! The children have not eaten since yesterday.'), L(P, 'If the roads are safer, we will go home tomorrow. Thank you. Tell ' + m.g.name + ' we are alive.')], null, () => { qPay(m, 1); R_potion(1); qDone(m); });
+  }
+  if (m.type === 'thief') {
+    const T = { who: m.pn, sp: m.p };
+    talk([L(T, 'Stay back! I only took it because my children are hungry. The Ash Band takes everything we grow.'), L(H, pick(['You stole from a neighbour who has nothing either.', 'I understand hunger. I still cannot let this go.']))], [
+      { label: 'Take the purse back', sub: 'Return it to ' + m.g.name, act: () => talk([L(T, 'Take it. I will find another way.')], null, () => { m.pg = 1; qNext(m); }) },
+      { label: 'Let them keep it', sub: 'No reward. Maybe a friend', act: () => {
+        qPay(m, .5);
+        if (G.run.party.length < 6 && !inParty(m.pn)) talk([L(T, 'You would do that? Nobody has been kind to us since the gates fell.'), L(T, 'I can fight a little. If you will have me, I would rather follow you than steal.')], [
+          { label: 'Welcome them', sub: m.pn + ' joins your party', act: () => { recruit(m.pn, { type: 'sword', skin: m.p, role: 'Village thief', spec: 'Quick on their feet. Joined after you let them keep the purse.' }); qDone(m, false); } },
+          { label: 'Send them home', sub: 'Feed your children', act: () => qDone(m) }]);
+        else qDone(m);
+      } }]);
+  }
+}
+function qReturn(m) {
+  const G0 = { who: m.g.name, sp: vsp(m.g.name) }, L = (o, t) => Object.assign({}, o, { text: t });
+  if (m.type === 'rescue') talk([L(G0, m.p + '! Oh, thank the river spirit. I thought I would never see you again.'), L({ who: m.p, sp: vsp(m.p) }, m.kind ? 'They gave me medicine for my leg, and walked me all the way home.' : 'They walked me all the way home. I owe them my life.'), L(G0, m.kind ? 'This was my father\'s. He would want it to go to someone kind.' : 'We do not have much, but please take this.')], null, () => { qPay(m, 1.3, !!m.kind); qDone(m); });
+  else if (m.type === 'healer') talk([L(G0, 'Nessa came. My ' + m.rel + ' opened their eyes this morning and asked for soup.'), L({ who: 'Nessa', sp: 'shaman' }, 'Take these remedies for your road. You will need them more than I do.')], null, () => { R_potion(2); qPay(m, 1); qR().nessa = 1; qDone(m); });
+  else if (m.type === 'lost') talk([L(G0, pick(['You found it! I never thought I would see it again.', 'Oh. Oh, thank you. I had already said goodbye to it.'])), L(G0, 'Please, take something for your trouble.')], null, () => { qPay(m, 1, Math.random() < .5); qDone(m); });
+  else if (m.type === 'bandits') talk([L(G0, 'They are gone? Then we eat this winter. I will tell everyone who did this.')], null, () => { qPay(m, 1.2, Math.random() < .4); qDone(m); });
+  else if (m.type === 'guard') talk([L(G0, 'They gave up! Look at them run. Stay for supper. You have earned it.')], null, () => { qPay(m, 1.3, true); qDone(m); });
+  else if (m.type === 'thief') talk([L(G0, 'My purse! I will not ask what happened to the thief. Here, this is for you.')], null, () => { qPay(m, 1); qDone(m); });
+  else if (m.type === 'search') talk([L(G0, 'A royal seal, at a raiders\' meeting? Then someone in the capital is helping them.'), L({ who: HN(), sp: HSP() }, pick(HL('clue', ['Someone opened the gates from the inside. These clues will tell me who.'])))], null, () => { qR().ford = 1; qPay(m, 1.4); qDone(m, false); });
+  else if (m.type === 'scout') talk([L(G0, 'I knew it. Every night, that smoke. Thank you for believing an old shepherd.')], null, () => { qPay(m, .9); qDone(m); });
+}
+function R_potion(n) { const R = G.run; R.potions = Math.min(9, R.potions + n); SFX.potion(); pop(G.hero.x, G.hero.y - 40, '+' + n + ' potion' + (n > 1 ? 's' : ''), '#ff8fb0'); }
+function qFollow(dt) {
+  const F = G.qf, h = G.hero; if (!F) return; const d = Math.hypot(h.x - F.x, h.y - F.y); F.mv = 0;
+  if (d > 48) {
+    const sp = (F.slow ? 100 : 145) * dt, a = Math.atan2(h.y - F.y, h.x - F.x), nx = F.x + Math.cos(a) * sp, ny = F.y + Math.sin(a) * sp;
+    if (!blocked(nx, ny, 7)) { F.x = nx; F.y = ny; } else if (!blocked(nx, F.y, 7)) F.x = nx; else if (!blocked(F.x, ny, 7)) F.y = ny;
+    const moved = Math.hypot(nx - F.x, ny - F.y) < 1; F.stuck = moved ? 0 : (F.stuck || 0) + dt;
+    F.mv = 1; F.face = Math.cos(a) >= 0 ? 1 : -1;
+  } else F.stuck = 0;
+  if (d > 520 || (d > 260 && !onScreen(F.x, F.y, 30)) || F.stuck > 1.2) { // snagged on a house or tree: catch up beside the hero
+    for (const [ox, oy] of [[-34, 14], [34, 14], [0, 30], [-30, -16]]) if (!blocked(h.x + ox, h.y + oy, 7)) { F.x = h.x + ox; F.y = h.y + oy; break; }
+    F.stuck = 0;
+  }
+}
+function qTick(dt) {
+  const Q = qR(), h = G.hero;
+  for (const o of Q.offers) { const d = Math.hypot(o.g.x - h.x, o.g.y - h.y); if (d < 60) { if (!G.qNear[o.id]) { G.qNear[o.id] = 1; qOffer(o); return; } } else if (d > 150) G.qNear[o.id] = 0; }
+  qFill();
+  const m = Q.act; if (!m) return;
+  const k = m.steps[m.step], foes = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 230);
+  if (k === 'band') { qBand(m); const id = 'q' + m.id; if (G.met[id] >= 2 || !groupOf(id).length) { if (m.type === 'rescue') say(m.p + ' is still tied up. Untie them.'); qNext(m); } }
+  else if (k === 'free') {
+    if (Math.hypot(m.tx + 30 - h.x, m.ty - 14 - h.y) < 55) {
+      const P = { who: m.p, sp: vsp(m.p) }, L = t => Object.assign({}, P, { text: t }), go = slow => { m.slow = slow; qNext(m); };
+      if (m.tw) talk([L('You came for me? I thought nobody would.'), L('They hurt my leg. I do not know if I can walk all the way home.')], [
+        { label: 'Give a potion', sub: G.run.potions ? 'Uses 1 of your ' + G.run.potions : 'You have none', off: !G.run.potions, act: () => { G.run.potions--; SFX.potion(); m.kind = 1; go(0); } },
+        { label: 'Help them walk', sub: 'Slower going', act: () => go(1) }], null, 's_captive');
+      else talk([L('You came for me? I thought nobody would.'), L('Take me home. ' + m.g.name + ' must be worried sick.')], null, () => go(0), 's_captive');
+    }
+  }
+  else if (k === 'escort') {
+    qFollow(dt); const F = G.qf, left = Math.hypot(m.dx - F.x, m.dy - F.y);
+    if (!m.amb && left < m.d0 * .55 && m.d0 > 400) { m.amb = 1; const a = Math.atan2(m.dy - h.y, m.dx - h.x) + rnd(-.6, .6); qRaid(h.x + Math.cos(a) * 260, h.y + Math.sin(a) * 260, 3 + Math.floor(G.run.lvl / 3), 'a' + m.id); say('Ambush! Keep ' + F.name + ' safe.', 3); }
+    if ((left < 70 || (Math.hypot(m.dx - h.x, m.dy - h.y) < 80 && left < 220)) && !foes) {
+      if (m.type === 'escort') {
+        const G0 = { who: m.g.name, sp: vsp(m.g.name) }, L = t => Object.assign({}, G0, { text: t });
+        m.g.x = Math.round(F.x); m.g.y = Math.round(F.y); G.qf = null;
+        if (m.tw) talk([L('Here we are, safe and sound. Let me just check the load.'), { ...pal(['Kaida', 'Brann', 'Tomas', 'Sera']), text: 'Under the salt sacks. Those are Ash Band blades, fresh from a forge.' }, L('Blades sell, friend. Raiders pay in good silver. Take your share and forget you saw them.')], [
+          { label: 'Take the silver', sub: 'Double pay', act: () => { qPay(m, 2); qDone(m); } },
+          { label: 'Break the blades', sub: 'No pay. Fewer blades for the raiders', act: () => { gainXp(Math.round((14 + 7 * G.run.lvl) * 2)); qClue('ledger'); say('You break every blade. Tucked under them is a page from a raider ledger.', 4); qDone(m, false); } }]);
+        else talk([L('Here we are, safe and sound. You earned every coin.')], null, () => { qPay(m, 1.4, true); qDone(m); });
+      } else { G.qf = null; m.step = m.steps.length; qReturn(m); }
+    }
+  }
+  else if (k === 'meet') { const T = { x: m.tx, y: m.ty }; if (Math.hypot(T.x - h.x, T.y - h.y) < 60) qMeet(m); }
+  else if (k === 'search' || k === 'search3') {
+    const S = k === 'search' ? { x: m.tx, y: m.ty } : qWhere(m);
+    if (Math.hypot(S.x - h.x, S.y - h.y) < 46 && !foes) m.sp = (m.sp || 0) + dt; else m.sp = Math.max(0, (m.sp || 0) - dt);
+    if (m.sp >= 2) {
+      m.sp = 0;
+      if (k === 'search') { const it = QLOST[m.item]; SFX.gear(); say('Found the ' + it.n + '. Take it back to ' + m.g.name + '.', 3.5); qNext(m); }
+      else { const i = m.f.findIndex(f => !f); m.f[i] = 1; const ck = ['cloth', 'letter', 'tablet'][i]; qClue(ck); if (m.f.every(Boolean)) qNext(m); else saveRun(); }
+    }
+  }
+  else if (k === 'guard') {
+    const near = Math.hypot(m.tx - h.x, m.ty - h.y) < 280; if (near) m.gt = (m.gt || 0) + dt;
+    const due = [0, 10, 21][m.w || 0];
+    if ((m.w || 0) < 3 && near && m.gt >= due) { const a = rnd(0, TAU); qRaid(m.tx + Math.cos(a) * 330, m.ty + Math.sin(a) * 330, 3 + (m.w || 0) + Math.floor(G.run.lvl / 3), 'g' + m.id, { x: m.tx, y: m.ty }); m.w = (m.w || 0) + 1; if (m.w === 1) say('Here they come!', 2.5); }
+    if (m.w >= 3 && m.gt >= 32 && !G.units.some(o => o.qw === 'g' + m.id && !o.dead)) qNext(m);
+  }
+  else if (k === 'scout') { if (G.camps[m.ci].found || G.camps[m.ci].burnt) { say('Camp found. Go back and tell ' + m.g.name + '.', 3.5); qNext(m); } }
+  else if (k === 'return') { if (Math.hypot(m.g.x - h.x, m.g.y - h.y) < 62) qReturn(m); }
+}
+function qDraws(list) {
+  const Q = qR(), on = (x, y) => onScreen(x, y, 90 * Z);
+  for (const o of Q.offers) if (on(o.g.x, o.g.y)) list.push({ y: o.g.y, d: () => qPerson({ name: o.g.name }, o.g.x, o.g.y, '!') });
+  const m = Q.act; if (!m) return; const k = m.steps[m.step];
+  if (m.g.x > 0 && on(m.g.x, m.g.y)) list.push({ y: m.g.y, d: () => qPerson({ name: m.g.name }, m.g.x, m.g.y, k === 'return' ? '?' : '') });
+  if (m.type === 'healer' && m.nb && k === 'return' && on(m.g.x + 34, m.g.y)) list.push({ y: m.g.y + 4, d: () => qPerson({ atlas: 'shaman' }, m.g.x + 34, m.g.y + 4, '', -1) });
+  if (m.type === 'rescue' && (k === 'band' || k === 'free') && on(m.tx + 30, m.ty - 14)) list.push({ y: m.ty - 14, d: () => {
+    const x = m.tx + 30, y = m.ty - 14; at(x, y); cx.fillStyle = '#6b4a2b'; cx.fillRect(-2, -48, 4, 48); qPerson({ name: m.p }, x, y, '');
+    at(x, y); cx.strokeStyle = '#c9a56a'; cx.lineWidth = 2; for (const yy of [-16, -24]) { cx.beginPath(); cx.moveTo(-10, yy); cx.lineTo(10, yy + 2); cx.stroke(); }
+    if (Math.hypot(x - G.hero.x, y - G.hero.y) < 420) { cx.font = '700 11px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.55)'; rr(cx, -22, -70, 44, 17, 8); cx.fillStyle = '#ffe9b0'; cx.fillText('Help!', 0, -58); } } });
+  if (k === 'meet' && on(m.tx, m.ty)) list.push({ y: m.ty, d: () => qPerson(m.type === 'healer' ? { atlas: 'shaman' } : m.type === 'thief' ? { atlas: m.p } : { name: m.p }, m.tx, m.ty, m.type === 'thief' ? '' : '?') });
+  if (G.qf && on(G.qf.x, G.qf.y)) list.push({ y: G.qf.y, d: () => qPerson(G.qf, G.qf.x, G.qf.y, '', G.qf.face) });
+  if (k === 'search' || k === 'search3') { const S = k === 'search' ? { x: m.tx, y: m.ty } : qWhere(m); if (on(S.x, S.y)) list.push({ y: S.y - 30, d: () => {
+    at(S.x, S.y); const p = clamp((m.sp || 0) / 2, 0, 1);
+    cx.strokeStyle = 'rgba(255,224,138,.8)'; cx.lineWidth = 2; cx.setLineDash([5, 5]); cx.beginPath(); cx.ellipse(0, 0, 40, 22, 0, 0, TAU); cx.stroke(); cx.setLineDash([]);
+    if (p > 0) { cx.strokeStyle = '#ffd166'; cx.lineWidth = 4; cx.beginPath(); cx.ellipse(0, 0, 40, 22, 0, -Math.PI / 2, -Math.PI / 2 + p * TAU); cx.stroke(); }
+    for (let i = 0; i < 3; i++) { const a = G.t * 2 + i * 2.1; cx.fillStyle = 'rgba(255,240,180,' + (.5 + .5 * Math.sin(G.t * 5 + i)) + ')'; circ(cx, Math.cos(a) * 16, -8 + Math.sin(a) * 6, 2); }
+    if (Math.hypot(S.x - G.hero.x, S.y - G.hero.y) < 120) { cx.font = '700 11px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.55)'; rr(cx, -46, -50, 92, 17, 8); cx.fillStyle = '#ffe9b0'; cx.fillText(p > 0 ? 'Searching...' : 'Stand here to search', 0, -38); } } }); }
+  if (k === 'guard' && on(m.tx, m.ty)) list.push({ y: m.ty - 400, d: () => { at(m.tx, m.ty); cx.strokeStyle = 'rgba(255,209,102,.35)'; cx.lineWidth = 3; cx.setLineDash([8, 8]); cx.beginPath(); cx.ellipse(0, 0, 280, 170, 0, 0, TAU); cx.stroke(); cx.setLineDash([]); } });
+}
+// the objective line on screen, with an arrow when the target is off screen
+function qHud(L, T) {
+  const m = qR().act; if (!m) return;
+  const txt = qObj(m); cx.font = '600 12px -apple-system, sans-serif'; const room = W - (L + 212) - (W - Math.max(W - SAFE.r - 12 - Math.round(clamp(Math.min(W, H) * .24, 90, 140)), 0)) - 12, w = Math.min(room, cx.measureText(txt).width + 24), bx = L + 212 + (room - w) / 2;
+  cx.fillStyle = 'rgba(40,28,8,.72)'; rr(cx, bx, T, w, 26, 10); cx.fillStyle = '#ffe08a'; cx.textAlign = 'center'; cx.fillText(txt, bx + w / 2, T + 17, w - 16);
+  const P = qWhere(m); if (!P || P.x < 0) return;
+  const X = sx(P.x), Y = sy(P.y);
+  if (X > 30 && X < W - 30 && Y > 30 && Y < H - 30) return;
+  const cxm = W / 2, cym = H / 2, a = Math.atan2(Y - cym, X - cxm), ex = clamp(cxm + Math.cos(a) * W, SAFE.l + 70, W - SAFE.r - 175), ey = clamp(cym + Math.sin(a) * H, SAFE.t + 120, H - SAFE.b - 50);
+  cx.save(); cx.translate(ex, ey); cx.rotate(a); cx.fillStyle = 'rgba(0,0,0,.4)'; cx.beginPath(); cx.moveTo(17, 1); cx.lineTo(-7, -11); cx.lineTo(-7, 13); cx.closePath(); cx.fill();
+  cx.fillStyle = '#ffd166'; cx.beginPath(); cx.moveTo(16, 0); cx.lineTo(-8, -12); cx.lineTo(-3, 0); cx.lineTo(-8, 12); cx.closePath(); cx.fill(); cx.restore();
+}
+function qMapMarks(mark, full, s) {
+  const Q = qR();
+  for (const o of Q.offers) if (seen(o.g.x, o.g.y)) mark(o.g.x, o.g.y, '#ffd166', 2.6 * s, full ? o.g.name + ' needs help' : '');
+  if (Q.act) { const P = qWhere(Q.act); if (P && P.x > 0) mark(P.x, P.y, '#ffd166', 4.2 * s, full ? 'Job: ' + qTitle(Q.act) : '', 'dia'); }
+}
+function qJournal() {
+  const Q = qR(), m = Q.act; let h = '';
+  h += '<div class="grp">Current job</div>';
+  if (m) h += '<div class="item"><b style="color:#ffd166">' + qTitle(m) + '</b><small>' + qObj(m) + '. Asked by ' + m.g.name + '.</small><div class="acts" style="margin-top:8px"><button data-qdrop="1">Set this job aside<small>' + m.g.name + ' will ask again later</small></button></div></div>';
+  else h += '<div class="empty">No job right now. Villagers who need help have a gold mark above their head, and on your map.</div>';
+  if (Q.offers.length) h += '<div class="grp">People who asked for help</div>' + Q.offers.map(o => '<div class="item"><b>' + o.g.name + '</b><small>' + qTitle(o) + '</small></div>').join('');
+  h += '<div class="srow"><span>Jobs done: ' + Q.done + '</span></div>';
+  h += '<div class="grp">Clues: ' + Q.clues.length + ' of ' + Object.keys(QCLUES).length + '</div><div class="note2">Someone inside the capital helped the Ash Band. Every clue brings you closer to who.</div>';
+  if (!Q.clues.length) h += '<div class="empty">No clues yet. Survivors at Harrow\'s Ford may know something.</div>';
+  for (const k of Q.clues) { const c = QCLUES[k]; h += '<div class="item">' + iconHtml(c.i, 40) + '<b>' + c.n + '</b><small>' + c.t + '</small></div>'; }
+  return h;
+}
+function qDrop() { const Q = qR(), m = Q.act; if (!m) return; m.step = 0; m.gt = 0; m.w = 0; m.amb = 0; if (m.g.ox !== undefined) { m.g.x = m.g.ox; m.g.y = m.g.oy; } Q.act = null; G.qf = null; Q.offers.push(m); G.qNear[m.id] = 1; saveRun(); }
+function qStart() {
+  const Q = qR(); G.qSp = {}; G.qNear = {}; G.qf = null; G.qFillT = 0;
+  for (const o of Q.offers) if (Math.hypot(o.g.x - G.hero.x, o.g.y - G.hero.y) < 150) G.qNear[o.id] = 1;
+  const m = Q.act; if (m) { if (m.steps[m.step] === 'guard') { m.gt = 0; m.w = 0; } qStepIn(m); }
+}
+
 // ---------- party, growth and the bag ----------
 const ALLYINFO = new Proxy({}, { get: (o, n) => n === HN() ? { role: HERO().title.replace('The ', ''), spec: HERO().style + ' Grows by fighting.' } : { role: (G.run.allies[n] || {}).role || 'Ally', spec: (G.run.allies[n] || {}).spec || '' } });
 const ATYPE = new Proxy({}, { get: (o, n) => (G.run.allies[n] || {}).type || 'sword' });
@@ -1484,7 +1857,8 @@ function renderBag() {
     h += '</div>';
     if (!isRen) h += '<div class="note2">' + n + ' also grows by fighting: every raider they defeat gives them experience.</div>';
     h += '</div>';
-  } else {
+  } else if (BG.tab === 'journal') h += qJournal();
+  else {
     h += '<div class="srow big"><span>' + R.gold + ' gold</span><span>' + R.bag.length + ' / 24 items</span></div>';
     h += '<div class="item potion' + (BG.item === 'pot' ? ' open' : '') + '" data-it="pot"><b>Healing potion × ' + R.potions + '</b><small>Heals almost half of someone\'s health.</small></div>';
     if (BG.item === 'pot') h += '<div class="opts">' + partyNames().map(n => { const u = memberUnit(n); return '<button class="opt" data-pot="' + n + '"' + (!u || u.down || !R.potions || u.hp >= u.max ? ' disabled' : '') + '><b>' + (n === 'Ren' ? 'Drink' : 'Give to ' + n) + '</b><small>' + (u ? Math.ceil(u.hp) + ' / ' + u.max + ' health' : '') + '</small></button>'; }).join('') + '</div>';
@@ -1498,7 +1872,7 @@ function renderBag() {
   body.querySelectorAll('canvas[data-sp]').forEach(c => portraitTo(c, c.dataset.sp));
 }
 $('bagBody').addEventListener('click', e => {
-  const b = e.target.closest('[data-ap],[data-ord],[data-rt],[data-m],[data-slot],[data-eq],[data-off],[data-pot],[data-train],[data-it],[data-give],[data-sell]'); if (!b || b.disabled || !BG) return;
+  const b = e.target.closest('[data-ap],[data-ord],[data-rt],[data-m],[data-slot],[data-eq],[data-off],[data-pot],[data-train],[data-it],[data-give],[data-sell],[data-qdrop]'); if (!b || b.disabled || !BG) return;
   const R = G.run, d = b.dataset;
   if (d.ap) { if (BG.sel === HN()) R.autoPot = R.autoPot === false; else { const A = R.allies[BG.sel]; A.autoPot = A.autoPot === false; } saveRun(); }
   else if (d.ord) { R.allies[BG.sel].order = d.ord; saveRun(); }
@@ -1511,6 +1885,7 @@ $('bagBody').addEventListener('click', e => {
   else if (d.train) { const A = R.allies[d.train], c = trainCost(A.lvl); if (R.gold >= c) { R.gold -= c; SFX.coin(); allyXp(d.train, Math.ceil(axpNeed(A.lvl) / 2)); saveRun(); } }
   else if (d.give !== undefined) { equip(d.to, R.bag[+d.give]); BG.item = null; }
   else if (d.sell !== undefined) { const it = R.bag[+d.sell]; R.bag.splice(+d.sell, 1); R.gold += sellPrice(it); SFX.coin(); BG.item = null; saveRun(); }
+  else if (d.qdrop) qDrop();
   else if (d.it !== undefined) { const v = d.it === 'pot' ? 'pot' : +d.it; BG.item = BG.item === v ? null : v; }
   renderBag();
 });
@@ -1629,6 +2004,7 @@ function drawMapAt(X, Y, S, full) {
   if (SHRINE && seen(SHRINE.x, SHRINE.y)) mark(SHRINE.x, SHRINE.y, '#9fe8ff', 3.5 * s, 'Shrine');
   if (BURNED && seen(BURNED.x, BURNED.y)) mark(BURNED.x, BURNED.y, '#3a2a20', 4 * s, 'Harrow\'s Ford');
   RUINS.forEach(r => { if (seen(r.x, r.y)) mark(r.x, r.y, '#b8b0a0', 3 * s, 'Ruins', 'sq'); });
+  qMapMarks(mark, full, s);
   for (const c of G.chests) if (!c.open && seen(c.x, c.y) && Math.hypot(c.x - h.x, c.y - h.y) < 500) mark(c.x, c.y, '#ffd166', 2 * s, full ? 'Chest' : '', 'sq');
   G.camps.forEach(c => { if (c.found) mark(c.x, c.y, c.burnt ? '#666' : '#ff5a3a', (c.burnt ? 3 : 4.5) * s, c.burnt ? 'Burned camp' : 'Raider camp'); });
   cx.fillStyle = '#000'; circ(cx, X + h.x * k, Y + h.y * k, 4.5 * s); cx.fillStyle = '#fff'; circ(cx, X + h.x * k, Y + h.y * k, 3.3 * s);
