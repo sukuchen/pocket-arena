@@ -51,6 +51,40 @@
   #dChoices button small { display: block; font-weight: 500; font-size: 12px; opacity: .75; margin-top: 2px; }
   #dChoices button.fight { border-color: rgba(230,80,60,.7); }
   #dChoices button:disabled { opacity: .4; }
+  #bag { position: fixed; inset: 0; display: none; z-index: 18; background: radial-gradient(120% 90% at 50% 0%, #3d3220 0%, #1d1810 55%, #0d0b07 100%); }
+  #bag.on { display: block; }
+  .bpanel { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: min(640px, 100%); display: flex; flex-direction: column; padding: calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 12px; }
+  .bhead { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .btitle { font-family: Georgia, serif; font-size: 22px; font-weight: 700; color: #ffd98a; margin-right: 6px; }
+  @media (max-width: 480px) { .btitle { display: none; } }
+  .btabs { display: flex; gap: 6px; flex: 1; }
+  .btabs button, #bagX { padding: 9px 14px; font-size: 15px; background: rgba(255,255,255,.1); border: 2px solid transparent; }
+  .btabs button.sel { border-color: #ffd166; background: rgba(255,209,102,.18); }
+  #bagBody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  .chip { padding: 6px 2px; background: rgba(255,255,255,.07); border: 2px solid transparent; font-weight: 600; }
+  .chip.sel { border-color: #ffd166; background: rgba(255,209,102,.14); }
+  .chip canvas { width: 48px; height: 48px; display: block; margin: 0 auto 2px; border-radius: 10px; background: radial-gradient(#5a4a30, #241c12); }
+  .chip b { display: block; font-size: 13px; } .chip small { display: block; font-size: 11px; opacity: .7; font-weight: 500; }
+  .mcard { background: rgba(255,255,255,.05); border-radius: 14px; padding: 12px; }
+  .mtop { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .mtop canvas { width: 80px; height: 80px; border-radius: 12px; background: radial-gradient(#5a4a30, #241c12); flex: none; }
+  .mname { font-family: Georgia, serif; font-size: 22px; font-weight: 700; color: #ffd98a; }
+  .mrole { font-size: 13px; opacity: .8; } .mspec { font-size: 12.5px; opacity: .65; margin-top: 3px; line-height: 1.35; }
+  .srow { display: flex; justify-content: space-between; font-size: 13px; margin: 8px 0 4px; opacity: .9; } .srow.big { font-size: 16px; font-weight: 700; color: #ffd166; margin-bottom: 10px; }
+  .bbar { height: 8px; border-radius: 4px; background: rgba(0,0,0,.45); overflow: hidden; } .bbar i { display: block; height: 100%; border-radius: 4px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0 4px; text-align: center; }
+  .stats div { background: rgba(0,0,0,.25); border-radius: 10px; padding: 8px 2px; } .stats b { display: block; font-size: 18px; } .stats span { font-size: 11.5px; opacity: .7; }
+  #bag .grp { font-size: 11.5px; letter-spacing: 1.5px; text-transform: uppercase; color: #ffd166; margin: 14px 0 6px; }
+  .slot, .item { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 6px; background: rgba(0,0,0,.25); border: 2px solid transparent; border-radius: 12px; font-weight: 500; font-size: 14px; color: #fff; cursor: pointer; }
+  .item { flex-direction: column; align-items: flex-start; gap: 2px; border-color: rgba(255,255,255,.12); }
+  .slot.open, .item.open { border-color: #ffd166; } .slot span { opacity: .7; } .slot b, .item b { font-weight: 700; } .slot i { font-style: normal; font-size: 12px; color: #ffd166; } .item small { font-size: 12px; opacity: .7; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 10px; }
+  .opt, .acts button { text-align: left; padding: 9px 10px; font-size: 13.5px; background: rgba(255,255,255,.1); border: 2px solid rgba(214,170,90,.35); }
+  .opt small, .acts button small { display: block; font-weight: 500; font-size: 11.5px; opacity: .8; margin-top: 2px; }
+  .opt.ghost { border-color: rgba(255,255,255,.15); } .opt:disabled, .acts button:disabled { opacity: .4; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .empty, .note2 { font-size: 13px; opacity: .6; padding: 8px 2px; line-height: 1.4; }
   @media (max-height: 500px) { #dPort { width: 60px; height: 60px; } #dText { font-size: 14.5px; min-height: 0; } #dChoices { grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; } #dChoices button { padding: 7px 9px; font-size: 14px; } #dChoices button small { font-size: 11px; } .dbox { padding: 9px; } }
 </style>
 </head>
@@ -67,7 +101,7 @@
     <p class="how">Drag on the left side of the screen to move. Tap or hold Attack for a three hit combo; the third hit knocks raiders back.</p>
     <p class="how">A red shape on the ground means a raider is about to strike there. Tap Dodge to roll out of it. Whirl hits everyone around you, Rush charges through a line of raiders, and Cry calls your allies and stuns raiders nearby.</p>
     <p class="how">Many raiders will talk before they fight. You can fight, pay them off, try to convince them or scare them away. Words that fail make them angry.</p>
-    <p class="how">Raiders and hidden chests drop gold, potions and gear. Better gear is put on straight away. Burn the four raider camps to free the Marches.</p>
+    <p class="how">Raiders and hidden chests drop gold, potions and gear. Tap Bag, or tap Ren or an ally in the field, to see your party, equip gear on anyone, give potions and train your allies. Burn the four raider camps to free the Marches.</p>
   </div>
   <div class="card"><div class="note">Test build of chapter 1: fighting, loot, levels and the first conversations. Villager missions, recruiting, the camp and the full story come in the next steps. Fallen allies get back up after a while for now.</div></div>
   <div class="card" style="display:flex;gap:8px">
@@ -78,6 +112,8 @@
 </div>
 
 <div id="dlg"><div class="dbox"><canvas id="dPort" width="168" height="168"></canvas><div class="dmain"><div id="dName"></div><div id="dText"></div><div id="dChoices"></div><div id="dHint">tap to continue</div></div></div></div>
+
+<div id="bag"><div class="bpanel"><div class="bhead"><div class="btitle">Party and bag</div><div class="btabs"><button data-t="party">Party</button><button data-t="items">Bag</button></div><button id="bagX">Back to the fight</button></div><div id="bagBody"></div></div></div>
 
 <div class="screen dim" id="pause">
   <h2>Paused</h2>
@@ -289,8 +325,8 @@ function drawChest(c) {
 
 // ---------- hero numbers ----------
 const xpNeed = l => 20 + l * 18;
-function stats() {
-  const R = G.run, gw = R.gear.weapon, ga = R.gear.armour, gc = R.gear.charm;
+function stats(gear) {
+  const R = G.run, gg = gear || R.gear, gw = gg.weapon, ga = gg.armour, gc = gg.charm;
   return { dmg: 5 + (R.lvl - 1) * .8 + (gw ? gw.v : 0), hp: 100 + (R.lvl - 1) * 12 + (ga ? ga.v : 0), crit: 5 + (gc ? gc.v : 0) };
 }
 
@@ -300,10 +336,11 @@ const keys = {}, inp = { id: -1, on: 0, sx: 0, sy: 0, x: 0, y: 0 };
 function mkUnit(t, x, y, side, extra) {
   const T = UT[t]; return Object.assign({ t, T, x, y, side, hp: T.hp, max: T.hp, cd: rnd(.4, 1.2), face: 1, aim: 0, mv: 0, atk: 0, dead: 0, hit: 0, vx: 0, vy: 0, stun: 0 }, extra || {});
 }
-function newRun() { return { hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, t: 0 }; }
+function newRun() { return { hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, bag: [], allies: { Tomas: { lvl: 1, xp: 0, gear: {} }, Lin: { lvl: 1, xp: 0, gear: {} }, Edda: { lvl: 1, xp: 0, gear: {} } }, t: 0 }; }
 function start(fresh) {
   if (fresh || !SV.run) SV.run = newRun();
   const R = SV.run;
+  R.bag = R.bag || []; R.allies = R.allies || newRun().allies;
   G = { t: 0, run: R, units: [], shots: [], fx: [], texts: [], loot: [], over: 0, paused: 0, stop: 0, saveT: 0, msg: null, msgT: 0, kills: 0, cd: { whirl: 0, rush: 0, cry: 0, roll: 0, pot: 0 }, cryT: 0, atkHeld: 0, atkQ: 0 };
   G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 140, max: 140, v: (i * 2 + 1) % 5, burnt: R.camps[i], spawn: 8 }));
   G.chests = CHESTS.map((c, i) => ({ x: c.x, y: c.y, open: R.chests[i] }));
@@ -312,6 +349,7 @@ function start(fresh) {
   G.hero.max = st.hp; G.hero.hp = clamp(R.hero.hp, 30, st.hp);
   G.units.push(G.hero);
   [['sword', 'Tomas', -34, 26], ['archer', 'Lin', 30, 30], ['mage', 'Edda', 0, 52]].forEach(([t, n, ox, oy], i) => G.units.push(mkUnit(t, G.hero.x + ox, G.hero.y + oy, 0, { name: n, slot: i, down: 0 })));
+  for (const n of ['Tomas', 'Lin', 'Edda']) { refreshMember(n); const u = memberUnit(n); u.hp = u.max; }
   G.met = R.met || (R.met = {}); G.grpPos = {};
   G.camps.forEach((c, i) => { if (!c.burnt) guards(c, i); });
   const patrols = [[1050, 2550], [2100, 2420], [750, 1800], [1700, 1050], [2000, 1650], [2850, 1700], [1300, 700], [2900, 2000]];
@@ -351,11 +389,12 @@ function rollGear(bonus) {
 function pickUp(l) {
   const R = G.run;
   if (l.k === 'gold') { R.gold += l.v; SFX.coin(); pop(G.hero.x, G.hero.y - 52, '+' + l.v + ' gold', '#ffd166'); }
-  if (l.k === 'potion') { if (R.potions < 5) { R.potions++; SFX.potion(); pop(G.hero.x, G.hero.y - 52, 'Potion', '#ff8fb0'); } else { G.hero.hp = Math.min(G.hero.max, G.hero.hp + 25); SFX.potion(); } }
+  if (l.k === 'potion') { if (R.potions < 9) { R.potions++; SFX.potion(); pop(G.hero.x, G.hero.y - 52, 'Potion', '#ff8fb0'); } else { G.hero.hp = Math.min(G.hero.max, G.hero.hp + 25); SFX.potion(); } }
   if (l.k === 'gear') {
     const g = l.v, cur = R.gear[g.slot];
-    if (!cur || g.v > cur.v) { R.gear[g.slot] = g; const st = stats(), was = G.hero.max; G.hero.max = st.hp; G.hero.hp += G.hero.max - was; SFX.gear(); say('Found ' + g.name + ' (+' + g.v + ' ' + SLOTN[g.slot] + '). Equipped.'); }
-    else { const p = 5 + g.tier * 8; R.gold += p; SFX.coin(); say('Found ' + g.name + '. Not better than yours, sold for ' + p + ' gold.'); }
+    if (!cur) { R.gear[g.slot] = g; const st = stats(), was = G.hero.max; G.hero.max = st.hp; G.hero.hp += G.hero.max - was; SFX.gear(); say('Found ' + g.name + ' (+' + g.v + ' ' + SLOTN[g.slot] + '). Ren put it on.'); }
+    else if (R.bag.length < 24) { R.bag.push(g); R.newItems = 1; SFX.gear(); say('Found ' + g.name + '. It is in your bag.'); }
+    else { const p = sellPrice(g); R.gold += p; SFX.coin(); say('Bag full. ' + g.name + ' sold for ' + p + ' gold.'); }
     saveRun();
   }
 }
@@ -380,7 +419,7 @@ function nearestFoe(u, rad) {
 }
 function nearestCamp(u, rad) { let best = null, bd = rad; for (const c of G.camps) { if (c.burnt) continue; const d = Math.hypot(c.x - u.x, c.y - u.y); if (d < bd) { bd = d; best = c; } } return best; }
 // damage to a raider from Ren or an ally. ang = direction of the blow, for shields and knockback
-function hurtFoe(o, d, ang, kb, fromHero) {
+function hurtFoe(o, d, ang, kb, fromHero, by) {
   if (o.dead) return;
   if (o.grp && !G.met[o.grp]) startFight(o.grp, 0);
   if (o.T.guard && !o.stun && ang !== undefined && Math.abs(angDiff(ang + Math.PI, o.aim)) < .9 && !kb) { d = Math.ceil(d * .3); pop(o.x, o.y - 44, 'Blocked', '#cfd7e2'); SFX.block(); }
@@ -391,7 +430,7 @@ function hurtFoe(o, d, ang, kb, fromHero) {
   if (crit) SFX.crit(); else SFX.hit();
   if (ang !== undefined) { const p = (kb || 70) / (o.T.slam ? 4 : 1); o.vx += Math.cos(ang) * p; o.vy += Math.sin(ang) * p; }
   if (kb > 150 && o.wind > 0 && !o.T.slam) o.wind = 0; // a heavy hit interrupts their swing
-  if (o.hp <= 0) { o.dead = 1; o.deadT = 1.4; G.kills++; gainXp(o.T.xp); dropsFor(o); if (o.grp && o.grp[0] === 'p' && !groupOf(o.grp).length) meet(o.grp, 3); }
+  if (o.hp <= 0) { o.dead = 1; o.deadT = 1.4; G.kills++; gainXp(o.T.xp); dropsFor(o); if (by && by.name && !by.hero) allyXp(by.name, o.T.xp); if (o.grp && o.grp[0] === 'p' && !groupOf(o.grp).length) meet(o.grp, 3); }
 }
 function hurtPlayer(o, d) {
   if (o.dead || o.down) return;
@@ -588,8 +627,8 @@ function updateShots(dt) {
     const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), st = s.spd * dt;
     if (d <= st) { s.life = 0;
       if (s.camp) hitCamp(s.camp, s.dmg);
-      else if (s.splash) { for (const o of G.units) if (o.side === 1 && !o.dead && Math.hypot(o.x - s.tx, o.y - 12 - s.ty) < s.splash) hurtFoe(o, s.dmg, Math.atan2(o.y - s.y, o.x - s.x), 60); G.fx.push({ k: 'ring', x: s.tx, y: s.ty + 12, t: .3, m: .3, s: s.splash, c: '#9fe8ff' }); }
-      else if (s.tgt && !s.tgt.dead) hurtFoe(s.tgt, s.dmg, Math.atan2(dy, dx), 40);
+      else if (s.splash) { for (const o of G.units) if (o.side === 1 && !o.dead && Math.hypot(o.x - s.tx, o.y - 12 - s.ty) < s.splash) hurtFoe(o, s.dmg, Math.atan2(o.y - s.y, o.x - s.x), 60, 0, s.by); G.fx.push({ k: 'ring', x: s.tx, y: s.ty + 12, t: .3, m: .3, s: s.splash, c: '#9fe8ff' }); }
+      else if (s.tgt && !s.tgt.dead) hurtFoe(s.tgt, s.dmg, Math.atan2(dy, dx), 40, 0, s.by);
     } else { s.x += dx / d * st; s.y += dy / d * st; s.a = Math.atan2(dy, dx); }
   }
   G.shots = G.shots.filter(s => s.life > 0);
@@ -612,9 +651,9 @@ function allyAI(u, dt, h) {
   if (d > 14) moveUnit(u, tx - u.x, ty - u.y, dt * (d > 200 ? 1.4 : 1)); else u.mv = 0;
 }
 function allyHit(u, tgt) {
-  const T = u.T, camp = !tgt.T; u.cd = T.cd; u.atk = .25; u.face = tgt.x >= u.x ? 1 : -1;
-  if (T.shot) { G.shots.push({ x: u.x, y: u.y - 18, tx: tgt.x, ty: tgt.y - 12, tgt: camp ? null : tgt, camp: camp ? tgt : null, side: 0, dmg: T.dmg, spd: T.splash ? 330 : 520, mage: !!T.splash, splash: camp ? 0 : T.splash || 0, life: 1.4 }); SFX.arrow(); }
-  else if (camp) hitCamp(tgt, T.dmg); else hurtFoe(tgt, T.dmg, Math.atan2(tgt.y - u.y, tgt.x - u.x), 50);
+  const T = u.T, camp = !tgt.T, dm = (u.dmg || T.dmg) * (Math.random() * 100 < (u.crit || 5) ? 2 : 1); u.cd = T.cd; u.atk = .25; u.face = tgt.x >= u.x ? 1 : -1;
+  if (T.shot) { G.shots.push({ by: u, x: u.x, y: u.y - 18, tx: tgt.x, ty: tgt.y - 12, tgt: camp ? null : tgt, camp: camp ? tgt : null, side: 0, dmg: dm, spd: T.splash ? 330 : 520, mage: !!T.splash, splash: camp ? 0 : T.splash || 0, life: 1.4 }); SFX.arrow(); }
+  else if (camp) hitCamp(tgt, dm); else hurtFoe(tgt, dm, Math.atan2(tgt.y - u.y, tgt.x - u.x), 50, 0, u);
 }
 function foeAI(u, dt, h) {
   const T = u.T;
@@ -752,7 +791,9 @@ function drawHUD() {
   for (const c of G.camps) { cx.fillStyle = c.burnt ? '#666' : '#ff5a3a'; circ(cx, MX + c.x * k, MY + c.y * k, c.burnt ? 3 : 4.5); }
   cx.fillStyle = '#ffe08a'; circ(cx, MX + START.x * k, MY + START.y * k, 3);
   cx.fillStyle = '#fff'; circ(cx, MX + h.x * k, MY + h.y * k, 3.5);
-  BTN.p = { x: MX, y: MY + mm + 8, w: mm, h: 30 };
+  BTN.p = { x: MX, y: MY + mm + 8, w: mm, h: 30 }; BTN.b = { x: MX, y: MY + mm + 44, w: mm, h: 30 };
+  cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, BTN.b.x, BTN.b.y, BTN.b.w, BTN.b.h, 10); cx.fillStyle = '#ffe9b0'; cx.textAlign = 'center'; cx.font = '700 13px -apple-system, sans-serif'; cx.fillText('Bag', BTN.b.x + BTN.b.w / 2, BTN.b.y + 20);
+  if (R.newItems) { cx.fillStyle = '#ff5a3a'; circ(cx, BTN.b.x + BTN.b.w - 6, BTN.b.y + 6, 6); }
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, BTN.p.x, BTN.p.y, BTN.p.w, BTN.p.h, 10); cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.font = '700 13px -apple-system, sans-serif'; cx.fillText('Pause', BTN.p.x + BTN.p.w / 2, BTN.p.y + 20);
   // action buttons: big attack in the corner, dodge and three skills around it
   const r = Math.round(clamp(Math.min(W, H) * .1, 34, 50)), ax = W - SAFE.r - 22 - r, ay = H - SAFE.b - 22 - r, s = r * .62, d = r + s + 14;
@@ -767,8 +808,9 @@ function drawHUD() {
   actBtn(BTN.whirl, 'Whirl', G.cd.whirl / 7, '#8a3fb8');
   actBtn(BTN.rush, 'Rush', G.cd.rush / 6, '#2f8a5a');
   actBtn(BTN.cry, 'Cry', G.cd.cry / 18, '#b8862b');
-  actBtn(BTN.pot, R.potions + '', R.potions ? 0 : 1, '#c2405a');
-  cx.font = '700 9px -apple-system, sans-serif'; cx.fillStyle = '#ffd0da'; cx.fillText('potion', BTN.pot.x, BTN.pot.y + 34);
+  actBtn(BTN.pot, 'Heal', R.potions ? G.cd.pot : 1, '#c2405a');
+  cx.fillStyle = '#fff'; circ(cx, BTN.pot.x + 16, BTN.pot.y - 16, 9); cx.fillStyle = '#c2405a'; cx.font = '800 11px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillText(R.potions, BTN.pot.x + 16, BTN.pot.y - 12);
+  cx.font = '700 9.5px -apple-system, sans-serif'; cx.fillStyle = '#ffd0da'; cx.fillText(R.potions === 1 ? '1 potion' : R.potions + ' potions', BTN.pot.x, BTN.pot.y + 35);
   if (inp.on) { cx.globalAlpha = .3; cx.fillStyle = '#fff'; circ(cx, inp.sx, inp.sy, 50); cx.globalAlpha = .7; circ(cx, inp.sx + inp.x * 50, inp.sy + inp.y * 50, 22); cx.globalAlpha = 1; }
   else if (G.t < 8) { cx.globalAlpha = .25 * clamp(8 - G.t, 0, 1); cx.strokeStyle = '#fff'; cx.lineWidth = 2; cx.beginPath(); cx.arc(SAFE.l + 90, H - SAFE.b - 100, 50, 0, TAU); cx.stroke(); cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#fff'; cx.fillText('drag here to move', SAFE.l + 90, H - SAFE.b - 96); cx.globalAlpha = 1; }
   if (G.msgT > 0 && G.msg) {
@@ -881,6 +923,134 @@ function checkEncounters() {
   }
 }
 
+// ---------- party, growth and the bag ----------
+const ALLYINFO = { Ren: { role: 'Exiled captain', spec: 'Fights with combos, dodges and skills. Grows by fighting.' }, Tomas: { role: 'Swordsman', spec: 'Holds the line in close fights.' }, Lin: { role: 'Archer', spec: 'Shoots from long range.' }, Edda: { role: 'Mage', spec: 'Blasts whole groups of raiders.' } };
+const PARTY = ['Ren', 'Tomas', 'Lin', 'Edda'], ATYPE = { Tomas: 'sword', Lin: 'archer', Edda: 'mage' };
+const axpNeed = l => 15 + l * 12, trainCost = l => 15 + l * 10;
+const STATKEY = { weapon: 'dmg', armour: 'hp', charm: 'crit' }, STATN = { dmg: 'attack', hp: 'health', crit: '% critical' };
+function memberGear(name) { return name === 'Ren' ? G.run.gear : G.run.allies[name].gear; }
+function memberUnit(name) { return name === 'Ren' ? G.hero : G.units.find(u => u.name === name && u.side === 0); }
+function memberStats(name, gear) {
+  if (name === 'Ren') return stats(gear);
+  const T = UT[ATYPE[name]], A = G.run.allies[name], g = gear || A.gear, l = A.lvl - 1;
+  return { dmg: T.dmg * (1 + .12 * l) + (g.weapon ? g.weapon.v * .5 : 0), hp: Math.round(T.hp * (1 + .15 * l) + (g.armour ? g.armour.v * .6 : 0)), crit: 5 + (g.charm ? g.charm.v : 0) };
+}
+function refreshMember(name) {
+  const u = memberUnit(name); if (!u) return; const s = memberStats(name), was = u.max;
+  u.max = s.hp; u.dmg = s.dmg; u.crit = s.crit;
+  if (!u.down) u.hp = clamp(u.hp + Math.max(0, u.max - was), 1, u.max);
+}
+function allyXp(name, n) {
+  const A = G.run.allies[name]; if (!A) return; A.xp += n;
+  while (A.xp >= axpNeed(A.lvl)) {
+    A.xp -= axpNeed(A.lvl); A.lvl++; refreshMember(name);
+    const u = memberUnit(name); if (u && !u.down) { u.hp = u.max; pop(u.x, u.y - 50, 'Level up!', '#ffd166', 1); G.fx.push({ k: 'ring', x: u.x, y: u.y, t: .6, m: .6, s: 50, c: '#ffd166' }); }
+    say(name + ' reached level ' + A.lvl + '.', 2.5); SFX.gear();
+  }
+}
+function portraitTo(c, sp) {
+  const g = c.getContext('2d'), A = A2[sp], n = c.width; g.clearRect(0, 0, n, n);
+  if (!A || !A.ok) return;
+  const [x, y, w, , fx] = A.fr[0], cw = Math.min(w, 160), sx0 = clamp(x + fx - cw / 2, x, x + w - cw);
+  g.drawImage(A.img, sx0, y, cw, cw, n * .03, n * .05, n * .94, n * .94);
+}
+const spOf = name => name === 'Ren' ? 'hero' : UT[ATYPE[name]].sp;
+const TIERC = ['#cfd7e2', '#6fd36f', '#5fa8ff', '#c07aff', '#ffb13b'];
+const fmt = v => Math.round(v * 10) / 10;
+function deltaText(name, item) {
+  const g = Object.assign({}, memberGear(name)); g[item.slot] = item;
+  const k = STATKEY[item.slot], d = memberStats(name, g)[k] - memberStats(name)[k];
+  return d > 0 ? '+' + fmt(d) + ' ' + STATN[k] : d < 0 ? fmt(-d) + ' less ' + STATN[k] : 'no change';
+}
+function equip(name, item) {
+  const R = G.run, gear = memberGear(name), i = R.bag.indexOf(item);
+  if (i >= 0) R.bag.splice(i, 1);
+  if (gear[item.slot]) R.bag.push(gear[item.slot]);
+  gear[item.slot] = item; refreshMember(name); SFX.gear(); saveRun();
+}
+function unequip(name, slot) {
+  const R = G.run, gear = memberGear(name); if (!gear[slot]) return;
+  if (R.bag.length >= 24) { say('Your bag is full.'); return; }
+  R.bag.push(gear[slot]); gear[slot] = null; refreshMember(name); saveRun();
+}
+function givePotion(name) {
+  const R = G.run, u = memberUnit(name); if (!u || u.down || R.potions <= 0 || u.hp >= u.max) return;
+  R.potions--; u.hp = Math.min(u.max, u.hp + u.max * .45); SFX.potion(); G.fx.push({ k: 'ring', x: u.x, y: u.y, t: .5, m: .5, s: 40, c: '#ff8fb0' }); saveRun();
+}
+const sellPrice = it => 5 + it.tier * 8;
+
+let BG = null; // drawer state: tab, selected member, open item or slot
+function openBag(tab, name) {
+  if (!G || G.over || G.dlg) return;
+  G.paused = 1; G.atkHeld = 0; inp.id = -1; inp.on = 0; inp.x = inp.y = 0;
+  BG = { tab: tab || 'party', sel: name || 'Ren', item: null, slot: null }; G.run.newItems = 0;
+  renderBag(); $('bag').classList.add('on');
+}
+function closeBag() { BG = null; $('bag').classList.remove('on'); if (G) { G.paused = 0; saveRun(); } }
+function bar(f, col) { return '<div class="bbar"><i style="width:' + Math.round(clamp(f, 0, 1) * 100) + '%;background:' + col + '"></i></div>'; }
+function renderBag() {
+  const R = G.run, body = $('bagBody');
+  document.querySelectorAll('.btabs button').forEach(b => b.classList.toggle('sel', b.dataset.t === BG.tab));
+  let h = '';
+  if (BG.tab === 'party') {
+    h += '<div class="chips">' + PARTY.map(n => { const u = memberUnit(n), l = n === 'Ren' ? R.lvl : R.allies[n].lvl; return '<button class="chip' + (BG.sel === n ? ' sel' : '') + '" data-m="' + n + '"><canvas width="96" height="96" data-sp="' + spOf(n) + '"></canvas><b>' + n + '</b><small>' + (u && u.down ? 'fallen' : 'Level ' + l) + '</small></button>'; }).join('') + '</div>';
+    const n = BG.sel, u = memberUnit(n), s = memberStats(n), gear = memberGear(n), isRen = n === 'Ren', A = isRen ? null : R.allies[n];
+    const lvl = isRen ? R.lvl : A.lvl, xp = isRen ? R.xp : A.xp, need = isRen ? xpNeed(R.lvl) : axpNeed(A.lvl);
+    h += '<div class="mcard"><div class="mtop"><canvas width="160" height="160" data-sp="' + spOf(n) + '"></canvas><div><div class="mname">' + n + '</div><div class="mrole">' + ALLYINFO[n].role + '</div><div class="mspec">' + ALLYINFO[n].spec + '</div></div></div>';
+    h += '<div class="srow"><span>Level ' + lvl + '</span><span>' + xp + ' / ' + need + ' experience</span></div>' + bar(xp / need, '#9f7aff');
+    h += '<div class="srow"><span>Health</span><span>' + (u ? Math.ceil(u.hp) : 0) + ' / ' + s.hp + (u && u.down ? ' · fallen' : '') + '</span></div>' + bar(u ? u.hp / u.max : 0, u && u.down ? '#777' : '#5fd35f');
+    h += '<div class="stats"><div><b>' + fmt(s.dmg) + '</b><span>Attack</span></div><div><b>' + s.hp + '</b><span>Health</span></div><div><b>' + s.crit + '%</b><span>Critical</span></div></div>';
+    h += '<div class="grp">Gear</div>';
+    for (const slot of ['weapon', 'armour', 'charm']) {
+      const it = gear[slot], open = BG.slot === slot;
+      h += '<button class="slot' + (open ? ' open' : '') + '" data-slot="' + slot + '"><span>' + slot[0].toUpperCase() + slot.slice(1) + '</span><b' + (it ? ' style="color:' + TIERC[it.tier] + '"' : '') + '>' + (it ? it.name + ' <i>+' + it.v + ' ' + SLOTN[slot] + '</i>' : 'empty, tap to equip') + '</b></button>';
+      if (open) {
+        const opts = R.bag.filter(b => b.slot === slot);
+        h += '<div class="opts">' + (opts.length ? opts.map(b => '<button class="opt" data-eq="' + R.bag.indexOf(b) + '"><b style="color:' + TIERC[b.tier] + '">' + b.name + '</b><small>' + deltaText(n, b) + '</small></button>').join('') : '<div class="empty">No ' + slot + ' in your bag yet.</div>') + (it ? '<button class="opt ghost" data-off="' + slot + '">Take off</button>' : '') + '</div>';
+      }
+    }
+    h += '<div class="grp">Actions</div><div class="acts">';
+    h += '<button data-pot="' + n + '"' + (!u || u.down || !R.potions || u.hp >= u.max ? ' disabled' : '') + '>' + (isRen ? 'Drink' : 'Give') + ' a potion<small>' + R.potions + ' left · heals almost half</small></button>';
+    if (!isRen) h += '<button data-train="' + n + '"' + (R.gold < trainCost(A.lvl) ? ' disabled' : '') + '>Train<small>' + trainCost(A.lvl) + ' gold · half a level</small></button>';
+    h += '</div>';
+    if (!isRen) h += '<div class="note2">' + n + ' also grows by fighting: every raider they defeat gives them experience.</div>';
+    h += '</div>';
+  } else {
+    h += '<div class="srow big"><span>' + R.gold + ' gold</span><span>' + R.bag.length + ' / 24 items</span></div>';
+    h += '<div class="item potion' + (BG.item === 'pot' ? ' open' : '') + '" data-it="pot"><b>Healing potion × ' + R.potions + '</b><small>Heals almost half of someone\'s health.</small></div>';
+    if (BG.item === 'pot') h += '<div class="opts">' + PARTY.map(n => { const u = memberUnit(n); return '<button class="opt" data-pot="' + n + '"' + (!u || u.down || !R.potions || u.hp >= u.max ? ' disabled' : '') + '><b>' + (n === 'Ren' ? 'Drink' : 'Give to ' + n) + '</b><small>' + (u ? Math.ceil(u.hp) + ' / ' + u.max + ' health' : '') + '</small></button>'; }).join('') + '</div>';
+    if (!R.bag.length) h += '<div class="empty">Gear you find goes here. Defeat raiders and open chests to find more.</div>';
+    R.bag.forEach((it, i) => {
+      h += '<div class="item' + (BG.item === i ? ' open' : '') + '" data-it="' + i + '" style="border-color:' + TIERC[it.tier] + '66"><b style="color:' + TIERC[it.tier] + '">' + it.name + '</b><small>' + it.slot[0].toUpperCase() + it.slot.slice(1) + ' · +' + it.v + ' ' + SLOTN[it.slot] + '</small></div>';
+      if (BG.item === i) h += '<div class="opts">' + PARTY.map(n => '<button class="opt" data-give="' + i + '" data-to="' + n + '"><b>' + (n === 'Ren' ? 'Equip on Ren' : 'Give to ' + n) + '</b><small>' + deltaText(n, it) + '</small></button>').join('') + '<button class="opt ghost" data-sell="' + i + '"><b>Sell</b><small>' + sellPrice(it) + ' gold</small></button></div>';
+    });
+  }
+  body.innerHTML = h;
+  body.querySelectorAll('canvas[data-sp]').forEach(c => portraitTo(c, c.dataset.sp));
+}
+$('bagBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-m],[data-slot],[data-eq],[data-off],[data-pot],[data-train],[data-it],[data-give],[data-sell]'); if (!b || b.disabled || !BG) return;
+  const R = G.run, d = b.dataset;
+  if (d.m) { BG.sel = d.m; BG.slot = null; }
+  else if (d.slot) BG.slot = BG.slot === d.slot ? null : d.slot;
+  else if (d.eq !== undefined) { equip(BG.sel, R.bag[+d.eq]); BG.slot = null; }
+  else if (d.off) { unequip(BG.sel, d.off); BG.slot = null; }
+  else if (d.pot) givePotion(d.pot);
+  else if (d.train) { const A = R.allies[d.train], c = trainCost(A.lvl); if (R.gold >= c) { R.gold -= c; SFX.coin(); allyXp(d.train, Math.ceil(axpNeed(A.lvl) / 2)); saveRun(); } }
+  else if (d.give !== undefined) { equip(d.to, R.bag[+d.give]); BG.item = null; }
+  else if (d.sell !== undefined) { const it = R.bag[+d.sell]; R.bag.splice(+d.sell, 1); R.gold += sellPrice(it); SFX.coin(); BG.item = null; saveRun(); }
+  else if (d.it !== undefined) { const v = d.it === 'pot' ? 'pot' : +d.it; BG.item = BG.item === v ? null : v; }
+  renderBag();
+});
+document.querySelectorAll('.btabs button').forEach(b => b.onclick = () => { BG.tab = b.dataset.t; BG.item = null; BG.slot = null; renderBag(); });
+$('bagX').onclick = closeBag;
+// tapping Ren or an ally in the world opens their card
+function unitAt(x, y) {
+  let best = null, bd = 1e9;
+  for (const u of G.units) { if (u.side !== 0 || u.dead) continue; const X = sx(u.x), Y = sy(u.y) - 20 * u.T.k * Z, d = Math.hypot(x - X, y - Y); if (d < 20 * u.T.k * Z && d < bd) { bd = d; best = u; } }
+  return best;
+}
+
 // ---------- end ----------
 function win() {
   if (G.over) return; saveRun(); G.over = 1; SFX.win();
@@ -918,26 +1088,30 @@ cv.addEventListener('pointerdown', e => {
   if (!G || G.over || G.paused || G.dlg) return;
   const x = e.clientX, y = e.clientY;
   if (inBox(BTN.p, x, y)) { pause(); return; }
+  if (inBox(BTN.b, x, y)) { openBag('party'); return; }
   if (inCirc(BTN.atk, x, y, 14)) { atkId = e.pointerId; G.atkHeld = 1; attack(); return; }
   if (inCirc(BTN.roll, x, y)) { roll(); return; }
   if (inCirc(BTN.whirl, x, y)) { whirlwind(); return; }
   if (inCirc(BTN.rush, x, y)) { rush(); return; }
   if (inCirc(BTN.cry, x, y)) { battleCry(); return; }
   if (inCirc(BTN.pot, x, y)) { drinkPotion(); return; }
-  if (x > W * .55) { atkId = e.pointerId; G.atkHeld = 1; attack(); return; } // a tap on the open right side also attacks
-  if (inp.id === -1) { inp.id = e.pointerId; inp.on = 1; inp.sx = x; inp.sy = y; inp.x = inp.y = 0; }
+  if (x > W * .55) { const hu = unitAt(x, y); if (hu) { openBag('party', hu.name); return; } atkId = e.pointerId; G.atkHeld = 1; attack(); return; } // a tap on the open right side also attacks
+  if (inp.id === -1) { inp.id = e.pointerId; inp.on = 1; inp.sx = x; inp.sy = y; inp.x = inp.y = 0; inp.t0 = performance.now(); inp.x0 = x; inp.y0 = y; inp.moved = 0; }
 });
 cv.addEventListener('pointermove', e => {
   if (e.pointerId !== inp.id) return;
+  if (Math.hypot(e.clientX - inp.x0, e.clientY - inp.y0) > 10) inp.moved = 1;
   let dx = e.clientX - inp.sx, dy = e.clientY - inp.sy; const d = Math.hypot(dx, dy), max = 50;
   if (d > max) { inp.sx += dx / d * (d - max); inp.sy += dy / d * (d - max); dx = dx / d * max; dy = dy / d * max; }
   const m = Math.min(1, d / max), n = Math.max(1, Math.hypot(dx, dy)); inp.x = d > 4 ? dx / n * m : 0; inp.y = d > 4 ? dy / n * m : 0;
 });
-const endPtr = e => { if (e.pointerId === inp.id) { inp.id = -1; inp.on = 0; inp.x = inp.y = 0; } if (e.pointerId === atkId) { atkId = -1; if (G) G.atkHeld = 0; } };
+const endPtr = e => { if (e.pointerId === inp.id) { if (e.type === 'pointerup' && !inp.moved && performance.now() - inp.t0 < 350 && G && !G.paused && !G.dlg) { const hu = unitAt(inp.x0, inp.y0); if (hu) setTimeout(() => openBag('party', hu.name), 0); } inp.id = -1; inp.on = 0; inp.x = inp.y = 0; } if (e.pointerId === atkId) { atkId = -1; if (G) G.atkHeld = 0; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 addEventListener('keydown', e => {
   keys[e.code] = 1; if (!G || e.repeat) return;
   if (G.dlg) { if (e.code === 'Space' || e.code === 'Enter') nextLine(); return; }
+  if (e.code === 'KeyB' || e.code === 'KeyI') { BG ? closeBag() : openBag('party'); return; }
+  if (BG) { if (e.code === 'Escape') closeBag(); return; }
   if (e.code === 'KeyJ' || e.code === 'Space') { G.atkHeld = 1; attack(); }
   if (e.code === 'KeyK' || e.code === 'ShiftLeft') roll();
   if (e.code === 'Digit1') whirlwind(); if (e.code === 'Digit2') rush(); if (e.code === 'Digit3') battleCry(); if (e.code === 'KeyQ') drinkPotion();
@@ -948,7 +1122,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G &
 
 // ---------- screens ----------
 function gearLine(slot) { const g = G.run.gear[slot]; return '<div class="gear"><span>' + slot[0].toUpperCase() + slot.slice(1) + '</span><b>' + (g ? g.name + ' <i>+' + g.v + ' ' + SLOTN[slot] + '</i>' : 'none yet') + '</b></div>'; }
-function pause() {
+function pause() { if (BG) closeBag();
   G.paused = 1; G.atkHeld = 0; saveRun(); inp.id = -1; inp.on = 0; inp.x = inp.y = 0;
   const R = G.run, st = stats();
   $('pauseInfo').textContent = left() + ' of 4 raider camps still stand.';
@@ -956,7 +1130,7 @@ function pause() {
   $('pause').classList.add('on');
 }
 function resume() { G.paused = 0; $('pause').classList.remove('on'); }
-function menu() { if (G && G.dlg) closeTalk(); if (G && !G.over) saveRun(); G = null; ['pause', 'over'].forEach(id => $(id).classList.remove('on')); refreshMenu(); $('menu').classList.add('on'); }
+function menu() { if (BG) closeBag(); if (G && G.dlg) closeTalk(); if (G && !G.over) saveRun(); G = null; ['pause', 'over'].forEach(id => $(id).classList.remove('on')); refreshMenu(); $('menu').classList.add('on'); }
 function refreshMenu() { $('voiceBtn').textContent = 'Voices: ' + (SV.voice ? 'on' : 'off'); $('playBtn').textContent = SV.run ? 'Continue' : 'Begin'; $('newBtn').style.display = SV.run ? '' : 'none'; $('sndBtn').textContent = 'Sound: ' + (SV.snd ? 'on' : 'off'); }
 $('playBtn').onclick = () => start(false);
 $('newBtn').onclick = () => start(true);

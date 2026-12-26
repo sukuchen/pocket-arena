@@ -1,6 +1,6 @@
 // The list of games on the console. Used by the launcher page and by sw.js (offline storage).
 // To add a game: put it in its own folder, add an entry here listing every file it needs, and bump CONSOLE_CACHE.
-self.CONSOLE_CACHE = 'pocket-console-v41';
+self.CONSOLE_CACHE = 'pocket-console-v42';
 self.GAMES = [
   { id: 'arena', cat: 'adventure', name: 'Pocket Arena', tag: 'Arena brawler', color: '#3fa7ff', files: ['index.html', 'game.js'],
     desc: 'Fight in teams of three with bot teammates. Five modes, nine fighters, six cups, a boss at the end of each.' },
@@ -11,7 +11,7 @@ self.GAMES = [
   { id: 'siege', cat: 'adventure', name: 'Pocket Siege', tag: 'Castle defence', color: '#2f7ae5', files: ['index.html', 's3d.js', 'art.js', 'art.bin', 'hero.webp', 'ally.webp', 'bow.webp', 'mage.webp', 'knight.webp', 'grunt.webp', 'runner.webp', 'shield.webp', 'brute.webp', 'shaman.webp', 'rarcher.webp', 'boss.webp', 'b_castle.webp', 'b_archer.webp', 'b_cannon.webp', 'b_barracks.webp', 'b_mine.webp', 'b_range.webp', 'b_hall.webp', 'b_guild.webp', 'b_frost.webp', 'b_shrine.webp', 'b_camp.webp', 'b_spikes.webp', 'b_rubble.webp', 'b_gun.webp'],
     desc: 'Hold your fort against a sea of red raiders. Collect gold, build towers and cannons, and lead your own army.' },
   { id: 'hero', cat: 'adventure', name: 'Banners of Aldmere', tag: 'Action RPG · test build', color: '#b8862b', files: ['index.html'],
-    desc: 'Chapter 1 test: fight with combos, dodges and skills, talk raiders down or scare them off, collect loot and burn the raider camps. Saves as you play.' },
+    desc: 'Chapter 1 test: fight with combos, dodges and skills, talk raiders down or scare them off, gear up your party and burn the raider camps. Saves as you play.' },
   { id: 'jewels', cat: 'quick', name: 'Jewel Burst', tag: 'Swap and burst', color: '#ec4899', files: ['index.html'],
     desc: 'Swap jewels to line up three or more. Longer lines and L shapes make bombs, lightning and prisms. Journey, Rush and Zen.' },
   { id: 'arcade', cat: 'quick', name: 'Arcade', tag: 'Twelve classics', color: '#ffcc33', files: ['index.html'],
