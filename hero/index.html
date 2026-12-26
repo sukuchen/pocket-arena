@@ -61,6 +61,18 @@
   .btabs button, #bagX { padding: 9px 14px; font-size: 15px; background: rgba(255,255,255,.1); border: 2px solid transparent; }
   .btabs button.sel { border-color: #ffd166; background: rgba(255,209,102,.18); }
   #bagBody { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .pickwrap { width: min(760px, 100%); max-height: 100%; overflow-y: auto; padding: 18px 14px calc(18px + env(safe-area-inset-bottom)); text-align: center; }
+  .pickwrap h2 { font-family: Georgia, serif; color: #ffd98a; margin: 6px 0 4px; font-size: 26px; }
+  #pickList { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 14px 0; text-align: left; }
+  .hcard { background: rgba(255,255,255,.06); border: 1.5px solid rgba(255,217,138,.25); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px; color: #f4ecd8; font: inherit; text-align: left; }
+  .hcard.locked { opacity: .5; }
+  .hcard .top { display: flex; gap: 10px; align-items: center; }
+  .hcard canvas { width: 64px; height: 64px; border-radius: 12px; background: rgba(0,0,0,.3); flex: none; }
+  .hcard b { font-family: Georgia, serif; font-size: 19px; color: #ffd98a; display: block; }
+  .hcard small { opacity: .75; font-size: 13px; }
+  .hcard p { margin: 0; font-size: 13.5px; line-height: 1.4; opacity: .9; }
+  .hcard .play { margin-top: 4px; padding: 10px; border-radius: 12px; border: 0; background: #b8862b; color: #fff; font-weight: 700; font-size: 15px; }
+  .hcard.locked .play { background: rgba(255,255,255,.1); }
   .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
   .chip { padding: 6px 2px; background: rgba(255,255,255,.07); border: 2px solid transparent; font-weight: 600; }
   .chip.sel { border-color: #ffd166; background: rgba(255,209,102,.14); }
@@ -95,14 +107,15 @@
 
 <div class="screen on" id="menu">
   <h1>Banners of Aldmere</h1>
-  <div class="sub">Chapter 1 · The Border Marches. Ren, an exiled captain, gathers a small band to drive the raiders out of the frontier villages.</div>
+  <div class="sub">Chapter 1 · The Border Marches. Choose a hero, find people who will stand with you, and drive the raiders out of the frontier villages.</div>
   <button class="big" id="playBtn">Begin</button>
-  <button class="big ghost" id="newBtn" style="display:none">Start the stage again</button>
+  <button class="big ghost" id="newBtn" style="display:none">New adventure</button>
   <div class="card"><h3>How to play</h3>
-    <p class="how">Drag on the left side of the screen to move. Tap or hold Attack for a three hit combo; the third hit knocks raiders back.</p>
-    <p class="how">A red shape on the ground means a raider is about to strike there. Tap Dodge to roll out of it. Whirl hits everyone around you, Rush charges through a line of raiders, and Cry calls your allies and stuns raiders nearby.</p>
+    <p class="how">Drag on the left side of the screen to move. Tap or hold Attack to fight. Each hero fights in their own way and has three skills of their own.</p>
+    <p class="how">A red or orange shape on the ground means a raider is about to strike there. Tap Dodge to roll out of it.</p>
+    <p class="how">You start alone. People join you as you help them: free a captured guardsman, search the burned village, rest at the shrine. Raiders you talk down may even ask to come with you.</p>
     <p class="how">Many raiders will talk before they fight. You can fight, pay them off, try to convince them or scare them away. Words that fail make them angry.</p>
-    <p class="how">Raiders and hidden chests drop gold, potions and gear. Tap Bag, or tap Ren or an ally in the field, to see your party, equip gear on anyone, give potions and train your allies. Burn the four raider camps to free the Marches.</p>
+    <p class="how">Raiders and hidden chests drop gold, potions and gear. Tap Bag, or tap your hero or an ally in the field, to see your party, equip gear on anyone, give potions and train your allies. Burn the four raider camps to free the Marches.</p>
   </div>
   <div class="card"><div class="note">Test build of chapter 1: fighting, loot, levels and the first conversations. Villager missions, recruiting, the camp and the full story come in the next steps. Fallen allies get back up after a while for now.</div></div>
   <div class="card" style="display:flex;gap:8px">
@@ -111,6 +124,8 @@
     <a class="btn ghost" href="../index.html" style="flex:1">Back to console</a>
   </div>
 </div>
+
+<div class="screen dim" id="pick"><div class="pickwrap"><h2>Choose your hero</h2><div class="sub">Each hero has their own reasons, strengths and weak spots. The others may cross your path.</div><div id="pickList"></div><button class="ghost" id="pickBack">Back</button></div></div>
 
 <div id="dlg"><div class="dbox"><canvas id="dPort" width="168" height="168"></canvas><div class="dmain"><div id="dName"></div><div id="dText"></div><div id="dChoices"></div><div id="dHint">tap to continue</div></div></div></div>
 
@@ -144,6 +159,8 @@ let MW = 3600, MH = 3600, START = { x: 500, y: 3100 }, CAMPS = [], CHESTS = [], 
 // unit types. sp = sprite sheet in ../siege, k = draw size. wind = warning time before a raider's blow lands
 const UT = {
   ren:     { sp: 'hero',    k: 1.3,  hp: 100, spd: 150, r: 10 },
+  sera:    { sp: 'bow',     k: 1.3,  hp: 85,  spd: 158, r: 10 },
+  mira:    { sp: 'mage',    k: 1.3,  hp: 72,  spd: 145, r: 10 },
   sword:   { sp: 'ally',    k: 1,    hp: 45, spd: 140, dmg: 3, cd: .8,  reach: 24, r: 8 },
   archer:  { sp: 'bow',     k: 1,    hp: 30, spd: 140, dmg: 3, cd: 1.3, reach: 170, r: 8, shot: 1 },
   mage:    { sp: 'mage',    k: 1,    hp: 26, spd: 132, dmg: 4, cd: 2.2, reach: 150, r: 8, shot: 1, splash: 40 },
@@ -188,6 +205,25 @@ Object.assign(A2, ART, { hero: ART.ren, ally: ART.tomas, bow: ART.lin, mage: ART
 for (const k in ART) ART[k].src = 'art/' + k + '.webp';
 for (const k in A2) { const A = A2[k]; if (A.img) continue; A.img = new Image(); A.img.onload = () => { A.ok = 1; }; A.img.src = A.src || '../siege/' + k + '.webp'; }
 // the Ash Band: each role has its own people, with their own build
+const HEROES = {
+  ren: { name: 'Ren', title: 'The Exiled Captain', ut: 'ren', sp: 'hero', hp: 100, dmg: 5, ready: 1, nick: 'exile', skills: ['Whirl', 'Rush', 'Cry'],
+    style: 'Swordsman. Three hit combos, a spinning strike and a charge.', goal: 'Find the traitor who opened the gates, and clear his name.', strong: 'Blade, leadership', weak: 'Trust: few will follow him' },
+  sera: { name: 'Sera', title: 'The Border Ranger', ut: 'sera', sp: 'bow', hp: 85, dmg: 4.4, ready: 1, ranged: 1, nick: 'ranger', skills: ['Volley', 'Leap', 'Cry'],
+    style: 'Archer. Shoots from range, looses a volley at every raider near her, and leaps clear of danger.', goal: 'Protect the border people, and learn who forged the orders that kept the army away.', strong: 'Bow, scouting', weak: 'Leadership: used to fighting alone' },
+  mira: { name: 'Mira', title: 'The Apprentice', ut: 'mira', sp: 'mage', hp: 72, dmg: 5.2, ready: 1, ranged: 1, magic: 1, nick: 'witch', skills: ['Nova', 'Blink', 'Ward'],
+    style: 'Mage. Bolts that burst on groups, a freezing ring, a short teleport and a healing ward.', goal: 'Find the three shards of the ancient crown before the warlord does.', strong: 'Magic, learning', weak: 'Toughness: fragile in a fight' },
+  brann: { name: 'Brann', title: 'The Blacksmith', goal: 'Bring home his daughter, forced to forge weapons for the warlord.', style: 'Shield bearer.', strong: 'Crafting, guard', weak: 'Blade: cannot really fight at first' },
+  aldric: { name: 'Aldric', title: 'The Last Heir', goal: 'Retake the throne as the last of the royal line.', style: 'Knight.', strong: 'Leadership, blade', weak: 'Humility: early allies will not follow a spoiled prince' },
+  kaida: { name: 'Kaida', title: 'The Turncoat', goal: 'Free her younger brother, who still serves in the warlord\'s ranks.', style: 'Assassin.', strong: 'Stealth, blade, scouting', weak: 'Trust: hunted by both sides' },
+};
+const HERO = () => HEROES[(G && G.run && G.run.heroId) || 'ren'], HN = () => HERO().name, HSP = () => HERO().sp;
+// people who can join: the guardsman Tomas, and the two heroes you did not choose
+const ALLYDEF = {
+  Tomas: { type: 'sword', skin: 'ally', role: 'Former guardsman', spec: 'Holds the line in close fights.' },
+  Ren: { type: 'sword', skin: 'hero', role: 'Exiled captain', spec: 'A veteran blade. Holds the line in close fights.' },
+  Sera: { type: 'archer', skin: 'bow', role: 'Border ranger', spec: 'Shoots from long range.' },
+  Mira: { type: 'mage', skin: 'mage', role: 'Apprentice mage', spec: 'Blasts whole groups of raiders.' },
+};
 const SKINS = { grunt: ['bram', 'jory', 'ottilie'], runner: ['pip', 'edric'], shield: ['hulda', 'gorran'], rarcher: ['wren', 'fennick'], brute: ['ulla', 'moss'], bomber: ['mags', 'tobin'] };
 const SKIN = { bram: ['Bram', .92], jory: ['Jory', .95], ottilie: ['Ottilie', 1.08], pip: ['Pip', .86], edric: ['Sly Edric', 1.04], hulda: ['Hulda', 1], gorran: ['Gorran', 1.05], wren: ['Wren', .92], fennick: ['Old Fennick', 1], mags: ['Mags', .97], tobin: ['Tobin', .9], ulla: ['Big Ulla', 1], moss: ['Moss', 1.06] };
 const BA = {
@@ -491,7 +527,8 @@ function drawChest(c) {
 const xpNeed = l => 20 + l * 18;
 function stats(gear) {
   const R = G.run, gg = gear || R.gear, gw = gg.weapon, ga = gg.armour, gc = gg.charm;
-  return { dmg: 5 + (R.lvl - 1) * .8 + (gw ? gw.v : 0), hp: 100 + (R.lvl - 1) * 12 + (ga ? ga.v : 0), crit: 5 + (gc ? gc.v : 0) };
+  const H = HEROES[R.heroId] || HEROES.ren;
+  return { dmg: H.dmg + (R.lvl - 1) * .8 + (gw ? gw.v : 0), hp: H.hp + (R.lvl - 1) * Math.round(H.hp * .12) + (ga ? ga.v : 0), crit: 5 + (gc ? gc.v : 0) };
 }
 
 // ---------- game state ----------
@@ -502,30 +539,45 @@ function mkUnit(t, x, y, side, extra) {
   if (side === 1 && SKINS[t]) { const k = pick(SKINS[t]); u.skin = k; u.rname = SKIN[k][0]; u.sk = SKIN[k][1]; }
   return u;
 }
-function newRun() { const sd = Math.floor(Math.random() * 2e9) + 1; makeWorld(sd); return { seed: sd, hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], found: [0, 0, 0, 0], towers: [0, 0, 0], fog: '', chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, bag: [], allies: { Tomas: { lvl: 1, xp: 0, gear: {} }, Lin: { lvl: 1, xp: 0, gear: {} }, Edda: { lvl: 1, xp: 0, gear: {} } }, t: 0 }; }
-function start(fresh) {
-  if (fresh || !SV.run) SV.run = newRun();
+function newRun(heroId) { const sd = Math.floor(Math.random() * 2e9) + 1; makeWorld(sd); return { heroId: heroId || 'ren', party: [], seed: sd, hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], found: [0, 0, 0, 0], towers: [0, 0, 0], fog: '', chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, bag: [], allies: {}, t: 0 }; }
+function start(fresh, heroId) {
+  if (fresh || !SV.run) SV.run = newRun(heroId);
   const R = SV.run;
-  R.bag = R.bag || []; R.allies = R.allies || { Tomas: { lvl: 1, xp: 0, gear: {} }, Lin: { lvl: 1, xp: 0, gear: {} }, Edda: { lvl: 1, xp: 0, gear: {} } };
+  R.bag = R.bag || []; R.allies = R.allies || {};
+  if (!R.heroId) { // saves from before hero choice: Ren, with Lin and Edda renamed to Sera and Mira
+    R.heroId = 'ren';
+    if (R.allies.Lin) { R.allies.Sera = R.allies.Lin; delete R.allies.Lin; }
+    if (R.allies.Edda) { R.allies.Mira = R.allies.Edda; delete R.allies.Edda; }
+    R.party = Object.keys(R.allies);
+  }
+  R.party = R.party || [];
+  R.towers = R.towers || [0, 0, 0]; R.found = R.found || [0, 0, 0, 0]; R.camps = R.camps || [0, 0, 0, 0]; R.chests = R.chests || [];
+  for (const n of R.party) R.allies[n] = Object.assign({}, ALLYDEF[n] || {}, R.allies[n]);
   let redrawn = 0;
-  if (!R.seed) { const nr = newRun(); for (const k of ['seed', 'hero', 'camps', 'found', 'towers', 'fog', 'chests', 'met']) R[k] = nr[k]; R.burnedSeen = 0; R.shrineSeen = 0; redrawn = 1; } // saves from before the new map keep the party, not the old world
+  if (!R.seed) { const nr = newRun(R.heroId); for (const k of ['seed', 'hero', 'camps', 'found', 'towers', 'fog', 'chests', 'met']) R[k] = nr[k]; R.burnedSeen = 0; R.shrineSeen = 0; redrawn = 1; } // saves from before the new map keep the party, not the old world
   makeWorld(R.seed); loadFog(R.fog);
   G = { t: 0, run: R, units: [], shots: [], fx: [], texts: [], loot: [], over: 0, paused: 0, stop: 0, saveT: 0, msg: null, msgT: 0, kills: 0, cd: { whirl: 0, rush: 0, cry: 0, roll: 0, pot: 0 }, cryT: 0, atkHeld: 0, atkQ: 0 };
   G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 140, max: 140, v: (i * 2 + 1) % 5, burnt: R.camps[i], found: R.camps[i] || (R.found && R.found[i]), spawn: 8 }));
   G.lastRev = { x: -999, y: -999 };
   G.chests = CHESTS.map((c, i) => ({ x: c.x, y: c.y, open: R.chests[i] }));
   const st = stats();
-  G.hero = mkUnit('ren', R.hero.x, R.hero.y, 0, { hero: 1, name: 'Ren', combo: 0, swing: 0, swingDur: 0, swingHit: 0, comboT: 0, roll: 0, inv: 0, rushT: 0 });
+  G.hero = mkUnit(HERO().ut, R.hero.x, R.hero.y, 0, { hero: 1, name: HN(), combo: 0, swing: 0, swingDur: 0, swingHit: 0, comboT: 0, roll: 0, inv: 0, rushT: 0 });
   G.hero.max = st.hp; G.hero.hp = clamp(R.hero.hp, 30, st.hp);
   G.units.push(G.hero);
-  [['sword', 'Tomas', -34, 26], ['archer', 'Lin', 30, 30], ['mage', 'Edda', 0, 52]].forEach(([t, n, ox, oy], i) => G.units.push(mkUnit(t, G.hero.x + ox, G.hero.y + oy, 0, { name: n, slot: i, down: 0 })));
-  for (const n of ['Tomas', 'Lin', 'Edda']) { refreshMember(n); const u = memberUnit(n); u.hp = u.max; }
+  R.party.forEach((n, i) => spawnAlly(n, i));
+  G.captive = null;
+  if (!R.party.includes('Tomas') && PATROLS.length) { // Tomas is held by the patrol nearest home
+    let ci = 0; PATROLS.forEach((q, i) => { if (Math.hypot(q.x - START.x, q.y - START.y) < Math.hypot(PATROLS[ci].x - START.x, PATROLS[ci].y - START.y)) ci = i; });
+    G.captive = { name: 'Tomas', id: 'p' + ci, x: PATROLS[ci].x + 34, y: PATROLS[ci].y - 18 };
+  }
   G.met = R.met || (R.met = {}); G.grpPos = {};
   G.camps.forEach((c, i) => { if (!c.burnt) guards(c, i); });
   PATROLS.forEach(({ x, y }, i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : (j === 3 && i >= 4 ? 'bomber' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4]), x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
   cam.x = G.hero.x; cam.y = G.hero.y;
-  ['menu', 'pause', 'over'].forEach(id => $(id).classList.remove('on'));
+  ['menu', 'pause', 'over', 'pick'].forEach(id => $(id).classList.remove('on'));
+  G.lastRev = { x: -999, y: -999 };
   if (redrawn) say('The Marches have been redrawn. Your party keeps its levels and gear.', 5); else if (R.t) say('Welcome back. ' + left() + ' camps still stand.'); else openingScene();
+  refreshMenu();
 }
 function guards(c, i) {
   const mix = [['grunt', 'grunt', 'runner', 'grunt', 'rarcher'], ['grunt', 'shield', 'rarcher', 'runner', 'bomber', 'rarcher'], ['shield', 'grunt', 'rarcher', 'bomber', 'runner', 'shield', 'grunt'], ['shield', 'rarcher', 'grunt', 'rarcher', 'shield', 'bomber', 'grunt', 'brute']][i];
@@ -572,7 +624,7 @@ function gainXp(n) {
   while (R.xp >= xpNeed(R.lvl)) {
     R.xp -= xpNeed(R.lvl); R.lvl++;
     const st = stats(); G.hero.max = st.hp; G.hero.hp = st.hp;
-    SFX.level(); say('Level ' + R.lvl + '! Ren grows stronger.', 3);
+    SFX.level(); say('Level ' + R.lvl + '! ' + HN() + ' grows stronger.', 3);
     G.fx.push({ k: 'ring', x: G.hero.x, y: G.hero.y, t: .8, m: .8, s: 90, c: '#ffd166' });
     for (let i = 0; i < 18; i++) G.fx.push({ k: 'spark', x: G.hero.x + rnd(-20, 20), y: G.hero.y - rnd(0, 40), vy: -rnd(30, 90), t: rnd(.6, 1.2), m: 1.2, c: '#ffe08a' });
   }
@@ -636,6 +688,11 @@ function aimDir(range) {
 }
 function attack() {
   const h = G.hero; if (!G || G.over || h.roll > 0 || h.rushT > 0) return;
+  if (HERO().ranged) { // Sera and Mira: one shot per press, held down it keeps firing
+    if (h.swing > 0) { G.atkQ = 1; return; }
+    h.combo = 0; h.swingDur = HERO().magic ? .5 : .34; h.swing = h.swingDur; h.swingHit = 0; h.comboT = 0;
+    h.aim = aimDir(HERO().magic ? 230 : 270); h.face = Math.cos(h.aim) >= 0 ? 1 : -1; return;
+  }
   if (h.swing > 0 && h.swing > h.swingDur * .45) { G.atkQ = 1; return; } // queue the next blow of the combo
   if (h.swing > 0) { G.atkQ = 1; return; }
   h.combo = h.comboT > 0 ? (h.combo + 1) % 3 : 0;
@@ -644,7 +701,19 @@ function attack() {
   h.vx += Math.cos(h.aim) * (h.combo === 2 ? 160 : 70); h.vy += Math.sin(h.aim) * (h.combo === 2 ? 160 : 70);
   SFX.swing(h.combo);
 }
+function heroShot(tgt, dmg, tx, ty) {
+  const h = G.hero, M = HERO().magic, camp = tgt && !tgt.T;
+  G.shots.push({ by: h, hero: 1, x: h.x, y: h.y - 22, tx: tgt ? tgt.x : tx, ty: tgt ? tgt.y - 12 : ty, tgt: tgt && !camp ? tgt : null, camp: camp ? tgt : null, side: 0, dmg, spd: M ? 360 : 560, mage: !!M, splash: M && !camp ? 42 : 0, life: 1.4 });
+}
 function swingLands() {
+  if (HERO().ranged) {
+    const h = G.hero, M = HERO().magic, range = M ? 230 : 270, d = stats().dmg * (M ? 1.25 : 1);
+    let best = null, bs = 1e9;
+    for (const o of G.units) { if (o.side !== 1 || o.dead || G.met[o.grp] === 2) continue; const dist = Math.hypot(o.x - h.x, o.y - h.y); if (dist > range) continue; const off = Math.abs(angDiff(Math.atan2(o.y - h.y, o.x - h.x), h.aim)); if (off > .6 && dist > 50) continue; if (dist + off * 120 < bs) { bs = dist + off * 120; best = o; } }
+    if (!best) for (const c of G.camps) if (!c.burnt && Math.hypot(c.x - h.x, c.y - h.y) < range) best = c;
+    heroShot(best, d, h.x + Math.cos(h.aim) * range * .8, h.y + Math.sin(h.aim) * range * .8);
+    SFX.arrow(); return;
+  }
   const h = G.hero, big = h.combo === 2, reach = big ? 52 : 44, arc = big ? 1.5 : 1.15, d = stats().dmg * (big ? 1.8 : 1);
   let n = 0;
   for (const o of G.units) {
@@ -665,6 +734,17 @@ function roll() {
 }
 function whirlwind() {
   const h = G.hero; if (!G || G.over || G.cd.whirl > 0 || h.roll > 0) return;
+  if (G.run.heroId === 'sera') { // Volley: an arrow for each of the five closest raiders
+    const t = G.units.filter(o => o.side === 1 && !o.dead && G.met[o.grp] !== 2 && Math.hypot(o.x - h.x, o.y - h.y) < 300).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)).slice(0, 5);
+    if (!t.length) { say('No raiders in range.', 1.5); return; }
+    G.cd.whirl = 7; h.swing = .3; h.swingDur = .3; h.swingHit = 1; SFX.arrow();
+    t.forEach(o => heroShot(o, stats().dmg * 1.4)); return;
+  }
+  if (G.run.heroId === 'mira') { // Nova: a freezing ring that stops everyone close
+    G.cd.whirl = 7; SFX.whirl(); cam.shake = .3; h.swing = .4; h.swingDur = .4; h.swingHit = 1;
+    for (const o of foesNear(h.x, h.y, 115)) { hurtFoe(o, stats().dmg * 1.2, Math.atan2(o.y - h.y, o.x - h.x), 140, 1); o.stun = Math.max(o.stun, 1.8); o.wind = 0; }
+    G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 115, c: '#9fe8ff' }); return;
+  }
   G.cd.whirl = 7; SFX.whirl(); cam.shake = .35; h.swing = .4; h.swingDur = .4; h.swingHit = 1; h.spin = .4; G.stop = .06;
   for (const o of foesNear(h.x, h.y, 80)) hurtFoe(o, stats().dmg * 2, Math.atan2(o.y - h.y, o.x - h.x), 260, 1);
   for (const c of G.camps) if (!c.burnt && Math.hypot(c.x - h.x, c.y - h.y) < 110) hitCamp(c, stats().dmg * 2);
@@ -672,16 +752,33 @@ function whirlwind() {
 }
 function rush() {
   const h = G.hero; if (!G || G.over || G.cd.rush > 0 || h.roll > 0) return;
+  const mv = inp.on && Math.hypot(inp.x, inp.y) > .2 ? Math.atan2(inp.y, inp.x) : null;
+  if (G.run.heroId === 'sera') { // Leap: a long jump away from the nearest raider
+    const f = nearestFoe(h, 200), a = mv !== null ? mv : f ? Math.atan2(h.y - f.y, h.x - f.x) : h.aim + Math.PI;
+    G.cd.rush = 6; h.roll = .42; h.rollA = a; h.swing = 0; G.atkQ = 0; h.inv = .45; h.face = Math.cos(a) >= 0 ? 1 : -1; SFX.roll(); return;
+  }
+  if (G.run.heroId === 'mira') { // Blink: step through space
+    const a = mv !== null ? mv : h.aim;
+    for (let dd = 160; dd >= 40; dd -= 20) { const x = h.x + Math.cos(a) * dd, y = h.y + Math.sin(a) * dd; if (!blocked(x, y, 10)) {
+      G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .35, m: .35, s: 30, c: '#c9a6ff' }); h.x = x; h.y = y; h.inv = .4; G.cd.rush = 6; SFX.whirl();
+      G.fx.push({ k: 'ring', x, y, t: .35, m: .35, s: 40, c: '#c9a6ff' }); return; } }
+    say('No room to blink there.', 1.2); return;
+  }
   G.cd.rush = 6; SFX.rush(); h.aim = aimDir(200); h.face = Math.cos(h.aim) >= 0 ? 1 : -1;
   h.rushT = .32; h.rushHit = new Set(); h.swing = 0;
 }
 function battleCry() {
   if (!G || G.over || G.cd.cry > 0) return;
+  if (G.run.heroId === 'mira') { // Ward: heal the whole party
+    G.cd.cry = 18; SFX.potion(); const h = G.hero; h.hp = Math.min(h.max, h.hp + h.max * .25);
+    for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = Math.min(u.max, u.hp + u.max * .35);
+    G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .7, m: .7, s: 140, c: '#8fffc0' }); say('Mira\'s ward mends the party.', 2); return;
+  }
   G.cd.cry = 18; G.cryT = 6; SFX.cry();
   for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) { u.regroup = 2; u.hp = Math.min(u.max, u.hp + u.max * .3); }
   for (const o of foesNear(G.hero.x, G.hero.y, 120)) { o.stun = Math.max(o.stun, 1); o.wind = 0; }
   G.fx.push({ k: 'ring', x: G.hero.x, y: G.hero.y, t: .6, m: .6, s: 130, c: '#ffd166' });
-  say('For Aldmere! Allies, to me!', 2);
+  say(G.run.heroId === 'sera' ? 'On me! Watch the flanks!' : 'For Aldmere! Allies, to me!', 2);
 }
 function drinkPotion() {
   const R = G.run, h = G.hero; if (!G || G.over || R.potions <= 0 || G.cd.pot > 0 || h.hp >= h.max) return;
@@ -827,8 +924,8 @@ function updateShots(dt) {
     const dx = s.tx - s.x, dy = s.ty - s.y, d = Math.hypot(dx, dy), st = s.spd * dt;
     if (d <= st) { s.life = 0;
       if (s.camp) hitCamp(s.camp, s.dmg);
-      else if (s.splash) { for (const o of G.units) if (o.side === 1 && !o.dead && Math.hypot(o.x - s.tx, o.y - 12 - s.ty) < s.splash) hurtFoe(o, s.dmg, Math.atan2(o.y - s.y, o.x - s.x), 60, 0, s.by); G.fx.push({ k: 'ring', x: s.tx, y: s.ty + 12, t: .3, m: .3, s: s.splash, c: '#9fe8ff' }); }
-      else if (s.tgt && !s.tgt.dead) hurtFoe(s.tgt, s.dmg, Math.atan2(dy, dx), 40, 0, s.by);
+      else if (s.splash) { for (const o of G.units) if (o.side === 1 && !o.dead && Math.hypot(o.x - s.tx, o.y - 12 - s.ty) < s.splash) hurtFoe(o, s.dmg, Math.atan2(o.y - s.y, o.x - s.x), 60, s.hero ? 1 : 0, s.by); G.fx.push({ k: 'ring', x: s.tx, y: s.ty + 12, t: .3, m: .3, s: s.splash, c: '#9fe8ff' }); }
+      else if (s.tgt && !s.tgt.dead) hurtFoe(s.tgt, s.dmg, Math.atan2(dy, dx), s.hero ? 70 : 40, s.hero ? 1 : 0, s.by);
     } else { s.x += dx / d * st; s.y += dy / d * st; s.a = Math.atan2(dy, dx); }
   }
   G.shots = G.shots.filter(s => s.life > 0);
@@ -857,7 +954,7 @@ function allyAI(u, dt, h) {
   }
   const c = !(u.regroup > 0) && nearestCamp(h, 170);
   if (c) { const d = Math.hypot(c.x - u.x, c.y - u.y); if (d < (u.T.shot ? u.T.reach : 85)) { u.mv = 0; if (u.cd <= 0) allyHit(u, c); } else moveUnit(u, c.x - u.x, c.y - u.y, dt); return; }
-  const back = h.mv ? -h.face : 0, sl = [[-38, 22], [34, 28], [0, 54]][u.slot] || [0, 40];
+  const back = h.mv ? -h.face : 0, sl = SLOTS[u.slot] || [0, 40];
   const tx = h.x + sl[0] + back * 20, ty = h.y + sl[1], d = Math.hypot(tx - u.x, ty - u.y);
   if (d > 14) moveUnit(u, tx - u.x, ty - u.y, dt * (d > 200 ? 1.4 : 1)); else u.mv = 0;
 }
@@ -865,8 +962,8 @@ function allyAI(u, dt, h) {
 function holdBack(u, dt, h) {
   const f = nearestFoe(h, 260);
   let tx, ty;
-  if (f) { const a = Math.atan2(h.y - f.y, h.x - f.x), off = [-.5, .5, 0][u.slot] || 0; tx = h.x + Math.cos(a + off) * 60; ty = h.y + Math.sin(a + off) * 60; }
-  else { const sl = [[-30, 40], [30, 44], [0, 64]][u.slot] || [0, 50]; tx = h.x + sl[0]; ty = h.y + sl[1]; }
+  if (f) { const a = Math.atan2(h.y - f.y, h.x - f.x), off = [-.5, .5, 0, -.9, .9, .25][u.slot] || 0; tx = h.x + Math.cos(a + off) * 60; ty = h.y + Math.sin(a + off) * 60; }
+  else { const sl = SLOTS[u.slot] || [0, 50]; tx = h.x + sl[0]; ty = h.y + sl[1]; }
   const near = nearestFoe(u, 55);
   if (near) { const a = Math.atan2(u.y - near.y, u.x - near.x); tx = u.x + Math.cos(a) * 60; ty = u.y + Math.sin(a) * 60; }
   const d = Math.hypot(tx - u.x, ty - u.y);
@@ -940,6 +1037,15 @@ function drawSprite(u) {
   cx.globalAlpha = 1;
   if (u.stun > 0 && !u.dead) { cx.setTransform(1, 0, 0, 1, 0, 0); at(u.x, u.y); for (let i = 0; i < 3; i++) { const a = G.t * 5 + i * 2.1; cx.fillStyle = '#ffe08a'; circ(cx, Math.cos(a) * 9, -44 * u.T.k * (u.T.ds || 1) + Math.sin(a) * 3, 2); } }
 }
+function drawCaptive() {
+  const C = G.captive, A = A2.ally; if (!A || !A.ok) return;
+  const [x, y, w, hh, fx, fy] = A.fr[0], g = A.sc;
+  at(C.x, C.y); cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 0, 11, 4);
+  cx.fillStyle = '#6b4a2b'; cx.fillRect(-2, -46, 4, 46); // the stake
+  cx.scale(-1, 1); cx.drawImage(A.img, x, y, w, hh, -fx * g, -fy * g, w * g, hh * g); cx.scale(-1, 1);
+  cx.strokeStyle = '#c9a56a'; cx.lineWidth = 2; for (const yy of [-14, -22]) { cx.beginPath(); cx.moveTo(-9, yy); cx.lineTo(9, yy + 2); cx.stroke(); }
+  if (Math.hypot(C.x - G.hero.x, C.y - G.hero.y) < 420) { cx.font = '700 11px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.55)'; rr(cx, -22, -66, 44, 17, 8); cx.fillStyle = '#ffe9b0'; cx.fillText('Help!', 0, -54); }
+}
 function drawWarnings() {
   for (const u of G.units) {
     if (u.side !== 1 || u.dead || !(u.wind > 0) || !onScreen(u.x, u.y, 200)) continue;
@@ -972,6 +1078,7 @@ function draw() {
   for (const c of G.chests) if (onScreen(c.x, c.y, 40 * Z)) list.push({ y: c.y, d: () => drawChest(c) });
   for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) bImg('rubble', 2); else { bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
   for (const l of G.loot) if (onScreen(l.x, l.y, 30)) list.push({ y: l.y - 2, d: () => drawLoot(l) });
+  if (G.captive && onScreen(G.captive.x, G.captive.y, 80 * Z)) list.push({ y: G.captive.y, d: drawCaptive });
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
   list.sort((a, b) => a.y - b.y); for (const o of list) o.d();
   for (const u of G.units) {
@@ -1004,7 +1111,7 @@ const BTN = {};
 function drawHUD() {
   scr(); const h = G.hero, R = G.run, L = SAFE.l + 12, T = SAFE.t + 12;
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T, 200, 64, 12);
-  cx.font = '700 15px Georgia, serif'; cx.textAlign = 'left'; cx.fillStyle = '#ffe9b0'; cx.fillText('Ren', L + 12, T + 20);
+  cx.font = '700 15px Georgia, serif'; cx.textAlign = 'left'; cx.fillStyle = '#ffe9b0'; cx.fillText(HN(), L + 12, T + 20);
   cx.font = '700 11px -apple-system, sans-serif'; cx.fillStyle = '#cfe3c8'; cx.fillText('Level ' + R.lvl, L + 50, T + 19);
   cx.fillStyle = '#ffd166'; cx.textAlign = 'right'; cx.fillText(R.gold + ' gold', L + 188, T + 19); cx.textAlign = 'left';
   cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 28, 176, 12, 6); cx.fillStyle = h.hp / h.max > .35 ? '#5fd35f' : '#ff6b5a'; rr(cx, L + 12, T + 28, 176 * clamp(h.hp / h.max, 0, 1), 12, 6);
@@ -1030,9 +1137,9 @@ function drawHUD() {
   BTN.pot = { x: L + 30, y: T + 128, r: 22 };
   actBtn(BTN.atk, 'Attack', 0, '#c0392b', G.atkHeld);
   actBtn(BTN.roll, 'Dodge', G.cd.roll / .8, '#3f7fbf');
-  actBtn(BTN.whirl, 'Whirl', G.cd.whirl / 7, '#8a3fb8');
-  actBtn(BTN.rush, 'Rush', G.cd.rush / 6, '#2f8a5a');
-  actBtn(BTN.cry, 'Cry', G.cd.cry / 18, '#b8862b');
+  actBtn(BTN.whirl, HERO().skills[0], G.cd.whirl / 7, '#8a3fb8');
+  actBtn(BTN.rush, HERO().skills[1], G.cd.rush / 6, '#2f8a5a');
+  actBtn(BTN.cry, HERO().skills[2], G.cd.cry / 18, '#b8862b');
   actBtn(BTN.pot, 'Heal', R.potions ? G.cd.pot : 1, '#c2405a');
   cx.fillStyle = '#fff'; circ(cx, BTN.pot.x + 16, BTN.pot.y - 16, 9); cx.fillStyle = '#c2405a'; cx.font = '800 11px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillText(R.potions, BTN.pot.x + 16, BTN.pot.y - 12);
   cx.font = '700 9.5px -apple-system, sans-serif'; cx.fillStyle = '#ffd0da'; cx.fillText(R.potions === 1 ? '1 potion' : R.potions + ' potions', BTN.pot.x, BTN.pot.y + 35);
@@ -1056,7 +1163,7 @@ function actBtn(b, label, cdf, col, held) {
 // each raider band (a patrol, or the guards of a camp) talks once before it fights, unless Ren strikes first
 const RNAMES = ['Gorrik', 'Skarn', 'Vell', 'Brask', 'Ulda', 'Hesk', 'Rauk', 'Mord', 'Tarra', 'Grell', 'Kesh', 'Dunmar'];
 const pick = a => a[Math.floor(Math.random() * a.length)];
-const SPEAK = { Ren: { sp: 'hero', pitch: .9, rate: 1 }, Tomas: { sp: 'ally', pitch: 1, rate: 1.05 }, Lin: { sp: 'bow', pitch: 1.35, rate: 1.05 }, Edda: { sp: 'mage', pitch: 1.2, rate: .95 } };
+const SPEAK = { Ren: { sp: 'hero', pitch: .9, rate: 1 }, Tomas: { sp: 'ally', pitch: 1, rate: 1.05 }, Sera: { sp: 'bow', pitch: 1.35, rate: 1.05 }, Mira: { sp: 'mage', pitch: 1.2, rate: .95 } };
 function groupOf(id) { return G.units.filter(o => o.grp === id && !o.dead); }
 function strength(id) { return groupOf(id).reduce((s, o) => s + o.max, 0) / 15; }
 function alliesUp() { return G.units.filter(u => u.side === 0 && !u.hero && !u.down).length; }
@@ -1072,6 +1179,7 @@ function drawPortrait(sp) {
 }
 // lines: [{who, sp, text}], then optional choices: [{label, sub, cls, off, act}]
 function talk(lines, choices, done) {
+  lines = lines.map(l => Object.assign({}, l, { text: fixLine(l.text) }));
   G.dlg = { lines, i: 0, choices: choices || null, done: done || null, shown: 0 };
   G.atkHeld = 0; inp.id = -1; inp.on = 0; inp.x = inp.y = 0;
   $('dlg').classList.add('on'); showLine();
@@ -1109,35 +1217,67 @@ function raiderTalk(id) {
   const who = nm + (camp ? ', camp chief' : ', raider'), sp = lead.skin || lead.T.sp;
   const opener = camp ? [
     { who, sp, text: pick(['This camp belongs to the Iron Horn now. Turn round, little captain.', 'So the exile comes crawling to our fires. Vorhak will pay well for your head.', 'Every village from here to the river pays us. Why should this one be different?']) },
-    { who: 'Ren', sp: 'hero', text: pick(['These people were never yours to tax. Leave the Marches tonight and you keep your lives.', 'I have walked past enough burned farms. Your camp ends here, one way or another.']) },
+    { who: HN(), sp: HSP(), text: pick(HL('camp', ['These people were never yours to tax. Leave the Marches tonight and you keep your lives.', 'I have walked past enough burned farms. Your camp ends here, one way or another.'])) },
   ] : [
     { who, sp, text: pick(['Hold there. This road has a toll, and you look like you can pay it.', 'Well, well. Soldiers without a banner. Whose dogs are you?', 'Lost, are we? The Marches are no place for wanderers now.', 'Another band of heroes. The last ones fed the crows.']) },
-    { who: 'Ren', sp: 'hero', text: pick(['Step aside. We have no quarrel with you unless you make one.', 'We are the ones sending your kind home. You can walk, or be carried.', 'The villagers want their road back. So do I.']) },
+    { who: HN(), sp: HSP(), text: pick(HL('road', ['Step aside. We have no quarrel with you unless you make one.', 'We are the ones sending your kind home. You can walk, or be carried.', 'The villagers want their road back. So do I.'])) },
   ];
-  if (Math.random() < .5 && !camp) opener.push(pick([{ who: 'Lin', sp: 'bow', text: 'Three bows on the ridge would make this easier. Sadly, there is only me.' }, { who: 'Tomas', sp: 'ally', text: 'Say the word, captain. My sword arm is getting cold.' }, { who: 'Edda', sp: 'mage', text: 'They are hungry and scared, Ren. Frightened men can be talked to.' }]));
+  { const asides = []; // a word from whoever is with you
+    if (inParty('Sera')) asides.push({ who: 'Sera', sp: 'bow', text: 'Three bows on the ridge would make this easier. Sadly, there is only me.' });
+    if (inParty('Tomas')) asides.push({ who: 'Tomas', sp: 'ally', text: 'Say the word, ' + HN() + '. My sword arm is getting cold.' });
+    if (inParty('Mira')) asides.push({ who: 'Mira', sp: 'mage', text: 'They are hungry and scared, ' + HN() + '. Frightened people can be talked to.' });
+    if (inParty('Ren')) asides.push({ who: 'Ren', sp: 'hero', text: 'I have seen bands like this break the moment their leader does.' });
+    if (asides.length && Math.random() < .5 && !camp) opener.push(pick(asides)); }
   const fail = (txt) => () => talk([{ who, sp, text: txt }], null, () => startFight(id, 1));
   const choices = [
     { label: 'Fight', sub: 'Draw steel', cls: 'fight', act: () => startFight(id, 0) },
     { label: 'Convince', sub: 'Talk them down · ' + conv + '% chance', act: () => Math.random() * 100 < conv
-      ? talk([{ who: 'Ren', sp: 'hero', text: pick(['Vorhak pays you in promises. The winter will not wait for him. Go home to your families.', 'You are not soldiers, you are farmers with spears. Put them down while you still can.']) }, { who, sp, text: pick(['...Maybe you are right. We are done here, lads.', 'Hah. Fine. The warlord is not paying enough for this.']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .6)); bandLeaves(id); if (!tellCamp()) say('Talked down. No blood spilt.'); })
+      ? talk([{ who: HN(), sp: HSP(), text: pick(HL('conv', ['Vorhak pays you in promises. The winter will not wait for him. Go home to your families.', 'You are not soldiers, you are farmers with spears. Put them down while you still can.'])) }, { who, sp, text: pick(['...Maybe you are right. We are done here, lads.', 'Hah. Fine. The warlord is not paying enough for this.']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .6)); const cand = Math.random() < .5 ? g.find(o => o.t !== 'brute' && o.skin && !o.dead) : null; bandLeaves(id); if (!tellCamp()) say('Talked down. No blood spilt.'); if (cand) setTimeout(() => offerJoin(cand), 300); })
       : fail(pick(['Pretty words. Let us see if you bleed as nicely.', 'Enough talk! Take them!'])) },
     { label: 'Intimidate', sub: 'Scare them off · ' + scare + '% chance', act: () => Math.random() * 100 < scare
-      ? talk([{ who: 'Ren', sp: 'hero', text: pick(['I was a captain of the royal guard. I have cut down better men than you before breakfast.', 'Look at my blade, then look at your friends. Count again.']) }, { who, sp, text: pick(['Run! Leave the loot, just run!', 'This is not worth it. Back, back!']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .4)); say('They fled and dropped their purse.'); bandLeaves(id, 3 + R.lvl); })
+      ? talk([{ who: HN(), sp: HSP(), text: pick(HL('scare', ['I was a captain of the royal guard. I have cut down better men than you before breakfast.', 'Look at my blade, then look at your friends. Count again.'])) }, { who, sp, text: pick(['Run! Leave the loot, just run!', 'This is not worth it. Back, back!']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .4)); say('They fled and dropped their purse.'); bandLeaves(id, 3 + R.lvl); })
       : fail(pick(['You do not frighten me, exile.', 'Big words for a man with no army!'])) },
   ];
   if (lead.t !== 'brute') choices.splice(1, 0, { label: 'Pay them off', sub: cost + ' gold' + (R.gold < cost ? ' · not enough' : ''), off: R.gold < cost, act: () => { R.gold -= cost; SFX.coin(); talk([{ who, sp, text: pick(['Pleasure doing business. The road is yours.', 'Smart. Very smart. We were never here.']) }], null, () => bandLeaves(id)); } });
   else opener.push({ who, sp, text: 'Gold? I will take it from your corpse.' });
   talk(opener, choices);
 }
-function openingScene() {
-  talk([
-    { who: 'Edda', sp: 'mage', text: 'The smoke to the east is from Harrow\'s Ford. The raiders burned it two nights ago.' },
-    { who: 'Tomas', sp: 'ally', text: 'Four camps, captain. They take food, coin, and anyone strong enough to work the warlord\'s foundries.' },
-    { who: 'Ren', sp: 'hero', text: 'The crown sent me away for refusing to burn a village. I will not stand by while Vorhak does it instead.' },
-    { who: 'Lin', sp: 'bow', text: 'Then let us start. Some of them will talk before they fight. Some of them are only scared.' },
-    { who: 'Ren', sp: 'hero', text: 'We give every one of them the chance to walk away. After that, we burn the camps.' },
-  ], null, () => say('Drag on the left to move. Attack on the right.', 4));
+const HLINES = {
+  sera: { camp: ['I have watched this camp for three nights. I know how many of you there are. Leave.', 'These are my people you are robbing. Pack up and go.'], road: ['Lower your weapons. I would rather track you home than bury you here.', 'My arrows find people who run. Do not make me use them.'], conv: ['The warlord will not remember your names. The villages will, if you go home now.', 'Your families are hungry too. Go back to them before winter does.'], scare: ['I have put an arrow through a running deer at two hundred paces. You are not a deer.', 'Count my arrows, then count your friends.'] },
+  mira: { camp: ['This camp sits on old ground. The river spirit does not want you here, and neither do I.', 'Leave tonight, or I will set your tents alight myself.'], road: ['Please step aside. I really would rather not set anyone on fire.', 'You can go home, or you can find out what my master taught me.'], conv: ['You were promised gold and got mud and cold. The warlord is using you. Go home.', 'I have seen what is coming for Vorhak. You do not want to be standing next to him when it does.'], scare: ['The last raider who laughed at me is still trying to put out his beard.', 'My staff remembers every spell my master knew. Shall I pick one at random?'] },
+};
+const HL = (k, renLines) => (HLINES[G.run.heroId] || {})[k] || renLines;
+// a raider who has had enough may ask to join
+function offerJoin(c) {
+  if (!c || inParty(c.rname) || G.run.party.length >= 6) return;
+  const type = c.t === 'rarcher' || c.t === 'bomber' ? 'archer' : 'sword';
+  talk([{ who: c.rname, sp: c.skin, text: pick(['Wait. I am done with the Ash Band. Will you take me with you?', 'They never paid me anyway. I would rather fight for someone who talks before they swing. Can I come?', 'You could have cut us down and you did not. If you will have me, I will follow you.']) }],
+    [{ label: 'Welcome them', sub: c.rname + ' joins your party', act: () => { closeTalk(); recruit(c.rname, { type, skin: c.skin, role: 'Former raider', spec: type === 'archer' ? 'Shoots from range. Left the Ash Band after you talked them down.' : 'Fights up close. Left the Ash Band after you talked them down.' }); } },
+     { label: 'Send them home', sub: 'Go back to your family', act: () => { closeTalk(); say(c.rname + ' heads home.', 2); } }]);
 }
+function openingScene() {
+  const H = HN(), sp = HSP(), L = {
+    ren: ['Smoke over Harrow\'s Ford. The raiders burned it two nights ago.', 'The crown sent me away for refusing to burn a village. I will not stand by while Vorhak does it instead.', 'I cannot burn four camps alone. They say a raider patrol took one of my old guardsmen on the road nearby. I start there.'],
+    sera: ['Four raider camps on my border, and the army never came. Someone made sure of that.', 'I have fought alone long enough. If I am to free the Marches, I need people at my back.', 'A guardsman was taken by a raider patrol on the road nearby. That is where I start.'],
+    mira: ['My master saw the fire in her bowl before it came. She sent me away, and the raiders came anyway.', 'I cannot fight four camps with spells alone. I need friends who can stand in front of me.', 'There is a guardsman held by raiders on the road nearby. If I free him, perhaps he will help me.'],
+  }[G.run.heroId];
+  talk(L.map(t => ({ who: H, sp, text: t })), null, () => say('Drag on the left to move. Attack on the right. Find the captured guardsman.', 5));
+}
+// who speaks a party line: the first of these who is with you, otherwise the hero
+function pal(names) { for (const n of names) if (n === HN() || inParty(n)) return { who: n, sp: spOf(n) }; return { who: HN(), sp: HSP() }; }
+// raiders call each hero something different
+function fixLine(t) { const k = HERO().nick; return G.run.heroId === 'ren' ? t : t.replace(/little captain/g, 'little ' + k).replace(/\bexile\b/g, k).replace(/a man with no army/g, 'someone with no army').replace(/, captain\./g, ', ' + HN() + '.'); }
+const JOIN = {
+  Ren: ['You followed the smoke as well. I came too late to stop them.', 'Ren. I was a captain once, before the crown sent me away. If you are going after the raiders, so am I.'],
+  Sera: ['Easy. I am not one of them. Sera, of the border wardens.', 'I have tracked these raiders alone for two days. If you are hunting them too, I hunt with you.'],
+  Mira: ['Mira. I was apprentice to the old seer here. They burned her house with all her books in it.', 'My master said the warlord seeks the shards of the old crown. Take me with you. I will be useful.'],
+};
+function joinScene(n, place) {
+  const me = pal([n]), H = HN();
+  const lines = [{ who: n, sp: me.sp, text: JOIN[n][0] }, { who: H, sp: HSP(), text: place === 'ford' ? 'The whole village is gone. Do you know where they were taken?' : 'We are going after the raider camps. We could use you.' }, { who: n, sp: me.sp, text: JOIN[n][1] }];
+  talk(lines, null, () => recruit(n));
+}
+const otherHeroes = () => ['Ren', 'Sera', 'Mira'].filter(n => n !== HN());
 function checkEncounters() {
   const h = G.hero;
   for (const id in G.grpPos) {
@@ -1149,14 +1289,29 @@ function checkEncounters() {
 }
 
 // ---------- party, growth and the bag ----------
-const ALLYINFO = { Ren: { role: 'Exiled captain', spec: 'Fights with combos, dodges and skills. Grows by fighting.' }, Tomas: { role: 'Swordsman', spec: 'Holds the line in close fights.' }, Lin: { role: 'Archer', spec: 'Shoots from long range.' }, Edda: { role: 'Mage', spec: 'Blasts whole groups of raiders.' } };
-const PARTY = ['Ren', 'Tomas', 'Lin', 'Edda'], ATYPE = { Tomas: 'sword', Lin: 'archer', Edda: 'mage' };
+const ALLYINFO = new Proxy({}, { get: (o, n) => n === HN() ? { role: HERO().title.replace('The ', ''), spec: HERO().style + ' Grows by fighting.' } : { role: (G.run.allies[n] || {}).role || 'Ally', spec: (G.run.allies[n] || {}).spec || '' } });
+const ATYPE = new Proxy({}, { get: (o, n) => (G.run.allies[n] || {}).type || 'sword' });
+const partyNames = () => [HN()].concat(G.run.party);
+const inParty = n => G.run.party.includes(n);
+function spawnAlly(n, i) {
+  const A = G.run.allies[n], h = G.hero, sl = SLOTS[i] || [0, 60];
+  const u = mkUnit(A.type, h.x + sl[0], h.y + sl[1], 0, { name: n, slot: i, down: 0, skin: A.skin }); G.units.push(u);
+  refreshMember(n); u.hp = u.max; return u;
+}
+function recruit(n, def) {
+  const R = G.run; if (inParty(n)) return;
+  R.allies[n] = Object.assign({ lvl: Math.max(1, R.lvl - 1), xp: 0, gear: {} }, ALLYDEF[n] || {}, def || {});
+  R.party.push(n); const u = spawnAlly(n, R.party.length - 1);
+  G.fx.push({ k: 'ring', x: u.x, y: u.y, t: .7, m: .7, s: 60, c: '#ffd166' }); SFX.level();
+  say(n + ' joins your party.', 3); saveRun();
+}
+const SLOTS = [[-38, 22], [34, 28], [0, 54], [-62, 52], [62, 56], [0, 84]];
 const axpNeed = l => 15 + l * 12, trainCost = l => 15 + l * 10;
 const STATKEY = { weapon: 'dmg', armour: 'hp', charm: 'crit' }, STATN = { dmg: 'attack', hp: 'health', crit: '% critical' };
-function memberGear(name) { return name === 'Ren' ? G.run.gear : G.run.allies[name].gear; }
-function memberUnit(name) { return name === 'Ren' ? G.hero : G.units.find(u => u.name === name && u.side === 0); }
+function memberGear(name) { return name === HN() ? G.run.gear : G.run.allies[name].gear; }
+function memberUnit(name) { return name === HN() ? G.hero : G.units.find(u => u.name === name && u.side === 0); }
 function memberStats(name, gear) {
-  if (name === 'Ren') return stats(gear);
+  if (name === HN()) return stats(gear);
   const T = UT[ATYPE[name]], A = G.run.allies[name], g = gear || A.gear, l = A.lvl - 1;
   return { dmg: T.dmg * (1 + .12 * l) + (g.weapon ? g.weapon.v * .5 : 0), hp: Math.round(T.hp * (1 + .15 * l) + (g.armour ? g.armour.v * .6 : 0)), crit: 5 + (g.charm ? g.charm.v : 0) };
 }
@@ -1179,7 +1334,7 @@ function portraitTo(c, sp) {
   const [x, y, w, , fx] = A.fr[0], cw = Math.min(w, 160), sx0 = clamp(x + fx - cw / 2, x, x + w - cw);
   g.drawImage(A.img, sx0, y, cw, cw, n * .03, n * .05, n * .94, n * .94);
 }
-const spOf = name => name === 'Ren' ? 'hero' : UT[ATYPE[name]].sp;
+const spOf = name => name === HN() ? HSP() : (G.run.allies[name] || {}).skin || UT[ATYPE[name]].sp;
 const TIERC = ['#cfd7e2', '#6fd36f', '#5fa8ff', '#c07aff', '#ffb13b'];
 const fmt = v => Math.round(v * 10) / 10;
 function deltaText(name, item) {
@@ -1208,7 +1363,7 @@ let BG = null; // drawer state: tab, selected member, open item or slot
 function openBag(tab, name) {
   if (!G || G.over || G.dlg) return;
   G.paused = 1; G.atkHeld = 0; inp.id = -1; inp.on = 0; inp.x = inp.y = 0;
-  BG = { tab: tab || 'party', sel: name || 'Ren', item: null, slot: null }; G.run.newItems = 0;
+  BG = { tab: tab || 'party', sel: name || HN(), item: null, slot: null }; G.run.newItems = 0;
   renderBag(); $('bag').classList.add('on');
 }
 function closeBag() { BG = null; $('bag').classList.remove('on'); if (G) { G.paused = 0; saveRun(); } }
@@ -1218,8 +1373,8 @@ function renderBag() {
   document.querySelectorAll('.btabs button').forEach(b => b.classList.toggle('sel', b.dataset.t === BG.tab));
   let h = '';
   if (BG.tab === 'party') {
-    h += '<div class="chips">' + PARTY.map(n => { const u = memberUnit(n), l = n === 'Ren' ? R.lvl : R.allies[n].lvl; return '<button class="chip' + (BG.sel === n ? ' sel' : '') + '" data-m="' + n + '"><canvas width="96" height="96" data-sp="' + spOf(n) + '"></canvas><b>' + n + '</b><small>' + (u && u.down ? 'fallen' : 'Level ' + l) + '</small></button>'; }).join('') + '</div>';
-    const n = BG.sel, u = memberUnit(n), s = memberStats(n), gear = memberGear(n), isRen = n === 'Ren', A = isRen ? null : R.allies[n];
+    h += '<div class="chips">' + partyNames().map(n => { const u = memberUnit(n), l = n === HN() ? R.lvl : R.allies[n].lvl; return '<button class="chip' + (BG.sel === n ? ' sel' : '') + '" data-m="' + n + '"><canvas width="96" height="96" data-sp="' + spOf(n) + '"></canvas><b>' + n + '</b><small>' + (u && u.down ? 'fallen' : 'Level ' + l) + '</small></button>'; }).join('') + '</div>';
+    const n = BG.sel, u = memberUnit(n), s = memberStats(n), gear = memberGear(n), isRen = n === HN(), A = isRen ? null : R.allies[n];
     const lvl = isRen ? R.lvl : A.lvl, xp = isRen ? R.xp : A.xp, need = isRen ? xpNeed(R.lvl) : axpNeed(A.lvl);
     h += '<div class="mcard"><div class="mtop"><canvas width="160" height="160" data-sp="' + spOf(n) + '"></canvas><div><div class="mname">' + n + '</div><div class="mrole">' + ALLYINFO[n].role + '</div><div class="mspec">' + ALLYINFO[n].spec + '</div></div></div>';
     h += '<div class="srow"><span>Level ' + lvl + '</span><span>' + xp + ' / ' + need + ' experience</span></div>' + bar(xp / need, '#9f7aff');
@@ -1227,7 +1382,7 @@ function renderBag() {
     h += '<div class="stats"><div><b>' + fmt(s.dmg) + '</b><span>Attack</span></div><div><b>' + s.hp + '</b><span>Health</span></div><div><b>' + s.crit + '%</b><span>Critical</span></div></div>';
     if (!isRen) {
       const back = A.order === 'back', rt = A.retreat !== false;
-      h += '<div class="grp">Orders</div><div class="acts"><button class="ord' + (!back ? ' on' : '') + '" data-ord="fight"><b>Fight</b><small>Joins every fight near Ren</small></button><button class="ord' + (back ? ' on' : '') + '" data-ord="back"><b>Stay behind me</b><small>Keeps out of fights and heals</small></button></div>';
+      h += '<div class="grp">Orders</div><div class="acts"><button class="ord' + (!back ? ' on' : '') + '" data-ord="fight"><b>Fight</b><small>Joins every fight near ' + HN() + '</small></button><button class="ord' + (back ? ' on' : '') + '" data-ord="back"><b>Stay behind me</b><small>Keeps out of fights and heals</small></button></div>';
       h += '<button class="slot" data-rt="1" style="margin-top:6px"><span>Pull back when badly hurt</span><b style="color:' + (rt ? '#6fd36f' : '#ff8a7a') + '">' + (rt ? 'On' : 'Off') + '</b></button>';
     }
     { const ap = isRen ? R.autoPot !== false : A.autoPot !== false; h += '<div class="grp">Potions</div><button class="slot" data-ap="1"><span>Drink a potion below 25% health</span><b style="color:' + (ap ? '#6fd36f' : '#ff8a7a') + '">' + (ap ? 'On' : 'Off') + '</b></button><div class="note2" style="padding-top:0">Uses a potion from your shared stock of ' + R.potions + '.</div>'; }
@@ -1249,11 +1404,11 @@ function renderBag() {
   } else {
     h += '<div class="srow big"><span>' + R.gold + ' gold</span><span>' + R.bag.length + ' / 24 items</span></div>';
     h += '<div class="item potion' + (BG.item === 'pot' ? ' open' : '') + '" data-it="pot"><b>Healing potion × ' + R.potions + '</b><small>Heals almost half of someone\'s health.</small></div>';
-    if (BG.item === 'pot') h += '<div class="opts">' + PARTY.map(n => { const u = memberUnit(n); return '<button class="opt" data-pot="' + n + '"' + (!u || u.down || !R.potions || u.hp >= u.max ? ' disabled' : '') + '><b>' + (n === 'Ren' ? 'Drink' : 'Give to ' + n) + '</b><small>' + (u ? Math.ceil(u.hp) + ' / ' + u.max + ' health' : '') + '</small></button>'; }).join('') + '</div>';
+    if (BG.item === 'pot') h += '<div class="opts">' + partyNames().map(n => { const u = memberUnit(n); return '<button class="opt" data-pot="' + n + '"' + (!u || u.down || !R.potions || u.hp >= u.max ? ' disabled' : '') + '><b>' + (n === 'Ren' ? 'Drink' : 'Give to ' + n) + '</b><small>' + (u ? Math.ceil(u.hp) + ' / ' + u.max + ' health' : '') + '</small></button>'; }).join('') + '</div>';
     if (!R.bag.length) h += '<div class="empty">Gear you find goes here. Defeat raiders and open chests to find more.</div>';
     R.bag.forEach((it, i) => {
       h += '<div class="item' + (BG.item === i ? ' open' : '') + '" data-it="' + i + '" style="border-color:' + TIERC[it.tier] + '66"><b style="color:' + TIERC[it.tier] + '">' + it.name + '</b><small>' + it.slot[0].toUpperCase() + it.slot.slice(1) + ' · +' + it.v + ' ' + SLOTN[it.slot] + '</small></div>';
-      if (BG.item === i) h += '<div class="opts">' + PARTY.map(n => '<button class="opt" data-give="' + i + '" data-to="' + n + '"><b>' + (n === 'Ren' ? 'Equip on Ren' : 'Give to ' + n) + '</b><small>' + deltaText(n, it) + '</small></button>').join('') + '<button class="opt ghost" data-sell="' + i + '"><b>Sell</b><small>' + sellPrice(it) + ' gold</small></button></div>';
+      if (BG.item === i) h += '<div class="opts">' + partyNames().map(n => '<button class="opt" data-give="' + i + '" data-to="' + n + '"><b>' + (n === HN() ? 'Equip on ' + n : 'Give to ' + n) + '</b><small>' + deltaText(n, it) + '</small></button>').join('') + '<button class="opt ghost" data-sell="' + i + '"><b>Sell</b><small>' + sellPrice(it) + ' gold</small></button></div>';
     });
   }
   body.innerHTML = h;
@@ -1262,7 +1417,7 @@ function renderBag() {
 $('bagBody').addEventListener('click', e => {
   const b = e.target.closest('[data-ap],[data-ord],[data-rt],[data-m],[data-slot],[data-eq],[data-off],[data-pot],[data-train],[data-it],[data-give],[data-sell]'); if (!b || b.disabled || !BG) return;
   const R = G.run, d = b.dataset;
-  if (d.ap) { if (BG.sel === 'Ren') R.autoPot = R.autoPot === false; else { const A = R.allies[BG.sel]; A.autoPot = A.autoPot === false; } saveRun(); }
+  if (d.ap) { if (BG.sel === HN()) R.autoPot = R.autoPot === false; else { const A = R.allies[BG.sel]; A.autoPot = A.autoPot === false; } saveRun(); }
   else if (d.ord) { R.allies[BG.sel].order = d.ord; saveRun(); }
   else if (d.rt) { const A = R.allies[BG.sel]; A.retreat = A.retreat === false; saveRun(); }
   else if (d.m) { BG.sel = d.m; BG.slot = null; }
@@ -1330,25 +1485,36 @@ function drawFields() {
 }
 // ---------- places to find ----------
 function worldTick() {
-  const h = G.hero, R = G.run;
+  const h = G.hero, R = G.run, C = G.captive;
+  if (C && !inParty(C.name) && Math.hypot(C.x - h.x, C.y - h.y) < 110 && (G.met[C.id] >= 2 || !groupOf(C.id).length)) {
+    G.captive = null; const H = HN();
+    talk(G.run.heroId === 'ren'
+      ? [{ who: 'Tomas', sp: 'ally', text: 'Captain? They told us you were hanged at the capital.' }, { who: H, sp: HSP(), text: 'Not yet. Can you still hold a sword, Tomas?' }, { who: 'Tomas', sp: 'ally', text: 'For you? Always. Let me find my shield.' }]
+      : [{ who: 'Tomas', sp: 'ally', text: 'You came for me? I am Tomas. I served in the old guard, before the gates fell.' }, { who: H, sp: HSP(), text: 'The raiders are burning the Marches. I could use a sword I can trust.' }, { who: 'Tomas', sp: 'ally', text: 'Then you have one. Lead on.' }],
+      null, () => recruit('Tomas'));
+    return;
+  }
   if (Math.hypot(h.x - G.lastRev.x, h.y - G.lastRev.y) > 40) { reveal(h.x, h.y, 330); G.lastRev = { x: h.x, y: h.y }; }
-  G.camps.forEach((c, i) => { if (!c.found && Math.hypot(c.x - h.x, c.y - h.y) < 430) findCamp(i, 'Edda', 'mage', 'Smoke and shouting ahead. That is a raider camp.'); });
+  G.camps.forEach((c, i) => { if (!c.found && Math.hypot(c.x - h.x, c.y - h.y) < 430) (() => { const q = pal(['Mira', 'Sera', 'Tomas', 'Ren']); findCamp(i, q.who, q.sp, 'Smoke and shouting ahead. That is a raider camp.'); })(); });
   TOWERS.forEach((t, i) => {
     if (R.towers[i] || Math.hypot(t.x - h.x, t.y - h.y) > 60) return;
     R.towers[i] = 1; reveal(t.x, t.y, 950); let n = 0;
     G.camps.forEach((c, j) => { if (!c.found && Math.hypot(c.x - t.x, c.y - t.y) < 1250) { c.found = 1; reveal(c.x, c.y, 260); n++; } });
     saveRun(); SFX.gear();
-    talk([{ who: 'Lin', sp: 'bow', text: n ? 'From up here I can see for miles. There, ' + (n > 1 ? n + ' columns of smoke. Raider camps.' : 'a column of smoke. A raider camp.') + ' I have marked them on the map.' : 'From up here I can see for miles. No raider smoke nearby, but the land is on the map now.' }]);
+    talk([{ ...pal(['Sera', 'Tomas', 'Mira', 'Ren']), text: n ? 'From up here I can see for miles. There, ' + (n > 1 ? n + ' columns of smoke. Raider camps.' : 'a column of smoke. A raider camp.') + ' I have marked them on the map.' : 'From up here I can see for miles. No raider smoke nearby, but the land is on the map now.' }]);
   });
   if (SHRINE && Math.hypot(SHRINE.x - h.x, SHRINE.y - h.y) < 65 && G.t > (G.shrineT || 0)) {
     G.shrineT = G.t + 90; h.hp = h.max;
     for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = u.max;
     SFX.level(); G.fx.push({ k: 'ring', x: SHRINE.x, y: SHRINE.y, t: .9, m: .9, s: 120, c: '#9fe8ff' });
-    if (!R.shrineSeen) { R.shrineSeen = 1; talk([{ who: 'Edda', sp: 'mage', text: 'An old shrine of the river spirit. I can feel it mending us. We can come back whenever the fighting gets hard.' }]); } else say('The shrine heals your whole party.');
+    const sj = otherHeroes()[1];
+    if (!R.shrineSeen) { R.shrineSeen = 1; talk([{ ...pal(['Mira', 'Sera', 'Tomas', 'Ren']), text: 'An old shrine of the river spirit. I can feel it mending us. We can come back whenever the fighting gets hard.' }], null, () => { if (!inParty(sj)) joinScene(sj, 'shrine'); }); }
+    else if (!inParty(sj)) joinScene(sj, 'shrine'); else say('The shrine heals your whole party.');
   }
   if (BURNED && !R.burnedSeen && Math.hypot(BURNED.x - h.x, BURNED.y - h.y) < 240) {
     R.burnedSeen = 1; saveRun();
-    talk([{ who: 'Tomas', sp: 'ally', text: 'Harrow\'s Ford. I bought bread here last spring.' }, { who: 'Edda', sp: 'mage', text: 'No bodies. They took the people with them. Wagons went east, towards the hills.' }, { who: 'Ren', sp: 'hero', text: 'Then they are still alive. Every camp we burn brings us closer to where they were taken.' }]);
+    const fj = otherHeroes()[0];
+    talk([{ ...pal(['Tomas']), text: 'Harrow\'s Ford. Smoke still rising. They did not leave a single house standing.' }, { who: HN(), sp: HSP(), text: 'No bodies. They took the people with them. Wagon tracks lead east, towards the hills.' }], null, () => { if (!inParty(fj)) joinScene(fj, 'ford'); });
   }
 }
 function findCamp(i, who, sp, line) {
@@ -1399,8 +1565,8 @@ function win() {
   if (G.over) return; saveRun(); G.over = 1; SFX.win();
   const R = G.run; SV.run = null; save();
   $('overTitle').textContent = 'The Marches are free';
-  $('overInfo').textContent = 'All four raider camps are ash. Ren reached level ' + R.lvl + ' and carries ' + R.gold + ' gold. This is as far as the test build goes for now.';
-  $('again').textContent = 'Play the stage again';
+  $('overInfo').textContent = 'All four raider camps are ash. ' + HN() + ' reached level ' + R.lvl + ' and carries ' + R.gold + ' gold. This is as far as the test build goes for now.';
+  $('again').textContent = 'Choose a hero and play again';
   $('over').classList.add('on');
 }
 function lose() {
@@ -1480,12 +1646,24 @@ function pause() { if (BG) closeBag(); if (G.mapOpen) G.mapOpen = 0;
 function resume() { G.paused = 0; $('pause').classList.remove('on'); }
 function menu() { if (BG) closeBag(); if (G && G.dlg) closeTalk(); if (G && !G.over) saveRun(); G = null; ['pause', 'over'].forEach(id => $(id).classList.remove('on')); refreshMenu(); $('menu').classList.add('on'); }
 function refreshMenu() { $('voiceBtn').textContent = 'Voices: ' + (SV.voice ? 'on' : 'off'); $('playBtn').textContent = SV.run ? 'Continue' : 'Begin'; $('newBtn').style.display = SV.run ? '' : 'none'; $('sndBtn').textContent = 'Sound: ' + (SV.snd ? 'on' : 'off'); }
-$('playBtn').onclick = () => start(false);
-$('newBtn').onclick = () => start(true);
+$('playBtn').onclick = () => SV.run ? start(false) : openPick();
+$('newBtn').onclick = () => openPick();
+$('pickBack').onclick = () => { $('pick').classList.remove('on'); $('menu').classList.add('on'); };
+function openPick() {
+  ['menu', 'pause', 'over'].forEach(id => $(id).classList.remove('on')); $('pick').classList.add('on');
+  const L = $('pickList'); L.innerHTML = '';
+  for (const id in HEROES) {
+    const H = HEROES[id], d = document.createElement('div'); d.className = 'hcard' + (H.ready ? '' : ' locked');
+    d.innerHTML = '<div class="top"><canvas width="128" height="128"></canvas><div><b>' + H.name + '</b><small>' + H.title + '</small></div></div><p>' + H.style + '</p><p><i>Goal:</i> ' + H.goal + '</p><p><i>Strong:</i> ' + H.strong + ' · <i>Weak:</i> ' + H.weak + '</p>' +
+      '<button class="play"' + (H.ready ? '' : ' disabled') + '>' + (H.ready ? 'Play as ' + H.name : 'Coming soon') + '</button>';
+    if (H.ready) { const c = d.querySelector('canvas'), draw = () => portraitTo(c, H.sp); A2[H.sp].ok ? draw() : A2[H.sp].img.addEventListener('load', draw); d.querySelector('.play').onclick = () => { if (SV.run && !confirm('Start a new adventure as ' + H.name + '? Your current one will be replaced.')) return; $('pick').classList.remove('on'); start(true, id); }; }
+    L.appendChild(d);
+  }
+}
 $('resumeBtn').onclick = resume;
 $('quitBtn').onclick = menu;
 $('menuBtn').onclick = menu;
-$('again').onclick = () => start(false);
+$('again').onclick = () => SV.run ? start(false) : openPick();
 $('voiceBtn').onclick = () => { SV.voice = SV.voice ? 0 : 1; save(); refreshMenu(); if (SV.voice) speak('Ren', 'For Aldmere.'); };
 $('sndBtn').onclick = () => { SV.snd = SV.snd ? 0 : 1; save(); refreshMenu(); };
 try { localStorage.removeItem('bannersSave1'); } catch (e) {}
