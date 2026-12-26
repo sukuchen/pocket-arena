@@ -73,6 +73,13 @@
   .hcard p { margin: 0; font-size: 13.5px; line-height: 1.4; opacity: .9; }
   .hcard .play { margin-top: 4px; padding: 10px; border-radius: 12px; border: 0; background: #b8862b; color: #fff; font-weight: 700; font-size: 15px; }
   .hcard.locked .play { background: rgba(255,255,255,.1); }
+  .ic { display: inline-block; vertical-align: middle; margin-right: 8px; background-image: url(art/icons.webp); background-repeat: no-repeat; flex: none; }
+  .item .ic { float: left; margin: 0 10px 0 0; }
+  #scene { position: fixed; inset: 0; z-index: 14; display: none; background: #000; }
+  #scene.on { display: block; animation: scIn .6s ease; }
+  #scene img { width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
+  @keyframes scIn { from { opacity: 0; } to { opacity: 1; } }
+  #menu, #pick { background: linear-gradient(180deg, rgba(8,12,8,.25) 0%, rgba(8,12,8,.55) 40%, rgba(8,12,8,.93) 75%), url(art/title.webp) center top / cover no-repeat, #0b110c; }
   .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
   .chip { padding: 6px 2px; background: rgba(255,255,255,.07); border: 2px solid transparent; font-weight: 600; }
   .chip.sel { border-color: #ffd166; background: rgba(255,209,102,.14); }
@@ -127,6 +134,7 @@
 
 <div class="screen dim" id="pick"><div class="pickwrap"><h2>Choose your hero</h2><div class="sub">Each hero has their own reasons, strengths and weak spots. The others may cross your path.</div><div id="pickList"></div><button class="ghost" id="pickBack">Back</button></div></div>
 
+<div id="scene"><img alt=""></div>
 <div id="dlg"><div class="dbox"><canvas id="dPort" width="168" height="168"></canvas><div class="dmain"><div id="dName"></div><div id="dText"></div><div id="dChoices"></div><div id="dHint">tap to continue</div></div></div></div>
 
 <div id="bag"><div class="bpanel"><div class="bhead"><div class="btitle">Party and bag</div><div class="btabs"><button data-t="party">Party</button><button data-t="items">Bag</button></div><button id="bagX">Back to the fight</button></div><div id="bagBody"></div></div></div>
@@ -247,13 +255,24 @@ const BA = {
   shrine: { z: 1.25, fr: [[0,0,166,203,83.1,169.9]] },
   rubble: { fr: [[0,0,124,55,62.2,29.5],[128,0,149,85,74.6,47.1],[281,0,183,105,91.6,58.0]] },
 };
+const NB = { cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, bridge: { w: 0, ay: .55 } };
+for (const k in NB) { const B = NB[k]; B.img = new Image(); B.img.onload = () => { B.ok = 1; }; B.img.src = 'art/b_' + k + '.webp'; }
+const ICONS = new Image(); ICONS.onload = () => { ICONS.ok = 1; }; ICONS.src = 'art/icons.webp';
+const PARCH = new Image(); PARCH.onload = () => { PARCH.ok = 1; }; PARCH.src = 'art/parchment.webp';
+// icon cells in icons.webp: [column, row], 112 px each
+const ICON = { weapon: [[0, 0], [1, 0], [1, 0], [2, 0], [2, 0]], armour: [[1, 1], [0, 1], [2, 1], [3, 1], [3, 1]], charm: [[4, 1], [7, 1], [5, 1], [6, 1], [2, 3]], potion: [0, 2], gold: [1, 2], purse: [2, 2], chest: [3, 2], chestOpen: [4, 2] };
+const iconOf = g => g.slot ? ICON[g.slot][g.tier] || ICON[g.slot][0] : ICON[g];
+function drawIcon(c, sz) { if (!ICONS.ok) return false; cx.drawImage(ICONS, c[0] * 112, c[1] * 112, 112, 112, -sz / 2, -sz / 2, sz, sz); return true; }
+const iconHtml = (c, sz) => '<i class="ic" style="width:' + sz + 'px;height:' + sz + 'px;background-size:' + sz * 8 + 'px ' + sz * 4 + 'px;background-position:-' + c[0] * sz + 'px -' + c[1] * sz + 'px"></i>';
+function nImg(k, flip) { const B = NB[k]; if (!B || !B.ok) return false; const w = B.w, h = B.img.height * w / B.img.width; if (flip) cx.scale(-1, 1); cx.drawImage(B.img, -w / 2, -h * B.ay, w, h); if (flip) cx.scale(-1, 1); return true; }
+const BURNH = [[-125, -45, 0], [115, -75, 1], [10, 95, 0]];
 for (const k in BA) { const A = BA[k]; A.img = new Image(); A.img.onload = () => { A.ok = 1; }; A.img.src = '../siege/b_' + k + '.webp'; }
 
 // gear: three slots. Better gear is put on straight away; the rest is sold for gold
 const GEAR = {
   weapon: [['Rusty sword', 1], ['Iron sword', 2], ['Steel blade', 4], ['Captain\'s sabre', 6], ['Ember blade', 9]],
   armour: [['Padded coat', 10], ['Leather jerkin', 20], ['Chain shirt', 35], ['Scale armour', 50], ['Warden plate', 70]],
-  charm:  [['Lucky coin', 4], ['Hawk feather', 7], ['Wolf tooth', 10], ['Silver locket', 14], ['Oath ring', 18]],
+  charm:  [['Lucky coin', 4], ['Hawk feather', 7], ['Wolf tooth', 10], ['Jade ring', 14], ['Oath ring', 18]],
 };
 const SLOTN = { weapon: 'attack', armour: 'health', charm: '% critical hits' };
 
@@ -408,7 +427,7 @@ function makeWorld(seed) {
     if (!p) for (let k = 0; k < 200 && !p; k++) { const x = R1(200, MW - 200), y = R1(200, MH - 200); if (fromStart(x, y) > 800 && !nearWater(x, y, 100) && PATROLS.every(o => Math.hypot(o.x - x, o.y - y) > 450) && CAMPS.every(c => Math.hypot(c.x - x, c.y - y) > 400)) p = { x, y }; }
     if (p) PATROLS.push(p);
   }
-  VILLAGE = [{ k: 'hall', fr: 1, x: START.x - 130, y: START.y - 150 }, { k: 'mine', fr: 0, x: START.x + 160, y: START.y + 150 }, { k: 'barracks', fr: 0, x: START.x - 210, y: START.y + 140 }];
+  VILLAGE = [{ k: 'cottage', x: START.x - 130, y: START.y - 150 }, { k: 'well', x: START.x + 160, y: START.y + 150 }, { k: 'smithy', x: START.x - 210, y: START.y + 140, flip: 1 }];
   const poi = [START, BURNED, SHRINE].concat(TOWERS, RUINS);
   const clear = (x, y, m) => nearRoad(x, y, 62 + m) || nearWater(x, y, 30 + m) || CAMPS.some(c => Math.hypot(x - c.x, y - c.y) < 250 + m) || CHESTS.some(c => Math.hypot(x - c.x, y - c.y) < 60 + m) || poi.some(p => Math.hypot(x - p.x, y - p.y) < 170 + m) || Math.hypot(x - START.x, y - START.y) < 400 + m || FARMS.some(f => Math.abs(x - f.x) < f.w / 2 + 50 + m && Math.abs(y - f.y) < f.h / 2 + 50 + m) || BRIDGES.some(b => Math.hypot(x - b.x, y - b.y) < 110) || (FORD && Math.hypot(x - FORD.x, y - FORD.y) < 120);
   // rocky ridges with a pass or two
@@ -430,7 +449,8 @@ function makeWorld(seed) {
   for (let y = 0; y <= MH; y += 70) for (const x of [20, MW - 20]) TREES.push({ x: x + R1(-20, 20), y: y + R1(-15, 15), s: R1(1, 1.5), v: Math.floor(srnd() * 3), r: 18, rock: 0 });
   for (const t of TOWERS) TREES.push({ x: t.x, y: t.y - 6, s: 1, r: 26, hide: 1 });
   if (SHRINE) TREES.push({ x: SHRINE.x, y: SHRINE.y - 8, s: 1, r: 22, hide: 1 });
-  for (const v of VILLAGE) TREES.push({ x: v.x, y: v.y - 14, s: 1, r: v.k === 'mine' ? 34 : 44, hide: 1 });
+  for (const v of VILLAGE) TREES.push({ x: v.x, y: v.y - 14, s: 1, r: v.k === 'well' ? 24 : 44, hide: 1 });
+  if (BURNED) for (const [ox, oy] of BURNH) TREES.push({ x: BURNED.x + ox, y: BURNED.y + oy - 14, s: 1, r: 40, hide: 1 });
   for (let i = 0; i < 2600; i++) { const x = srnd() * MW, y = srnd() * MH; if (!nearWater(x, y, 0)) DECO.push({ x, y, k: srnd(), s: .7 + srnd() * .8 }); }
   for (let i = 0; i < 260; i++) { const t = srnd(), k = Math.floor(t * (RIVER.length - 1)), a = RIVER[k], b = RIVER[k + 1], side = srnd() < .5 ? -1 : 1; DECO.push({ x: a.x + (b.x - a.x) * srnd() + side * (RIVW / 2 + 4 + srnd() * 10), y: a.y + (b.y - a.y) * srnd(), k: 2, s: .8 + srnd() * .6 }); }
   buildGrid();
@@ -529,6 +549,7 @@ function drawTree(t) {
 function drawChest(c) {
   at(c.x, c.y);
   cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 2, 16, 5);
+  if (ICONS.ok) { cx.translate(0, -14); drawIcon(c.open ? ICON.chestOpen : ICON.chest, 36); if (!c.open && Math.sin(G.t * 4 + c.x) > .6) { cx.fillStyle = 'rgba(255,240,170,.85)'; circ(cx, 10, -12, 1.8); } return; }
   cx.fillStyle = '#6b3f1d'; rr(cx, -13, -14, 26, 15, 2);
   cx.fillStyle = '#c9952c'; cx.fillRect(-13, -9, 26, 2.5); cx.fillRect(-2, -12, 4, 6);
   if (c.open) { cx.fillStyle = '#4a2a12'; rr(cx, -13, -24, 26, 9, 3); cx.fillStyle = '#2a170a'; cx.fillRect(-11, -15, 22, 3); }
@@ -551,7 +572,7 @@ function mkUnit(t, x, y, side, extra) {
   if (side === 1 && SKINS[t]) { const k = pick(SKINS[t]); u.skin = k; u.rname = SKIN[k][0]; u.sk = SKIN[k][1]; }
   return u;
 }
-function newRun(heroId) { const sd = Math.floor(Math.random() * 2e9) + 1; makeWorld(sd); return { heroId: heroId || 'ren', party: [], seed: sd, hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], found: [0, 0, 0, 0], towers: [0, 0, 0], fog: '', chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, bag: [], allies: {}, t: 0 }; }
+function newRun(heroId) { const sd = Math.floor(Math.random() * 2e9) + 1; makeWorld(sd); return { heroId: heroId || 'ren', comp: pickComp(heroId || 'ren'), party: [], seed: sd, hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], found: [0, 0, 0, 0], towers: [0, 0, 0], fog: '', chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, bag: [], allies: {}, t: 0 }; }
 function start(fresh, heroId) {
   if (fresh || !SV.run) SV.run = newRun(heroId);
   const R = SV.run;
@@ -563,6 +584,7 @@ function start(fresh, heroId) {
     R.party = Object.keys(R.allies);
   }
   R.party = R.party || [];
+  if (!R.comp) R.comp = COMPANIONS[R.heroId];
   R.towers = R.towers || [0, 0, 0]; R.found = R.found || [0, 0, 0, 0]; R.camps = R.camps || [0, 0, 0, 0]; R.chests = R.chests || [];
   for (const n of R.party) R.allies[n] = Object.assign({}, ALLYDEF[n] || {}, R.allies[n]);
   let redrawn = 0;
@@ -1102,21 +1124,23 @@ function bImg(k, fr) { const A = BA[k]; if (!A.ok) return; const [x, y, w, h, ax
 function hpBar(x, y, w, f, col) { scr(); cx.fillStyle = 'rgba(0,0,0,.55)'; rr(cx, x - w / 2 - 1, y - 1, w + 2, 6, 3); cx.fillStyle = col; rr(cx, x - w / 2, y, Math.max(0, w * f), 4, 2); }
 function drawLoot(l) {
   at(l.x, l.y); cx.fillStyle = 'rgba(0,0,0,.22)'; ell(cx, 0, 0, 5, 2); cx.translate(0, -l.z - 4 - Math.sin(G.t * 4 + l.x) * 1.2);
-  if (l.k === 'gold') { cx.fillStyle = '#a8740f'; circ(cx, 0, .6, 4.2); cx.fillStyle = '#ffcf3a'; circ(cx, 0, 0, 4); cx.fillStyle = '#ffe27a'; circ(cx, -1, -1, 2); }
+  if ((l.k === 'gold' || l.k === 'potion') && drawIcon(ICON[l.k], 18)) {}
+  else if (l.k === 'gold') { cx.fillStyle = '#a8740f'; circ(cx, 0, .6, 4.2); cx.fillStyle = '#ffcf3a'; circ(cx, 0, 0, 4); cx.fillStyle = '#ffe27a'; circ(cx, -1, -1, 2); }
   else if (l.k === 'potion') { cx.fillStyle = '#e8435f'; circ(cx, 0, 0, 4.5); cx.fillStyle = '#cfd7e2'; cx.fillRect(-1.5, -8, 3, 4); cx.fillStyle = 'rgba(255,255,255,.6)'; circ(cx, -1.5, -1.5, 1.3); }
-  else { const col = ['#cfd7e2', '#6fd36f', '#5fa8ff', '#c07aff', '#ffb13b'][l.v.tier]; cx.fillStyle = col; cx.globalAlpha = .35 + Math.sin(G.t * 6) * .15; circ(cx, 0, -2, 9); cx.globalAlpha = 1; cx.fillStyle = '#3a2a1a'; rr(cx, -5, -7, 10, 10, 2); cx.fillStyle = col; rr(cx, -4, -6, 8, 8, 2); }
+  else { const col = ['#cfd7e2', '#6fd36f', '#5fa8ff', '#c07aff', '#ffb13b'][l.v.tier]; cx.fillStyle = col; cx.globalAlpha = .35 + Math.sin(G.t * 6) * .15; circ(cx, 0, -2, 11); cx.globalAlpha = 1; if (drawIcon(iconOf(l.v), 22)) return; cx.fillStyle = '#3a2a1a'; rr(cx, -5, -7, 10, 10, 2); cx.fillStyle = col; rr(cx, -4, -6, 8, 8, 2); }
 }
 function draw() {
   drawGround();
   drawWarnings();
   const list = [];
   for (const t of TREES) if (!t.hide && onScreen(t.x, t.y, 80 * Z)) list.push({ y: t.y, d: () => drawTree(t) });
-  for (const t of TOWERS) if (onScreen(t.x, t.y, 200 * Z)) list.push({ y: t.y, d: () => { at(t.x, t.y); bImg('archer', 0); } });
-  if (SHRINE && onScreen(SHRINE.x, SHRINE.y, 200 * Z)) list.push({ y: SHRINE.y, d: () => { at(SHRINE.x, SHRINE.y); bImg('shrine', 0); } });
-  if (BURNED) for (const [ox, oy, f] of [[-90, -30, 2], [70, -50, 1], [20, 60, 2], [-120, 70, 0], [130, 50, 1]]) if (onScreen(BURNED.x + ox, BURNED.y + oy, 150 * Z)) list.push({ y: BURNED.y + oy, d: () => { at(BURNED.x + ox, BURNED.y + oy); bImg('rubble', f); } });
-  for (const v of VILLAGE) if (onScreen(v.x, v.y, 200 * Z)) list.push({ y: v.y, d: () => { at(v.x, v.y); bImg(v.k, v.fr); } });
+  for (const t of TOWERS) if (onScreen(t.x, t.y, 200 * Z)) list.push({ y: t.y, d: () => { at(t.x, t.y); nImg('tower') || bImg('archer', 0); } });
+  if (SHRINE && onScreen(SHRINE.x, SHRINE.y, 200 * Z)) list.push({ y: SHRINE.y, d: () => { at(SHRINE.x, SHRINE.y); nImg('shrine') || bImg('shrine', 0); } });
+  if (BURNED) for (const [ox, oy, f] of BURNH) if (onScreen(BURNED.x + ox, BURNED.y + oy, 200 * Z)) list.push({ y: BURNED.y + oy, d: () => { at(BURNED.x + ox, BURNED.y + oy); nImg('burned', f) || bImg('rubble', 1); } });
+  if (BURNED) for (const [ox, oy, f] of [[-40, 30, 2], [150, 40, 0]]) if (onScreen(BURNED.x + ox, BURNED.y + oy, 150 * Z)) list.push({ y: BURNED.y + oy, d: () => { at(BURNED.x + ox, BURNED.y + oy); bImg('rubble', f); } });
+  for (const v of VILLAGE) if (onScreen(v.x, v.y, 200 * Z)) list.push({ y: v.y, d: () => { at(v.x, v.y); nImg(v.k, v.flip); } });
   for (const c of G.chests) if (onScreen(c.x, c.y, 40 * Z)) list.push({ y: c.y, d: () => drawChest(c) });
-  for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) bImg('rubble', 2); else { bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
+  for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) bImg('rubble', 2); else { nImg('camp', Math.round(c.x) % 2) || bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
   for (const l of G.loot) if (onScreen(l.x, l.y, 30)) list.push({ y: l.y - 2, d: () => drawLoot(l) });
   if (G.captive && onScreen(G.captive.x, G.captive.y, 80 * Z)) list.push({ y: G.captive.y, d: drawCaptive });
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
@@ -1218,7 +1242,8 @@ function drawPortrait(sp) {
   g.drawImage(A.img, sx0, y, cw, cw, 4, 8, 160, 160);
 }
 // lines: [{who, sp, text}], then optional choices: [{label, sub, cls, off, act}]
-function talk(lines, choices, done) {
+function talk(lines, choices, done, scene) {
+  if (scene) { $('scene').querySelector('img').src = 'art/' + scene + '.webp'; $('scene').classList.add('on'); } else $('scene').classList.remove('on');
   lines = lines.map(l => Object.assign({}, l, { text: fixLine(l.text) }));
   G.dlg = { lines, i: 0, choices: choices || null, done: done || null, shown: 0 };
   G.atkHeld = 0; inp.id = -1; inp.on = 0; inp.x = inp.y = 0;
@@ -1238,7 +1263,7 @@ function nextLine() {
   if (D.i === D.lines.length - 1) { if (D.choices) return; const f = D.done; closeTalk(); if (f) f(); return; }
   D.i++; showLine();
 }
-function closeTalk() { G.dlg = null; $('dlg').classList.remove('on'); try { speechSynthesis.cancel(); } catch (e) {} }
+function closeTalk() { G.dlg = null; $('dlg').classList.remove('on'); $('scene').classList.remove('on'); try { speechSynthesis.cancel(); } catch (e) {} }
 $('dlg').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); nextLine(); });
 
 function meet(id, how) { G.met[id] = how || 1; G.run.met = G.met; }
@@ -1307,7 +1332,7 @@ function openingScene() {
     aldric: ['Everyone says the last heir should hide until the throne is safe. I am tired of hiding.', 'I know the people will not follow me because of a crown. I will have to earn it.', 'A guardsman of the old guard is held by raiders on the road nearby. I start by freeing him.'],
     kaida: ['I marched with the Ash Band for two years. I know how they think, and they know my face.', 'My brother is still with them. To get him back, I need people who will not stab me in the back.', 'They have a guardsman tied up by the road nearby. Freeing him is a start.'],
   }[G.run.heroId];
-  talk(L.map(t => ({ who: H, sp, text: t })), null, () => say('Drag on the left to move. Attack on the right. Find the captured guardsman.', 5));
+  talk(L.map(t => ({ who: H, sp, text: t })), null, () => say('Drag on the left to move. Attack on the right. Find the captured guardsman.', 5), { brann: 's_foundry', ren: 's_ford' }[G.run.heroId]);
 }
 // who speaks a party line: the first of these who is with you, otherwise the hero
 function pal(names) { for (const n of names) if (n === HN() || inParty(n)) return { who: n, sp: spOf(n) }; return { who: HN(), sp: HSP() }; }
@@ -1328,7 +1353,14 @@ function joinScene(n, place) {
 }
 // the two heroes who join you, chosen to cover your weak spot: [at Harrow's Ford, at the shrine]
 const COMPANIONS = { ren: ['Sera', 'Mira'], sera: ['Ren', 'Mira'], mira: ['Brann', 'Sera'], brann: ['Ren', 'Mira'], aldric: ['Brann', 'Sera'], kaida: ['Brann', 'Sera'] };
-const otherHeroes = () => COMPANIONS[G.run.heroId] || ['Sera', 'Mira'];
+// one companion always covers the hero's weak spot; the other can be anyone
+const COMP_CORE = { ren: ['Sera', 'Brann', 'Mira'], sera: ['Ren', 'Aldric'], mira: ['Brann', 'Aldric', 'Ren'], brann: ['Ren', 'Aldric', 'Kaida'], aldric: ['Brann', 'Sera', 'Mira'], kaida: ['Brann', 'Mira', 'Sera'] };
+function pickComp(id) {
+  const me = HEROES[id].name, core = COMP_CORE[id], a = core[Math.floor(Math.random() * core.length)];
+  const rest = ['Ren', 'Sera', 'Mira', 'Brann', 'Aldric', 'Kaida'].filter(n => n !== me && n !== a), b = rest[Math.floor(Math.random() * rest.length)];
+  return Math.random() < .5 ? [a, b] : [b, a];
+}
+const otherHeroes = () => G.run.comp || COMPANIONS[G.run.heroId] || ['Sera', 'Mira'];
 function checkEncounters() {
   const h = G.hero;
   for (const id in G.grpPos) {
@@ -1440,7 +1472,7 @@ function renderBag() {
     h += '<div class="grp">Gear</div>';
     for (const slot of ['weapon', 'armour', 'charm']) {
       const it = gear[slot], open = BG.slot === slot;
-      h += '<button class="slot' + (open ? ' open' : '') + '" data-slot="' + slot + '"><span>' + slot[0].toUpperCase() + slot.slice(1) + '</span><b' + (it ? ' style="color:' + TIERC[it.tier] + '"' : '') + '>' + (it ? it.name + ' <i>+' + it.v + ' ' + SLOTN[slot] + '</i>' : 'empty, tap to equip') + '</b></button>';
+      h += '<button class="slot' + (open ? ' open' : '') + '" data-slot="' + slot + '"><span>' + (it ? iconHtml(iconOf(it), 30) : '') + slot[0].toUpperCase() + slot.slice(1) + '</span><b' + (it ? ' style="color:' + TIERC[it.tier] + '"' : '') + '>' + (it ? it.name + ' <i>+' + it.v + ' ' + SLOTN[slot] + '</i>' : 'empty, tap to equip') + '</b></button>';
       if (open) {
         const opts = R.bag.filter(b => b.slot === slot);
         h += '<div class="opts">' + (opts.length ? opts.map(b => '<button class="opt" data-eq="' + R.bag.indexOf(b) + '"><b style="color:' + TIERC[b.tier] + '">' + b.name + '</b><small>' + deltaText(n, b) + '</small></button>').join('') : '<div class="empty">No ' + slot + ' in your bag yet.</div>') + (it ? '<button class="opt ghost" data-off="' + slot + '">Take off</button>' : '') + '</div>';
@@ -1458,7 +1490,7 @@ function renderBag() {
     if (BG.item === 'pot') h += '<div class="opts">' + partyNames().map(n => { const u = memberUnit(n); return '<button class="opt" data-pot="' + n + '"' + (!u || u.down || !R.potions || u.hp >= u.max ? ' disabled' : '') + '><b>' + (n === 'Ren' ? 'Drink' : 'Give to ' + n) + '</b><small>' + (u ? Math.ceil(u.hp) + ' / ' + u.max + ' health' : '') + '</small></button>'; }).join('') + '</div>';
     if (!R.bag.length) h += '<div class="empty">Gear you find goes here. Defeat raiders and open chests to find more.</div>';
     R.bag.forEach((it, i) => {
-      h += '<div class="item' + (BG.item === i ? ' open' : '') + '" data-it="' + i + '" style="border-color:' + TIERC[it.tier] + '66"><b style="color:' + TIERC[it.tier] + '">' + it.name + '</b><small>' + it.slot[0].toUpperCase() + it.slot.slice(1) + ' · +' + it.v + ' ' + SLOTN[it.slot] + '</small></div>';
+      h += '<div class="item' + (BG.item === i ? ' open' : '') + '" data-it="' + i + '" style="border-color:' + TIERC[it.tier] + '66">' + iconHtml(iconOf(it), 40) + '<b style="color:' + TIERC[it.tier] + '">' + it.name + '</b><small>' + it.slot[0].toUpperCase() + it.slot.slice(1) + ' · +' + it.v + ' ' + SLOTN[it.slot] + '</small></div>';
       if (BG.item === i) h += '<div class="opts">' + partyNames().map(n => '<button class="opt" data-give="' + i + '" data-to="' + n + '"><b>' + (n === HN() ? 'Equip on ' + n : 'Give to ' + n) + '</b><small>' + deltaText(n, it) + '</small></button>').join('') + '<button class="opt ghost" data-sell="' + i + '"><b>Sell</b><small>' + sellPrice(it) + ' gold</small></button></div>';
     });
   }
@@ -1509,6 +1541,7 @@ function drawWater() {
 function drawCrossings() {
   for (const b of BRIDGES) {
     if (!onScreen(b.x, b.y, 120 * Z)) continue;
+    if (NB.bridge.ok && Math.abs(Math.sin(b.a)) < .5) { at(b.x, b.y); const B = NB.bridge, w = (RIVW + 70) * 1.35, hh = B.img.height * w / B.img.width; cx.drawImage(B.img, -w / 2, -hh * B.ay, w, hh); continue; }
     at(b.x, b.y); cx.rotate(b.a); const L = RIVW + 70;
     cx.fillStyle = 'rgba(0,0,0,.25)'; cx.fillRect(-L / 2, -24, L, 56);
     cx.fillStyle = '#86562a'; cx.fillRect(-L / 2, -28, L, 56);
@@ -1542,7 +1575,7 @@ function worldTick() {
     talk(G.run.heroId === 'ren'
       ? [{ who: 'Tomas', sp: 'ally', text: 'Captain? They told us you were hanged at the capital.' }, { who: H, sp: HSP(), text: 'Not yet. Can you still hold a sword, Tomas?' }, { who: 'Tomas', sp: 'ally', text: 'For you? Always. Let me find my shield.' }]
       : [{ who: 'Tomas', sp: 'ally', text: 'You came for me? I am Tomas. I served in the old guard, before the gates fell.' }, { who: H, sp: HSP(), text: 'The raiders are burning the Marches. I could use a sword I can trust.' }, { who: 'Tomas', sp: 'ally', text: 'Then you have one. Lead on.' }],
-      null, () => recruit('Tomas'));
+      null, () => recruit('Tomas'), 's_captive');
     return;
   }
   if (Math.hypot(h.x - G.lastRev.x, h.y - G.lastRev.y) > 40) { reveal(h.x, h.y, 330); G.lastRev = { x: h.x, y: h.y }; }
@@ -1559,13 +1592,13 @@ function worldTick() {
     for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = u.max;
     SFX.level(); G.fx.push({ k: 'ring', x: SHRINE.x, y: SHRINE.y, t: .9, m: .9, s: 120, c: '#9fe8ff' });
     const sj = otherHeroes()[1];
-    if (!R.shrineSeen) { R.shrineSeen = 1; talk([{ ...pal(['Mira', 'Sera', 'Tomas', 'Ren']), text: 'An old shrine of the river spirit. I can feel it mending us. We can come back whenever the fighting gets hard.' }], null, () => { if (!inParty(sj)) joinScene(sj, 'shrine'); }); }
+    if (!R.shrineSeen) { R.shrineSeen = 1; talk([{ ...pal(['Mira', 'Sera', 'Tomas', 'Ren']), text: 'An old shrine of the river spirit. I can feel it mending us. We can come back whenever the fighting gets hard.' }], null, () => { if (!inParty(sj)) joinScene(sj, 'shrine'); }, 's_shrine'); }
     else if (!inParty(sj)) joinScene(sj, 'shrine'); else say('The shrine heals your whole party.');
   }
   if (BURNED && !R.burnedSeen && Math.hypot(BURNED.x - h.x, BURNED.y - h.y) < 240) {
     R.burnedSeen = 1; saveRun();
     const fj = otherHeroes()[0];
-    talk([{ ...pal(['Tomas']), text: 'Harrow\'s Ford. Smoke still rising. They did not leave a single house standing.' }, { who: HN(), sp: HSP(), text: 'No bodies. They took the people with them. Wagon tracks lead east, towards the hills.' }], null, () => { if (!inParty(fj)) joinScene(fj, 'ford'); });
+    talk([{ ...pal(['Tomas']), text: 'Harrow\'s Ford. Smoke still rising. They did not leave a single house standing.' }, { who: HN(), sp: HSP(), text: 'No bodies. They took the people with them. Wagon tracks lead east, towards the hills.' }], null, () => { if (!inParty(fj)) joinScene(fj, 'ford'); }, 's_ford');
   }
 }
 function findCamp(i, who, sp, line) {
@@ -1605,11 +1638,14 @@ function openMap() { if (!G || G.over || G.dlg) return; G.paused = 1; G.mapOpen 
 function closeMap() { G.mapOpen = 0; G.paused = 0; }
 function drawFullMap() {
   scr(); cx.fillStyle = 'rgba(8,12,8,.92)'; cx.fillRect(0, 0, W, H);
+  const P = PARCH.ok;
+  if (P) { const k = Math.max(W / PARCH.width, H / PARCH.height); cx.drawImage(PARCH, (W - PARCH.width * k) / 2, (H - PARCH.height * k) / 2, PARCH.width * k, PARCH.height * k); }
   const S = Math.min(W - SAFE.l - SAFE.r - 32, H - SAFE.t - SAFE.b - 90), X = (W - S) / 2, Y = SAFE.t + 50;
-  cx.font = '700 20px Georgia, serif'; cx.textAlign = 'center'; cx.fillStyle = '#ffd98a'; cx.fillText('The Border Marches', W / 2, SAFE.t + 32);
+  if (P) { cx.fillStyle = 'rgba(70,45,20,.35)'; cx.fillRect(X - 5, Y - 5, S + 10, S + 10); }
+  cx.font = '700 20px Georgia, serif'; cx.textAlign = 'center'; cx.fillStyle = P ? '#4a2e12' : '#ffd98a'; cx.fillText('The Border Marches', W / 2, SAFE.t + 32);
   drawMapAt(X, Y, S, 1);
   const f = G.camps.filter(c => c.found).length, b = G.camps.filter(c => c.burnt).length;
-  cx.font = '600 13px -apple-system, sans-serif'; cx.fillStyle = '#e8e2cc'; cx.fillText('Camps found ' + f + ' of 4 · burned ' + b + '   ·   Climb watchtowers to see further   ·   tap to close', W / 2, Y + S + 24, W - 30);
+  cx.font = '600 13px -apple-system, sans-serif'; cx.fillStyle = P ? '#4a2e12' : '#e8e2cc'; cx.fillText('Camps found ' + f + ' of 4 · burned ' + b + '   ·   Climb watchtowers to see further   ·   tap to close', W / 2, Y + S + 24, W - 30);
 }
 // ---------- end ----------
 function win() {
