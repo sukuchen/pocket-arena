@@ -537,6 +537,8 @@ function drawGround() {
   }
   drawCrossings(); drawFields(); at(0, 0);
   for (const p of [START].concat(CAMPS)) { cx.fillStyle = TEX.road; cx.globalAlpha = .55; ell(cx, p.x, p.y + 10, 190, 130); cx.globalAlpha = 1; }
+  for (const c of G.camps) if (c.burnt && onScreen(c.x, c.y, 220 * Z)) burnedCampFlat(c);
+  at(0, 0);
   for (const d of DECO) {
     if (!onScreen(d.x, d.y, 20)) continue;
     at(d.x, d.y); cx.scale(d.s, d.s);
@@ -627,7 +629,7 @@ function start(fresh, heroId) {
   G.met = R.met || (R.met = {}); G.grpPos = {};
   G.camps.forEach((c, i) => { if (!c.burnt) guards(c, i); });
   PATROLS.forEach(({ x, y }, i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : (j === 3 && i >= 4 ? 'bomber' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4]), x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
-  qStart(); lairUnits();
+  qStart(); lairUnits(); campClear();
   cam.x = G.hero.x; cam.y = G.hero.y;
   ['menu', 'pause', 'over', 'pick'].forEach(id => $(id).classList.remove('on'));
   G.lastRev = { x: -999, y: -999 };
@@ -727,6 +729,7 @@ function hitCamp(c, d) {
     for (let i = 0; i < 6; i++) drop(c.x, c.y, 'gold', 6 + Math.floor(rnd(0, 6)));
     drop(c.x, c.y, 'gear', rollGear(1));
     const i = G.camps.indexOf(c); for (const o of G.units) if (o.camp === i && !o.dead) o.flee = 1;
+    campClear();
     const n = left(); say(n ? 'Camp burned. ' + n + ' still stand.' : 'The last camp is burning.');
     saveRun();
     if (!n) setTimeout(campsDone, 2200);
@@ -1165,11 +1168,12 @@ function draw() {
   if (BURNED) for (const [ox, oy, f] of [[-40, 30, 2], [150, 40, 0]]) if (onScreen(BURNED.x + ox, BURNED.y + oy, 150 * Z)) list.push({ y: BURNED.y + oy, d: () => { at(BURNED.x + ox, BURNED.y + oy); bImg('rubble', f); } });
   for (const v of VILLAGE) if (onScreen(v.x, v.y, 200 * Z)) list.push({ y: v.y, d: () => { at(v.x, v.y); nImg(v.k, v.flip); } });
   for (const c of G.chests) if (onScreen(c.x, c.y, 40 * Z)) list.push({ y: c.y, d: () => drawChest(c) });
-  for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) nImg('burnedcamp', Math.round(c.x) % 2) || bImg('rubble', 2); else { nImg('camp', Math.round(c.x) % 2) || bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
+  for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) { if (!NB.burnedcamp.ok) bImg('rubble', 2); } else { nImg('camp', Math.round(c.x) % 2) || bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
   for (const l of G.loot) if (onScreen(l.x, l.y, 30)) list.push({ y: l.y - 2, d: () => drawLoot(l) });
   if (G.captive && onScreen(G.captive.x, G.captive.y, 80 * Z)) list.push({ y: G.captive.y, d: drawCaptive });
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
   qDraws(list); landDraws(list);
+  for (const c of G.camps) if (c.burnt && onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y + 70, d: () => burnedCampFront(c) });
   list.sort((a, b) => a.y - b.y); for (const o of list) o.d();
   for (const u of G.units) {
     if (u.dead || u.hero || !onScreen(u.x, u.y, 60)) continue;
@@ -1901,8 +1905,20 @@ function placeLand(seed) {
   });
   ROADS.forEach(r => { const p = r[Math.min(3, r.length - 1)]; add('sign', spot(p.x, p.y, 40, 70, 10), 36); });
   for (let i = 0; i < 40; i++) { const x = 150 + lr() * (MW - 300), y = 150 + lr() * (MH - 300); if (free(x, y, 16)) add(lr() < .55 ? 'stump' : 'log', { x, y }, lr() < .5 ? 44 : 56); }
-  for (const l of LAND) { if (l.clr) TREES = TREES.filter(t => t.hide || Math.hypot(t.x - l.x, t.y - l.y) > l.clr); if (l.col) TREES.push({ x: l.x, y: l.y - 10, s: 1, r: l.col, hide: 1 }); }
+  for (const l of LAND) { if (l.clr) TREES = TREES.filter(t => t.hide || Math.hypot(t.x - l.x, t.y - l.y) > l.clr); if (l.col) TREES.push({ x: l.x, y: l.y - 10, s: 1, r: l.col, hide: 1, camp: l.camp }); }
   buildGrid();
+}
+function campClear() { // props of burned camps are gone, so their solid ground goes too
+  const n = TREES.length; TREES = TREES.filter(t => t.camp === undefined || !(G.camps[t.camp] && G.camps[t.camp].burnt)); if (TREES.length !== n) buildGrid();
+}
+// the burned camp lies flat on the ground; only its front fence is drawn in front of people standing inside it
+function burnedCampFlat(c) {
+  const B = NB.burnedcamp; if (!B || !B.ok) return false; const w = B.w, h = B.img.height * w / B.img.width, f = Math.round(c.x) % 2;
+  at(c.x, c.y); if (f) cx.scale(-1, 1); cx.drawImage(B.img, -w / 2, -h * B.ay, w, h); return true;
+}
+function burnedCampFront(c) {
+  const B = NB.burnedcamp; if (!B || !B.ok) return; const w = B.w, h = B.img.height * w / B.img.width, f = Math.round(c.x) % 2, t = .74, iw = B.img.width, ih = B.img.height;
+  at(c.x, c.y); if (f) cx.scale(-1, 1); cx.drawImage(B.img, 0, ih * t, iw, ih * (1 - t), -w / 2, -h * B.ay + h * t, w, h * (1 - t));
 }
 function landDraws(list) {
   for (const l of LAND) if (onScreen(l.x, l.y, 200 * Z) && !(l.camp !== undefined && G.camps[l.camp] && G.camps[l.camp].burnt)) list.push({ y: l.y, d: () => { if (l.k === 'kennel') { at(l.x, l.y); nImg('kennel', l.f); } else prop(l.k, l.x, l.y, l.w, l.f); } });
