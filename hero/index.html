@@ -121,6 +121,7 @@
     <p class="how">Drag on the left side of the screen to move. Tap or hold Attack to fight. Each hero fights in their own way and has three skills of their own.</p>
     <p class="how">A red or orange shape on the ground means a raider is about to strike there. Tap Dodge to roll out of it. Roll through a blow just as it lands for a perfect dodge: time slows and your next hits are critical.</p>
     <p class="how">Health only comes back quickly when you rest: at home, at the shrine, or by the ashes of a camp you burned. Raiders with a gold glow and a name are elites. They are dangerous, and worth it.</p>
+    <p class="how">Every village flies a banner. Drive the Ash Band out to raise it, and the village helps you: a blacksmith, a trader, a healer, scouts, and the shrine keeper who sends you between banners. Walk up to a raised banner to visit. The Ash Band will march on your villages. Get there in time, or the banner falls until you take it back.</p>
     <p class="how">The gold bar under your health is stamina. Swings and dodges use it, and it refills when you pause. Shields stop light blows: strike from the side, or break the guard with the last blow of a combo or a charge.</p>
     <p class="how">You start alone. People join you as you help them: free a captured guardsman, search the burned village, rest at the shrine. Raiders you talk down may even ask to come with you.</p>
     <p class="how">Many raiders will talk before they fight. You can fight, pay them off, try to convince them or scare them away. Words that fail make them angry.</p>
@@ -625,6 +626,7 @@ function perfectDodge(h) {
 function atRest(h) {
   if (Math.hypot(h.x - START.x, h.y - START.y) < 280) return 1;
   if (SHRINE && Math.hypot(h.x - SHRINE.x, h.y - SHRINE.y) < 220) return 1;
+  if (bUp('farm0')) { const b = bannerOf('farm0'); if (b && Math.hypot(h.x - b.x, h.y - b.y) < 240) return 1; }
   return G.camps.some(c => c.burnt && Math.hypot(h.x - c.x, h.y - c.y) < 150);
 }
 // elite raiders: named, tougher, each with a twist, and worth a real reward
@@ -681,7 +683,7 @@ function start(fresh, heroId) {
   for (const n of R.party) R.allies[n] = Object.assign({}, ALLYDEF[n] || {}, R.allies[n]);
   let redrawn = 0;
   if (!R.seed) { const nr = newRun(R.heroId); for (const k of ['seed', 'hero', 'camps', 'found', 'towers', 'fog', 'chests', 'met']) R[k] = nr[k]; R.burnedSeen = 0; R.shrineSeen = 0; redrawn = 1; } // saves from before the new map keep the party, not the old world
-  makeWorld(R.seed); loadFog(R.fog);
+  makeWorld(R.seed); loadFog(R.fog); makeBanners();
   G = { t: 0, run: R, units: [], shots: [], fx: [], texts: [], loot: [], over: 0, paused: 0, stop: 0, saveT: 0, msg: null, msgT: 0, kills: 0, cd: { whirl: 0, rush: 0, cry: 0, roll: 0, pot: 0 }, cryT: 0, atkHeld: 0, atkQ: 0 };
   G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 240 + i * 110, max: 240 + i * 110, v: (i * 2 + 1) % 5, burnt: R.camps[i], found: R.camps[i] || (R.found && R.found[i]), spawn: 8 }));
   G.lastRev = { x: -999, y: -999 };
@@ -701,7 +703,7 @@ function start(fresh, heroId) {
   PATROLS.forEach(({ x, y }, i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : (j === 3 && i >= 4 ? 'bomber' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4]), x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
   G.camps.forEach((c, i) => { if (c.burnt || (i === 0 && Math.random() < .5)) return; const pool = G.units.filter(o => o.camp === i && ELT.includes(o.t)); if (pool.length) makeElite(pick(pool)); });
   let pe = 0; PATROLS.forEach((q, i) => { if (i < 2 || pe >= 2 || Math.random() > .3) return; pe++; const pool = G.units.filter(o => o.grp === 'p' + i && ELT.includes(o.t)); if (pool.length) makeElite(pick(pool)); });
-  qStart(); lairUnits(); campClear();
+  bannerUnits(); qStart(); lairUnits(); campClear();
   cam.x = G.hero.x; cam.y = G.hero.y;
   ['menu', 'pause', 'over', 'pick'].forEach(id => $(id).classList.remove('on'));
   G.lastRev = { x: -999, y: -999 };
@@ -1017,6 +1019,7 @@ function update(dt) {
   checkEncounters(); if (G.dlg) return;
   qTick(dt); if (G.dlg) return;
   lairTick(); if (G.dlg) return;
+  bannerTick(dt); if (G.dlg) return;
   const anyFight = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 300);
   if (!anyFight) {
     const rest = atRest(h);
@@ -1203,7 +1206,7 @@ function foeAI(u, dt, h) {
   const home = u.home, sight = u.grp && !G.met[u.grp] ? 0 : u.alertT > 0 ? 480 : u.camp !== undefined ? 240 : 210;
   let f = null, bd = (sight + (u.chase ? 120 : 0)) ** 2;
   for (const o of G.units) { if (o.side !== 0 || o.dead || o.down) continue; const d = ((o.x - u.x) ** 2 + (o.y - u.y) ** 2) * (o.hero ? .7 : 1); if (d < bd) { bd = d; f = o; } }
-  if (f && Math.hypot(f.x - home.x, f.y - home.y) > 560) f = null;
+  if (f && !u.raid && Math.hypot(f.x - home.x, f.y - home.y) > 560) f = null;
   if (f && !u.chase && !u.shouted && u.grp && f.hero) { u.shouted = 1; u.bark = 1.3;
     let n = 0; for (const o of G.units) if (o !== u && o.grp === u.grp && !o.dead && !o.chase && Math.hypot(o.x - u.x, o.y - u.y) < 450) { o.alertT = 5; o.bark = 1; n++; }
     if (n) pop(u.x, u.y - 60, pick(['Over here!', 'Intruder!', 'To arms!', 'Get them!']), '#ffb07a'); }
@@ -1222,7 +1225,7 @@ function foeAI(u, dt, h) {
   }
   if (!u.wp || Math.hypot(u.wp.x - u.x, u.wp.y - u.y) < 10) { u.wait = (u.wait || 0) - dt; if (u.wait <= 0) { const r = u.roam ? 160 : 90, a = rnd(0, TAU); u.wp = { x: home.x + Math.cos(a) * rnd(20, r), y: home.y + Math.sin(a) * rnd(10, r * .7) }; u.wait = rnd(1, 3); } else { u.mv = 0; return; } }
   if (Math.hypot(u.x - home.x, u.y - home.y) > 600) u.wp = { x: home.x, y: home.y };
-  moveUnit(u, u.wp.x - u.x, u.wp.y - u.y, dt, .5);
+  moveUnit(u, u.wp.x - u.x, u.wp.y - u.y, dt, u.raid ? .9 : .5);
 }
 function foeStrike(u) {
   const T = u.T, a = u.windA;
@@ -1307,6 +1310,7 @@ function draw() {
   for (const z of G.haz || []) if (onScreen(z.x, z.y, 40)) { at(z.x, z.y); const a = Math.min(1, z.t / 1, (z.m - z.t) / .3); cx.globalAlpha = a * .85; cx.fillStyle = 'rgba(60,20,8,.5)'; ell(cx, 0, 0, z.r, z.r * .55); cx.fillStyle = Math.floor(G.t * 12 + z.x) % 2 ? '#ff7a1a' : '#ffb12a'; ell(cx, 0, -1, z.r * .62, z.r * .3); cx.fillStyle = '#ffe07a'; for (let k = 0; k < 3; k++) { const fx = Math.sin(z.x + k * 2.1) * z.r * .5, fh = 6 + Math.sin(G.t * 14 + k + z.y) * 3; cx.beginPath(); cx.moveTo(fx - 3, -1); cx.lineTo(fx, -1 - fh); cx.lineTo(fx + 3, -1); cx.fill(); } cx.globalAlpha = 1; }
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
   qDraws(list); landDraws(list);
+  for (const b of BANNERS) if (onScreen(b.x, b.y, 120 * Z)) list.push({ y: b.y, d: () => drawBanner(b) });
   for (const c of G.camps) if (c.burnt && onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y + 70, d: () => burnedCampFront(c) });
   list.sort((a, b) => a.y - b.y); for (const o of list) o.d();
   for (const u of G.units) {
@@ -1351,7 +1355,7 @@ function drawHUD() {
   cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 54, 176, 4, 2); cx.fillStyle = '#9f7aff'; rr(cx, L + 12, T + 54, 176 * clamp(R.xp / xpNeed(R.lvl), 0, 1), 4, 2);
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T + 72, 200, 26, 10);
   cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffd9a0'; cx.textAlign = 'left'; cx.fillText('Camps found ' + G.camps.filter(c => c.found).length + ' of 4 · burned ' + G.camps.filter(c => c.burnt).length, L + 12, T + 89);
-  qHud(L, T); bossBar();
+  qHud(L, T); bossBar(); warHud();
   // minimap
   const mm = Math.round(clamp(Math.min(W, H) * .24, 90, 140)), MX = W - SAFE.r - 12 - mm, MY = T, k = mm / MW;
   cx.fillStyle = 'rgba(20,36,18,.78)'; rr(cx, MX, MY, mm, mm, 10); drawMapAt(MX, MY, mm, 0); BTN.m = { x: MX, y: MY, w: mm, h: mm };
@@ -2148,6 +2152,164 @@ function bossBar() {
   cx.fillStyle = 'rgba(0,0,0,.6)'; rr(cx, x - w / 2 - 2, y - 2, w + 4, 11, 5);
   cx.fillStyle = '#b8321f'; rr(cx, x - w / 2, y, Math.max(0, w * B.hp / B.max), 7, 3);
 }
+// ---------- the banners of the Marches ----------
+const BSITES = {
+  home: { keep: 'Odda', a: 'v_farmer', role: 'Blacksmith', perk: 'Odda the blacksmith can upgrade your gear.', hi: 'Odda again. They broke my forge, not my hammer. Bring me your gear.', menu: 'The forge is hot. What needs work?' },
+  ford: { keep: 'Bel', a: 'v_merchant', role: 'Trader', perk: 'Bel the trader sells potions and rare goods, and buys what you do not need.', hi: 'You drove them out. I am Bel. I trade along the river when the river is safe, and it is safe now. Come and see what I have.', menu: 'Bel spreads out her goods. Take a look.' },
+  farm0: { keep: 'Wynn', a: 'v_woman', role: 'Healer', perk: 'Wynn the healer tends your wounds. Rest at the west farm to heal fast.', hi: 'I am Wynn. I mend people. Bring me your wounded, and rest here whenever you need to.', menu: 'Sit. Let me see those wounds.' },
+  farm1: { keep: 'Corin', a: 'v_miller', role: 'Scouts', perk: 'Corin\'s scouts mark every raider camp on your map and warn you of raids much sooner.', hi: 'Corin. I run the scouts for the farms. My lads know every raider fire in these hills. I will mark them for you, and warn you when the Ash Band marches.', menu: 'The scouts are out. What do you need?' },
+  shrine: { keep: 'Ilse', a: 'v_elder', role: 'Keeper', perk: 'Ilse the keeper can send you to any raised banner in a moment.', hi: 'I am Ilse, keeper of the shrine. The old paths still answer me. Touch any raised banner, and I can send you to another.', menu: 'The old paths are open. Where shall I send you?' },
+};
+let BANNERS = [];
+const bannerOf = k => BANNERS.find(b => b.k === k);
+const bUp = k => !!(G.run.banners && G.run.banners[k]);
+function makeBanners() {
+  BANNERS = qStations().map(st => {
+    const offs = st.k === 'home' ? [[-110, 160], [-60, -60], [110, -70], [60, 110]] : [[70, -40], [-70, -40], [0, 80], [100, 50], [-100, 50], [0, -90], [140, 0], [-140, 0], [60, 140], [-60, 140]];
+    let x = st.x + offs[0][0], y = st.y + offs[0][1];
+    for (const [ox, oy] of offs) if (!blocked(st.x + ox, st.y + oy, 22, 0, 1) && !blocked(st.x + ox + 30, st.y + oy + 6, 12, 0, 1)) { x = st.x + ox; y = st.y + oy; break; }
+    return { k: st.k, n: st.n, x, y, rise: 1 };
+  });
+}
+function occupy(b) {
+  const grp = 'o' + b.k, far = Math.hypot(b.x - START.x, b.y - START.y), lv = G.run.lvl || 1;
+  const mix = far < 1300 ? ['grunt', 'grunt', 'rarcher'] : far < 2200 ? ['grunt', 'shield', 'rarcher', 'runner'] : ['shield', 'grunt', 'rarcher', 'runner', 'grunt'];
+  if (lv >= 5) mix.push('grunt');
+  mix.forEach((t, j) => { const a = j / mix.length * TAU; G.units.push(mkUnit(t, b.x + Math.cos(a) * 80, b.y + 30 + Math.sin(a) * 55, 1, { home: { x: b.x, y: b.y + 30 }, grp, occ: b.k })); });
+  G.met[grp] = 1; G.grpPos[grp] = 1; if (G.routed) G.routed[grp] = 0; if (G.grpDead) G.grpDead[grp] = 0;
+}
+function bannerUnits() {
+  const R = G.run; R.banners = R.banners || { home: 1 };
+  for (const k in BSITES) qLook(BSITES[k].keep, { a: BSITES[k].a });
+  if (R.war && R.war.raid) { R.war.raid = null; R.war.t = Math.max(R.war.t, 90); } // a raid in progress does not survive a reload
+  for (const b of BANNERS) if (!R.banners[b.k]) occupy(b);
+}
+function raiseBanner(b) {
+  const R = G.run, S = BSITES[b.k]; R.banners[b.k] = 1; b.rise = 0; G.atBanner = b.k;
+  SFX.level(); cam.shake = .4; gainXp(40);
+  for (let i = 0; i < 4; i++) drop(b.x, b.y, 'gold', 5 + Math.floor(rnd(0, 5) + R.lvl));
+  for (let i = 0; i < 24; i++) G.fx.push({ k: 'spark', x: b.x + rnd(-24, 24), y: b.y - rnd(0, 80), vy: -rnd(30, 90), t: rnd(.6, 1.4), m: 1.4, c: '#ffe08a' });
+  if (b.k === 'farm1') for (const c of G.camps) c.found = 1;
+  const first = !R.war; if (first) R.war = { t: 200, raid: null, n: 0 };
+  const up = BANNERS.filter(x => R.banners[x.k]).length;
+  talk([{ who: S.keep, sp: 'v:' + S.keep, text: S.hi }, { who: HN(), sp: HSP(), text: first ? 'The Ash Band will not take this lightly. They will come back for it.' : pick(['One more banner flying. The Marches are waking up.', 'Hold this place. We will not lose it again.', 'Good. That is ' + up + ' banners raised.']) }], null,
+    () => say(S.perk + (first ? ' Watch out: the Ash Band now raids villages whose banners fly.' : ''), 6));
+  saveRun();
+}
+function healParty() {
+  const h = G.hero; h.hp = h.max;
+  for (const u of G.units) if (u.side === 0 && !u.hero) { u.down = 0; u.hp = u.max; u.hurtBack = 0; }
+}
+function upCost(g) { return Math.round((25 + g.tier * 15) * (1 + (g.up || 0) * .8)); }
+function bannerMenu(b, note) {
+  const R = G.run, S = BSITES[b.k], ch = [];
+  if (b.k === 'home') for (const sl of ['weapon', 'armour', 'charm']) { const g = R.gear[sl]; if (!g) continue; const c = upCost(g), mx = (g.up || 0) >= 5, add = { weapon: '+1 attack', armour: '+8 health', charm: '+2% critical' }[sl];
+    ch.push({ label: 'Upgrade ' + g.name, sub: mx ? 'As good as it gets' : add + ' for ' + c + ' gold', off: mx || R.gold < c, act: () => { R.gold -= c; g.up = (g.up || 0) + 1; g.base = g.base || g.name; g.v += { weapon: 1, armour: 8, charm: 2 }[sl]; g.name = g.base + ' +' + g.up; const st = stats(), was = G.hero.max; G.hero.max = st.hp; G.hero.hp += Math.max(0, st.hp - was); SFX.gear(); saveRun(); bannerMenu(b, g.name + ' is done. Fine work, if I say so myself.'); } }); }
+  if (b.k === 'ford') {
+    ch.push({ label: 'Buy a potion', sub: R.potions >= 9 ? 'You cannot carry more' : '15 gold. You have ' + R.potions, off: R.gold < 15 || R.potions >= 9, act: () => { R.gold -= 15; R.potions++; SFX.potion(); saveRun(); bannerMenu(b, 'A good brew. Drink it before you need it.'); } });
+    if (!R.stock) R.stock = rollGear(2); const it = R.stock, pr = 40 + it.tier * 30;
+    ch.push({ label: 'Rare: ' + it.name, sub: '+' + it.v + ' ' + SLOTN[it.slot] + ' for ' + pr + ' gold', off: R.gold < pr, act: () => { R.gold -= pr; R.stock = null; pickUp({ k: 'gear', v: it }); bannerMenu(b, 'Use it well. I will look for something else.'); } });
+    if (R.bag.length) { const sum = R.bag.reduce((t, g) => t + sellPrice(g), 0); ch.push({ label: 'Sell your bag', sub: R.bag.length + ' items for ' + sum + ' gold', act: () => { R.gold += sum; R.bag = []; SFX.coin(); saveRun(); bannerMenu(b, 'Pleasure doing business.'); } }); }
+  }
+  if (b.k === 'farm0') ch.push({ label: 'Tend our wounds', sub: 'Full health for you, and fallen friends back on their feet', act: () => { healParty(); SFX.potion(); bannerMenu(b, 'There. Try not to undo my work too quickly.'); } });
+  if (b.k === 'farm1') ch.push({ label: 'Where are the camps?', sub: 'Mark every raider camp on your map', act: () => { for (const c of G.camps) c.found = 1; saveRun(); bannerMenu(b, left() + ' camps still burn in the hills. They are on your map.'); } });
+  const dest = BANNERS.filter(x => x !== b && R.banners[x.k]);
+  if (R.banners.shrine && dest.length) ch.push({ label: 'Travel', sub: 'Go to another raised banner', act: () => travelMenu(b, dest) });
+  ch.push({ label: 'Leave', sub: '', act: () => {} });
+  talk([{ who: S.keep, sp: 'v:' + S.keep, text: note || S.menu }], ch.slice(0, 5));
+}
+function travelMenu(b, dest) {
+  talk([{ who: BSITES.shrine.keep, sp: 'v:' + BSITES.shrine.keep, text: 'Close your eyes. Where to?' }], dest.slice(0, 4).map(d => ({ label: d.n[0].toUpperCase() + d.n.slice(1), sub: BSITES[d.k].role, act: () => travelTo(d) })).concat([{ label: 'Stay here', sub: '', act: () => {} }]));
+}
+function travelTo(d) {
+  const h = G.hero; G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 50, c: '#9fe8ff' });
+  h.x = d.x; h.y = d.y + 60; h.vx = h.vy = 0; G.atBanner = d.k; cam.x = h.x; cam.y = h.y;
+  let i = 0; for (const u of G.units) if (u.side === 0 && !u.hero) { const a = i++ * 1.3; u.x = h.x + Math.cos(a) * 50; u.y = h.y + 20 + Math.sin(a) * 30; }
+  reveal(h.x, h.y, 330); G.lastRev = { x: h.x, y: h.y }; SFX.whirl(); G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .6, m: .6, s: 60, c: '#9fe8ff' }); saveRun();
+}
+// the war clock: the Ash Band marches on villages whose banners fly
+const fmtT = t => Math.floor(t / 60) + ':' + String(Math.max(0, Math.floor(t % 60))).padStart(2, '0');
+function nextRaid() { return (170 + rnd(0, 50)) * (1 + G.camps.filter(c => c.burnt).length * .3); }
+function startRaid() {
+  const R = G.run, W0 = R.war, h = G.hero, up = BANNERS.filter(b => R.banners[b.k]);
+  let pool = up.filter(b => Math.hypot(b.x - h.x, b.y - h.y) > 500); if (!pool.length) pool = up;
+  if (!pool.length) { W0.t = 60; return; }
+  const b = pick(pool); let c = null, bd = 1e9; for (const cc of G.camps) { if (cc.burnt) continue; const d = Math.hypot(cc.x - b.x, cc.y - b.y); if (d < bd) { bd = d; c = cc; } }
+  const a0 = c ? Math.atan2(c.y - b.y, c.x - b.x) : rnd(0, TAU); let sx = b.x + Math.cos(a0) * 650, sy = b.y + Math.sin(a0) * 650;
+  for (let i = 0; i < 40; i++) { const a = a0 + rnd(-.8, .8), d = rnd(550, 750), x = clamp(b.x + Math.cos(a) * d, 120, MW - 120), y = clamp(b.y + Math.sin(a) * d, 120, MH - 120); if (!blocked(x, y, 20, 0, 1)) { sx = x; sy = y; break; } }
+  W0.n = (W0.n || 0) + 1; const grp = 'r' + W0.n, n = Math.min(7, 3 + Math.floor(R.lvl / 2)), kinds = ['grunt', 'grunt', 'runner', 'rarcher', 'shield', 'grunt', 'bomber'];
+  for (let i = 0; i < n; i++) { const u = mkUnit(kinds[i], sx + rnd(-40, 40), sy + rnd(-30, 30), 1, { home: { x: b.x, y: b.y + 30 }, grp, raid: 1, roam: 1 }); G.units.push(u); if (i === 1 && Math.random() < .35) makeElite(u); }
+  G.met[grp] = 1; G.grpPos[grp] = 1;
+  W0.raid = { k: b.k, t: 75 + (R.banners.farm1 ? 40 : 0), grp };
+  SFX.horn(); cam.shake = .3; say('War horns! Raiders are marching on ' + b.n + '. Get there before they do.', 4.5);
+}
+function raidTick(dt) {
+  const R = G.run, W0 = R.war, rd = W0.raid, b = bannerOf(rd.k), h = G.hero, alive = groupOf(rd.grp);
+  if (!R.banners[rd.k]) { W0.raid = null; W0.t = nextRaid(); return; }
+  if (!alive.length) {
+    W0.raid = null; W0.t = nextRaid(); R.stock = null; R.defended = (R.defended || 0) + 1;
+    const g = 15 + R.lvl * 4; R.gold += g; if (R.potions < 9) R.potions++; gainXp(30); SFX.level();
+    pop(h.x, h.y - 70, '+' + g + ' gold', '#ffd166', 1); say(b.n[0].toUpperCase() + b.n.slice(1) + ' is safe. The people send ' + g + ' gold and a potion.', 4); saveRun(); return;
+  }
+  rd.t -= dt; if (rd.t > 0) return; rd.t = 0;
+  const atB = alive.filter(u => Math.hypot(u.x - b.x, u.y - b.y) < 320);
+  if (Math.hypot(h.x - b.x, h.y - b.y) < 400 && alive.some(u => Math.hypot(u.x - h.x, u.y - h.y) < 500)) return; // you are fighting for it: it holds while you do
+  if (!atB.length) return; // they are still on the road
+  R.banners[rd.k] = 0; for (const u of alive) { u.grp = 'o' + rd.k; u.raid = 0; u.occ = rd.k; u.home = { x: b.x, y: b.y + 30 }; }
+  G.met['o' + rd.k] = 1; if (G.routed) G.routed['o' + rd.k] = 0;
+  W0.raid = null; W0.t = nextRaid(); SFX.horn(); cam.shake = .3;
+  say(b.n[0].toUpperCase() + b.n.slice(1) + ' has fallen and its banner is down. Drive the raiders out to raise it again.', 5); saveRun();
+}
+function bannerTick(dt) {
+  const R = G.run, h = G.hero; if (!R.banners) return;
+  for (const b of BANNERS) {
+    b.rise = Math.min(1, (b.rise === undefined ? 1 : b.rise) + dt / 1.4);
+    const d = Math.hypot(h.x - b.x, h.y - b.y);
+    if (!R.banners[b.k]) {
+      if (!G.hinted) G.hinted = {};
+      if (d < 420 && !G.hinted[b.k]) { G.hinted[b.k] = 1; say('The Ash Band holds ' + b.n + '. Drive them off to raise its banner.', 4); }
+      if (d < 260 && !groupOf('o' + b.k).length && !(R.war && R.war.raid && R.war.raid.k === b.k)) { raiseBanner(b); return; }
+      continue;
+    }
+    if (d > 110 && G.atBanner === b.k) G.atBanner = null;
+    if (d < 60 && G.atBanner !== b.k && !h.mv && !foesNear(h.x, h.y, 260).length) { b.idle = (b.idle || 0) + dt; if (b.idle > .35) { b.idle = 0; G.atBanner = b.k; bannerMenu(b); return; } } else b.idle = 0;
+  }
+  const W0 = R.war; if (!W0 || !left()) return;
+  if (W0.raid) raidTick(dt); else { W0.t -= dt; if (W0.t <= 0) startRaid(); }
+}
+function drawBanner(b) {
+  const up = bUp(b.k), t = G.t + b.x * .01;
+  at(b.x, b.y); cx.fillStyle = 'rgba(0,0,0,.28)'; ell(cx, 0, 0, 14, 5);
+  if (up && G.atBanner !== b.k) { cx.strokeStyle = 'rgba(255,214,110,' + (.35 + Math.sin(G.t * 3) * .15) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(0, 0, 24, 9, 0, 0, TAU); cx.stroke(); }
+  if (up) {
+    const r = b.rise, top = -80;
+    cx.fillStyle = '#4a3420'; cx.fillRect(-2.5, top, 5, -top); cx.fillStyle = '#c9a24a'; circ(cx, 0, top - 2, 3.5);
+    cx.fillStyle = '#4a3420'; cx.fillRect(-1, top + 4, 34, 3);
+    const cy0 = top + 6 + (1 - r) * 60, hgt = 36, segs = 8;
+    cx.beginPath(); cx.moveTo(1, cy0);
+    for (let i = 0; i <= segs; i++) { const x = 1 + i * 4, w = Math.sin(t * 4 - i * .7) * 2.2 * i / segs; cx.lineTo(x, cy0 + w); }
+    for (let i = segs; i >= 0; i--) { const x = 1 + i * 4, w = Math.sin(t * 4 - i * .7) * 2.2 * i / segs; cx.lineTo(x, cy0 + hgt + w + (i === segs || i === segs - 1 ? -6 : 0) + (i === segs - 1 ? 8 : 0)); }
+    cx.closePath(); cx.fillStyle = '#2f4f8f'; cx.fill();
+    cx.fillStyle = '#d8b44a'; cx.fillRect(14, cy0 + 4, 4, hgt - 10); cx.fillRect(6, cy0 + 13, 20, 4);
+    qPerson({ name: BSITES[b.k].keep }, b.x + 34, b.y + 8, null, h_face(b));
+  } else {
+    cx.save(); cx.rotate(.5); cx.fillStyle = '#3a2a1a'; cx.fillRect(-2.5, -44, 5, 44); cx.restore();
+    cx.fillStyle = '#5a1a14'; cx.beginPath(); cx.moveTo(6, -2); cx.lineTo(34, -6); cx.lineTo(40, 4); cx.lineTo(26, 6); cx.lineTo(30, 10); cx.lineTo(8, 8); cx.closePath(); cx.fill();
+    cx.fillStyle = 'rgba(30,10,8,.6)'; cx.fillRect(14, -2, 10, 3);
+  }
+}
+const h_face = b => G.hero.x >= b.x + 34 ? 1 : -1;
+function warHud() {
+  const R = G.run, W0 = R.war; if (!W0 || !left()) return;
+  let txt = null, red = 0;
+  if (W0.raid) { const b = bannerOf(W0.raid.k), t = W0.raid.t; txt = t > 0 ? 'Raiders marching on ' + b.n + '   ' + fmtT(Math.ceil(t)) : 'Fight for ' + b.n + '!'; red = t < 20 ? 2 : 1; }
+  else if (R.banners && R.banners.farm1) txt = 'Scouts: next raid in ' + fmtT(Math.ceil(W0.t));
+  if (!txt) return;
+  scr(); cx.font = '700 12px -apple-system, sans-serif'; const w = cx.measureText(txt).width + 28, x = W / 2 - w / 2, y = SAFE.t + 8;
+  cx.fillStyle = red === 2 && Math.floor(G.t * 3) % 2 ? 'rgba(170,36,24,.92)' : red ? 'rgba(110,24,16,.88)' : 'rgba(10,16,10,.62)'; rr(cx, x, y, w, 24, 12);
+  cx.fillStyle = '#fff0dc'; cx.textAlign = 'center'; cx.fillText(txt, W / 2, y + 16.5);
+}
+
 // ---------- party, growth and the bag ----------
 const ALLYINFO = new Proxy({}, { get: (o, n) => n === HN() ? { role: HERO().title.replace('The ', ''), spec: HERO().style + ' Grows by fighting.' } : { role: (G.run.allies[n] || {}).role || 'Ally', spec: (G.run.allies[n] || {}).spec || '' } });
 const ATYPE = new Proxy({}, { get: (o, n) => (G.run.allies[n] || {}).type || 'sword' });
@@ -2414,6 +2576,8 @@ function drawMapAt(X, Y, S, full) {
   if (LAIR && G.run.lairKnown && !G.run.beast) mark(LAIR.x, LAIR.y, '#c0392b', 5 * s, 'Wolf lair');
   for (const c of G.chests) if (!c.open && seen(c.x, c.y) && Math.hypot(c.x - h.x, c.y - h.y) < 500) mark(c.x, c.y, '#ffd166', 2 * s, full ? 'Chest' : '', 'sq');
   G.camps.forEach(c => { if (c.found) mark(c.x, c.y, c.burnt ? '#666' : '#ff5a3a', (c.burnt ? 3 : 4.5) * s, c.burnt ? 'Burned camp' : 'Raider camp'); });
+  for (const b of BANNERS) { if (b.k !== 'home' && !seen(b.x, b.y)) continue; const up = R.banners && R.banners[b.k], px = X + (b.x + 120) * k, py = Y + (b.y - 120) * k; cx.fillStyle = '#3a2a1a'; cx.fillRect(px - .6 * s, py - 6 * s, 1.3 * s, 7 * s); cx.fillStyle = up ? '#5b8fe0' : '#8a2a1a'; cx.fillRect(px + .6 * s, py - 6 * s, 5 * s, 3.4 * s); }
+  if (R.war && R.war.raid) { const b = bannerOf(R.war.raid.k); cx.strokeStyle = '#ff4a3a'; cx.lineWidth = 2; cx.beginPath(); cx.arc(X + b.x * k, Y + b.y * k, (7 + Math.sin(G.t * 6) * 2) * s, 0, TAU); cx.stroke(); }
   cx.fillStyle = '#000'; circ(cx, X + h.x * k, Y + h.y * k, 4.5 * s); cx.fillStyle = '#fff'; circ(cx, X + h.x * k, Y + h.y * k, 3.3 * s);
   cx.restore();
 }
