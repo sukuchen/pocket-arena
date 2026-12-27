@@ -214,6 +214,12 @@ const ART = {
   brann: { sc: .12, fr: [[0,0,199,300,94.5,298.5],[203,0,205,298,99.5,296.5],[412,0,223,308,94.0,306.5],[639,0,270,142,135.0,102.2]] },
   aldric: { sc: .12, fr: [[0,0,215,300,93.5,298.5],[219,0,202,299,116.0,297.5],[425,0,263,289,122.0,287.5],[692,0,270,148,135.0,106.6]] },
   kaida: { sc: .12, fr: [[0,0,202,300,81.0,298.5],[206,0,160,299,83.5,297.5],[370,0,301,291,118.0,289.5],[675,0,275,143,137.5,103.0]] },
+  v_farmer: { sc: .12, fr: [[0,0,158,300,83.5,298.5],[162,0,158,298,77.0,296.5],[324,0,172,300,76.0,298.5],[500,0,153,231,69.0,229.5]] },
+  v_woman: { sc: .12, fr: [[0,0,113,300,63.0,298.5],[117,0,140,298,68.0,296.5],[261,0,125,297,66.0,295.5],[390,0,161,235,80.0,233.5]] },
+  v_elder: { sc: .12, fr: [[0,0,135,300,66.0,298.5],[139,0,170,290,87.0,288.5],[313,0,178,304,69.0,302.5],[495,0,303,210,182.0,208.5]] },
+  v_child: { sc: .12, fr: [[0,0,119,300,63.5,298.5],[123,0,175,297,85.0,295.5],[302,0,163,298,83.0,296.5],[469,0,168,245,74.5,243.5]] },
+  v_merchant: { sc: .12, fr: [[0,0,205,300,91.0,298.5],[209,0,186,298,92.0,296.5],[399,0,241,300,119.0,298.5],[644,0,177,281,91.0,279.5]] },
+  v_miller: { sc: .12, fr: [[0,0,156,300,91.0,298.5],[160,0,157,299,88.0,297.5],[321,0,188,300,93.0,298.5],[513,0,176,220,88.5,218.5]] },
 };
 Object.assign(A2, ART, { hero: ART.ren, ally: ART.tomas, bow: ART.lin, mage: ART.edda });
 for (const k in ART) ART[k].src = 'art/' + k + '.webp';
@@ -1241,7 +1247,7 @@ function speak(who, text) {
 }
 function drawPortrait(sp) {
   const c = $('dPort'), g = c.getContext('2d'), A = A2[sp]; g.clearRect(0, 0, 168, 168);
-  if (sp && sp.startsWith('v:')) { vilPortrait(g, sp.slice(2)); return; }
+  if (sp && sp.startsWith('v:')) { const L = qLook(sp.slice(2)); if (L.a && A2[L.a] && A2[L.a].ok) { const B = A2[L.a], [x, y, w, , fx] = B.fr[0], cw = Math.min(w, 150); g.drawImage(B.img, clamp(x + fx - cw / 2, x, x + w - cw), y, cw, cw, 9, 8, 150, 150); } else vilPortrait(g, sp.slice(2)); return; }
   if (!A || !A.ok) return;
   const [x, y, w, , fx] = A.fr[0], cw = Math.min(w, 160), sx0 = clamp(x + fx - cw / 2, x, x + w - cw); // head and shoulders from the standing frame
   g.drawImage(A.img, sx0, y, cw, cw, 4, 8, 160, 160);
@@ -1378,7 +1384,8 @@ function checkEncounters() {
 
 // ---------- villagers and their jobs ----------
 // a job is built from parts: a person, a need, a reason, a place and sometimes a twist
-const VNAMES = ['Hal', 'Nell', 'Osric', 'Bettany', 'Garth', 'Ivy', 'Corwin', 'Marta', 'Pell', 'Rosamund', 'Dunstan', 'Ada', 'Willem', 'Tess', 'Elsbeth', 'Cobb', 'Agnes', 'Rufus', 'Hilde', 'Merrin'];
+const WNAMES = ['Nell', 'Bettany', 'Ivy', 'Marta', 'Rosamund', 'Ada', 'Tess', 'Elsbeth', 'Agnes', 'Hilde'], MNAMES = ['Hal', 'Osric', 'Garth', 'Corwin', 'Pell', 'Dunstan', 'Willem', 'Cobb', 'Rufus', 'Merrin'], VNAMES = WNAMES.concat(MNAMES);
+const VFEM = { v_woman: 1, v_elder: 1 }, VKIDS = { v_child: .78 };
 const QCLUES = {
   cloth: { n: 'Blue cloth', i: [6, 3], t: 'Torn from a fine blue cloak and caught on a nail at the headman\'s door. Nobody in Harrow\'s Ford could afford cloth like this.' },
   letter: { n: 'Sealed letter', i: [0, 3], t: 'Half burned. "...the east gate will stand open at the third bell..." The wax is royal red.' },
@@ -1434,7 +1441,9 @@ function qPerson(p, x, y, mark, face) {
   const h = G.hero; face = face || (h.x >= x ? 1 : -1);
   at(x, y); cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 0, 10, 3.6);
   if (p.atlas) { const A = A2[p.atlas]; if (A && A.ok) { const [fx0, fy0, w, hh, ax, ay] = A.fr[p.mv && Math.floor(G.t * 8) % 2 ? 1 : 0], g = A.sc * 1.05; if (face < 0) cx.scale(-1, 1); cx.drawImage(A.img, fx0, fy0, w, hh, -ax * g, -ay * g, w * g, hh * g); } }
-  else { if (face < 0) cx.scale(-1, 1); cx.scale(1.12, 1.12); vilDraw(cx, qLook(p.name), G.t + x * .01, p.mv); }
+  else { const L = qLook(p.name); if (!L.a) L.a = VFEM[L.a] || (L.sk ? pick(['v_woman', 'v_elder']) : pick(['v_farmer', 'v_miller'])); const A = A2[L.a];
+    if (A && A.ok) { const talking = G.dlg && G.dlg.lines[G.dlg.i] && G.dlg.lines[G.dlg.i].who === p.name, [fx0, fy0, w, hh, ax, ay] = A.fr[p.tied ? 3 : talking ? 2 : p.mv && Math.floor(G.t * 8) % 2 ? 1 : 0], g = A.sc * 1.12 * (VKIDS[L.a] || 1); if (face < 0) cx.scale(-1, 1); cx.drawImage(A.img, fx0, fy0, w, hh, -ax * g, -ay * g, w * g, hh * g); }
+    else { if (face < 0) cx.scale(-1, 1); cx.scale(1.12, 1.12); vilDraw(cx, L, G.t + x * .01, p.mv); } }
   if (mark) { at(x, y); const by = -56 + Math.sin(G.t * 3) * 2.5; cx.fillStyle = 'rgba(0,0,0,.35)'; circ(cx, 1, by + 1, 9); cx.fillStyle = mark === '!' ? '#ffd166' : '#9fe8ff'; circ(cx, 0, by, 9); cx.fillStyle = '#2a1a08'; cx.font = '900 13px Georgia, serif'; cx.textAlign = 'center'; cx.fillText(mark, 0, by + 4.5); }
 }
 function qSpot(x, y, r0, r1) {
@@ -1471,26 +1480,26 @@ function qMake(st) {
   let tot = types.reduce((s, t) => s + QTYPES[t], 0), r = Math.random() * tot, type = types[0];
   for (const t of types) { r -= QTYPES[t]; if (r <= 0) { type = t; break; } }
   const gp = qSpot(st.x, st.y, 60, 150); if (!gp) return null;
-  const free = VNAMES.filter(n => !names.has(n)), nm = () => { const n = pick(free.length ? free : VNAMES); free.splice(free.indexOf(n), 1); return n; };
-  const m = { id: ++Q.n, type, st: st.k, g: { name: type === 'search' ? 'Hob' : nm(), x: gp.x, y: gp.y }, step: 0, tw: Math.random() < .4 };
+  const nm = a => { const L0 = VFEM[a] ? WNAMES : MNAMES, f = L0.filter(n => !names.has(n)), n = pick(f.length ? f : L0); names.add(n); qLook(n, { a }); return n; };
+  const ga = { rescue: ['v_woman', 'v_farmer', 'v_elder'], healer: ['v_woman', 'v_farmer', 'v_miller'], escort: ['v_merchant'], lost: ['v_woman', 'v_farmer', 'v_elder', 'v_miller'], bandits: ['v_farmer', 'v_woman'], guard: ['v_farmer', 'v_woman'], deliver: ['v_woman', 'v_miller'], thief: ['v_merchant', 'v_farmer', 'v_elder'], scout: ['v_farmer', 'v_miller'], search: ['v_farmer'] }[type];
+  const m = { id: ++Q.n, type, st: st.k, g: { name: type === 'search' ? 'Hob' : nm(type === 'lost' && QLOST[0] && Math.random() < .3 ? 'v_child' : pick(ga)), x: gp.x, y: gp.y }, step: 0, tw: Math.random() < .4 };
   const places = qPlaces(gp), pl = type === 'bandits' ? (places.filter(p => p.farm)[0] || pick(places)) : pick(places);
   if (!pl && !['guard', 'search', 'scout'].includes(type)) return null;
   if (pl) { const sp = qSpot(pl.x, pl.y, 40, 160); if (!sp && !['guard', 'search', 'scout'].includes(type)) return null; if (sp) { m.place = pl.n; m.tx = sp.x; m.ty = sp.y; } }
-  if (type === 'rescue') { m.steps = ['band', 'free', 'escort']; m.rel = pick(['daughter', 'son', 'brother', 'sister', 'father', 'wife', 'husband']); m.p = nm(); }
+  if (type === 'rescue') { m.steps = ['band', 'free', 'escort']; m.rel = pick(['daughter', 'son', 'brother', 'sister', 'father', 'wife', 'husband']); m.p = nm({ daughter: 'v_woman', sister: 'v_woman', wife: 'v_woman', son: 'v_miller', brother: 'v_miller' }[m.rel] || 'v_farmer'); }
   if (type === 'healer') { m.steps = ['meet', m.tw ? 'escort' : 'return']; m.rel = pick(['mother', 'grandfather', 'little girl', 'husband']); m.p = 'Nessa'; }
   if (type === 'escort') { m.steps = ['escort']; m.tw = Math.random() < .35; }
-  if (type === 'lost') { m.item = Math.floor(Math.random() * QLOST.length); m.steps = m.tw ? ['band', 'search', 'return'] : ['search', 'return']; if (QLOST[m.item].ch) qLook(m.g.name, { ch: 1, ap: 0, hat: 0 }); }
+  if (type === 'lost') { m.item = qLook(m.g.name).a === 'v_child' ? 0 : 1 + Math.floor(Math.random() * (QLOST.length - 1)); m.steps = m.tw ? ['band', 'search', 'return'] : ['search', 'return']; }
   if (type === 'bandits') m.steps = ['band', 'return'];
   if (type === 'guard') { m.steps = ['guard', 'return']; m.place = st.n; m.tx = gp.x; m.ty = gp.y + 50; }
-  if (type === 'deliver') { m.steps = ['meet']; m.p = nm(); m.tw = Math.random() < .5; }
+  if (type === 'deliver') { m.steps = ['meet']; m.p = nm(pick(['v_woman', 'v_elder', 'v_child'])); m.tw = Math.random() < .5; }
   if (type === 'thief') { m.steps = ['meet', 'return']; m.p = pick(['pip', 'edric', 'jory', 'tobin']); m.pn = SKIN[m.p][0]; }
-  if (type === 'search') { m.steps = ['search3', 'return']; m.f = [0, 0, 0]; qLook('Hob', { old: 1, hair: '#bdbab0', hat: 0 }); }
+  if (type === 'search') { m.steps = ['search3', 'return']; m.f = [0, 0, 0]; qLook('Hob', { old: 1, hair: '#bdbab0', hat: 0, a: 'v_farmer' }); }
   if (type === 'scout') {
     let ci = -1, bd = 1e9; G.camps.forEach((c, i) => { const d = Math.hypot(c.x - gp.x, c.y - gp.y); if (!c.found && !c.burnt && d < bd) { bd = d; ci = i; } });
     if (ci < 0) return null; m.ci = ci; const a = Math.random() * TAU; m.tx = Math.round(G.camps[ci].x + Math.cos(a) * 220); m.ty = Math.round(G.camps[ci].y + Math.sin(a) * 220); m.place = 'the hills'; m.steps = ['scout', 'return'];
   }
   if (type === 'guard' || type === 'search') m.tw = 0;
-  qLook(m.g.name); if (m.p && type !== 'thief' && type !== 'healer') qLook(m.p);
   return m;
 }
 function qFill() {
@@ -1695,8 +1704,8 @@ function qDraws(list) {
   if (m.g.x > 0 && on(m.g.x, m.g.y)) list.push({ y: m.g.y, d: () => qPerson({ name: m.g.name }, m.g.x, m.g.y, k === 'return' ? '?' : '') });
   if (m.type === 'healer' && m.nb && k === 'return' && on(m.g.x + 34, m.g.y)) list.push({ y: m.g.y + 4, d: () => qPerson({ atlas: 'shaman' }, m.g.x + 34, m.g.y + 4, '', -1) });
   if (m.type === 'rescue' && (k === 'band' || k === 'free') && on(m.tx + 30, m.ty - 14)) list.push({ y: m.ty - 14, d: () => {
-    const x = m.tx + 30, y = m.ty - 14; at(x, y); cx.fillStyle = '#6b4a2b'; cx.fillRect(-2, -48, 4, 48); qPerson({ name: m.p }, x, y, '');
-    at(x, y); cx.strokeStyle = '#c9a56a'; cx.lineWidth = 2; for (const yy of [-16, -24]) { cx.beginPath(); cx.moveTo(-10, yy); cx.lineTo(10, yy + 2); cx.stroke(); }
+    const x = m.tx + 30, y = m.ty - 14; at(x, y); cx.fillStyle = '#6b4a2b'; cx.fillRect(-14, -46, 4, 46); qPerson({ name: m.p, tied: 1 }, x, y, '', 1);
+    at(x, y);
     if (Math.hypot(x - G.hero.x, y - G.hero.y) < 420) { cx.font = '700 11px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.55)'; rr(cx, -22, -70, 44, 17, 8); cx.fillStyle = '#ffe9b0'; cx.fillText('Help!', 0, -58); } } });
   if (k === 'meet' && on(m.tx, m.ty)) list.push({ y: m.ty, d: () => qPerson(m.type === 'healer' ? { atlas: 'shaman' } : m.type === 'thief' ? { atlas: m.p } : { name: m.p }, m.tx, m.ty, m.type === 'thief' ? '' : '?') });
   if (G.qf && on(G.qf.x, G.qf.y)) list.push({ y: G.qf.y, d: () => qPerson(G.qf, G.qf.x, G.qf.y, '', G.qf.face) });
