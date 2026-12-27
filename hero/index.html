@@ -180,6 +180,9 @@ const UT = {
   shield:  { sp: 'shield',  k: 1.08, hp: 34, spd: 58,  dmg: 9,  cd: 2,   wind: .65, reach: 28, r: 9, xp: 8, guard: 1 },
   rarcher: { sp: 'rarcher', k: .95,  hp: 11, spd: 66,  dmg: 7,  cd: 2.4, wind: .75, reach: 165, r: 7, shot: 1, xp: 6 },
   bomber:  { sp: 'mags',    k: 1,    hp: 12, spd: 62,  dmg: 11, cd: 3.4, wind: .9,  reach: 190, r: 8, shot: 1, lob: 1, splash: 46, xp: 7 },
+  beast:   { sp: 'beast',   k: 1.5,  hp: 420, spd: 74, dmg: 15, cd: 2.1, wind: .7, reach: 44, r: 13, xp: 120, heavy: 1 },
+  wolf:    { sp: 'wolf',    k: 1,    hp: 16, spd: 138, dmg: 5,  cd: 1.3, wind: .3,  reach: 24, r: 9, xp: 5, ds: .68 },
+  alpha:   { sp: 'alpha',   k: 1.25, hp: 90, spd: 128, dmg: 11, cd: 1.8, wind: .45, reach: 30, r: 12, xp: 30, ds: .7 },
   brute:   { sp: 'brute',   k: 2.1,  hp: 130, spd: 50, dmg: 24, cd: 2.6, wind: .95, reach: 58, r: 16, xp: 40, ds: .78, slam: 1 },
 };
 const A2 = {
@@ -220,6 +223,9 @@ const ART = {
   v_child: { sc: .12, fr: [[0,0,119,300,63.5,298.5],[123,0,175,297,85.0,295.5],[302,0,163,298,83.0,296.5],[469,0,168,245,74.5,243.5]] },
   v_merchant: { sc: .12, fr: [[0,0,205,300,91.0,298.5],[209,0,186,298,92.0,296.5],[399,0,241,300,119.0,298.5],[644,0,177,281,91.0,279.5]] },
   v_miller: { sc: .12, fr: [[0,0,156,300,91.0,298.5],[160,0,157,299,88.0,297.5],[321,0,188,300,93.0,298.5],[513,0,176,220,88.5,218.5]] },
+  beast: { sc: .12, fr: [[0,0,180,300,106.5,298.5],[184,0,216,283,115.0,281.5],[404,0,312,270,113.5,268.5],[720,0,264,140,132.0,100.8]] },
+  wolf: { sc: .12, fr: [[0,0,296,300,148.0,298.5],[300,0,354,224,177.0,222.5],[658,0,357,275,178.5,273.5],[1019,0,389,164,194.5,118.1]] },
+  alpha: { sc: .12, fr: [[0,0,333,300,166.5,298.5],[337,0,357,277,178.5,275.5],[698,0,397,303,198.5,301.5],[1099,0,425,198,212.5,142.6]] },
 };
 Object.assign(A2, ART, { hero: ART.ren, ally: ART.tomas, bow: ART.lin, mage: ART.edda });
 for (const k in ART) ART[k].src = 'art/' + k + '.webp';
@@ -261,7 +267,7 @@ const BA = {
   shrine: { z: 1.25, fr: [[0,0,166,203,83.1,169.9]] },
   rubble: { fr: [[0,0,124,55,62.2,29.5],[128,0,149,85,74.6,47.1],[281,0,183,105,91.6,58.0]] },
 };
-const NB = { cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, bridge: { w: 0, ay: .55 } };
+const NB = { cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, kennel: { w: 200, ay: .84 }, bridge: { w: 0, ay: .55 } };
 for (const k in NB) { const B = NB[k]; B.img = new Image(); B.img.onload = () => { B.ok = 1; }; B.img.src = 'art/b_' + k + '.webp'; }
 const ICONS = new Image(); ICONS.onload = () => { ICONS.ok = 1; }; ICONS.src = 'art/icons.webp';
 const PARCH = new Image(); PARCH.onload = () => { PARCH.ok = 1; }; PARCH.src = 'art/parchment.webp';
@@ -318,6 +324,8 @@ const SFX = {
   gear: () => [659, 784, 988].forEach((f, i) => setTimeout(() => tone(f, .14, 'triangle', .06), i * 80)),
   level: () => [523, 659, 784, 1047, 1319].forEach((f, i) => setTimeout(() => tone(f, .18, 'triangle', .07), i * 90)),
   burn: () => tone(110, .5, 'sawtooth', .08, 50, 'burn', 300),
+  horn: () => { tone(147, .7, 'sawtooth', .06, 165); setTimeout(() => tone(196, .9, 'sawtooth', .055, 175), 450); },
+  howl: () => tone(520, .9, 'sine', .05, 880, 'howl', 600),
   win: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => tone(f, .25, 'triangle', .07), i * 130)),
   lose: () => [392, 330, 262, 196].forEach((f, i) => setTimeout(() => tone(f, .3, 'triangle', .07), i * 160)),
 };
@@ -478,6 +486,7 @@ function makeWorld(seed) {
     }
     if (!cut) break; buildGrid();
   }
+  placeLand(seed);
   makeMiniMap();
 }
 // the small map's picture of the land, drawn once per world
@@ -517,6 +526,7 @@ function drawGround() {
   scr(); cx.fillStyle = '#3e6a32'; cx.fillRect(0, 0, W, H);
   const hw = W / 2 / Z + 60, hh = H / 2 / Z + 60;
   at(0, 0); cx.fillStyle = TEX.grass; cx.fillRect(cam.x - hw, cam.y - hh, hw * 2, hh * 2);
+  drawForestFloor(); at(0, 0);
   drawWater(); at(0, 0);
   cx.lineCap = 'round'; cx.lineJoin = 'round';
   const rp = r => { cx.beginPath(); r.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); };
@@ -530,6 +540,8 @@ function drawGround() {
   for (const d of DECO) {
     if (!onScreen(d.x, d.y, 20)) continue;
     at(d.x, d.y); cx.scale(d.s, d.s);
+    if (d.k === 2 && PIMG.ok) { if (hsh(d.x, d.y) % 3 === 0) prop('reeds', d.x, d.y, 30 * d.s); continue; }
+    if (d.k < .55 && TIMG.grass) continue;
     if (d.k === 2) { cx.strokeStyle = '#5d7a34'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(-4, 0); cx.quadraticCurveTo(-6, -8, -3, -16); cx.moveTo(0, 0); cx.lineTo(1, -18); cx.moveTo(4, 0); cx.quadraticCurveTo(6, -9, 5, -14); cx.stroke(); cx.fillStyle = '#6b4a2b'; ell(cx, 1, -18, 1.6, 3.5); }
     else if (d.k < .55) { cx.strokeStyle = 'rgba(40,80,25,.55)'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(-3, 0); cx.lineTo(-4, -6); cx.moveTo(0, 0); cx.lineTo(0, -8); cx.moveTo(3, 0); cx.lineTo(4, -6); cx.stroke(); }
     else if (d.k < .8) { cx.fillStyle = 'rgba(0,0,0,.12)'; ell(cx, 1, 1.5, 4.5, 2.2); cx.fillStyle = '#9e978a'; ell(cx, 0, 0, 4, 2.6); }
@@ -538,6 +550,7 @@ function drawGround() {
 }
 function drawTree(t) {
   if (t.hide) return;
+  if (!t.wall && drawTreeArt(t)) return;
   at(t.x, t.y); cx.scale(t.s, t.s);
   if (t.wall) { cx.fillStyle = 'rgba(0,0,0,.2)'; ell(cx, 3, 2, 15, 5); cx.fillStyle = '#857f73'; cx.fillRect(-12, -t.hgt, 24, t.hgt); cx.fillStyle = '#a39d90'; cx.fillRect(-12, -t.hgt - 5, 24, 6); cx.fillStyle = 'rgba(0,0,0,.15)'; cx.fillRect(-12, -t.hgt / 2, 24, 1.5); return; }
   cx.fillStyle = 'rgba(0,0,0,.22)'; ell(cx, 4, 2, 22, 8);
@@ -613,7 +626,7 @@ function start(fresh, heroId) {
   G.met = R.met || (R.met = {}); G.grpPos = {};
   G.camps.forEach((c, i) => { if (!c.burnt) guards(c, i); });
   PATROLS.forEach(({ x, y }, i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : (j === 3 && i >= 4 ? 'bomber' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4]), x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
-  qStart();
+  qStart(); lairUnits();
   cam.x = G.hero.x; cam.y = G.hero.y;
   ['menu', 'pause', 'over', 'pick'].forEach(id => $(id).classList.remove('on'));
   G.lastRev = { x: -999, y: -999 };
@@ -690,9 +703,9 @@ function hurtFoe(o, d, ang, kb, fromHero, by) {
   d = Math.round(d); o.hp -= d; o.hit = .12;
   pop(o.x, o.y - 40 * o.T.k * (o.T.ds || 1), crit ? d + '!' : '' + d, crit ? '#ffb13b' : '#fff3c4', crit);
   if (crit) SFX.crit(); else SFX.hit();
-  if (ang !== undefined) { const p = (kb || 70) / (o.T.slam ? 4 : 1); o.vx += Math.cos(ang) * p; o.vy += Math.sin(ang) * p; }
+  if (ang !== undefined) { const p = (kb || 70) / (o.T.slam || o.T.heavy ? 4 : 1); o.vx += Math.cos(ang) * p; o.vy += Math.sin(ang) * p; }
   if (kb > 150 && o.wind > 0 && !o.T.slam) o.wind = 0; // a heavy hit interrupts their swing
-  if (o.hp <= 0) { o.dead = 1; o.deadT = 1.4; G.kills++; gainXp(o.T.xp); dropsFor(o); if (by && by.name && !by.hero) allyXp(by.name, o.T.xp); if (o.grp && o.grp[0] === 'p' && !groupOf(o.grp).length) meet(o.grp, 3); }
+  if (o.hp <= 0) { o.dead = 1; o.deadT = 1.4; G.kills++; gainXp(o.T.xp); dropsFor(o); if (o.boss) beastDown(o); if (by && by.name && !by.hero) allyXp(by.name, o.T.xp); if (o.grp && o.grp[0] === 'p' && !groupOf(o.grp).length) meet(o.grp, 3); }
 }
 function hurtPlayer(o, d) {
   if (o.dead || o.down) return;
@@ -715,7 +728,7 @@ function hitCamp(c, d) {
     const i = G.camps.indexOf(c); for (const o of G.units) if (o.camp === i && !o.dead) o.flee = 1;
     const n = left(); say(n ? 'Camp burned. ' + n + ' still stand.' : 'The last camp is burning.');
     saveRun();
-    if (!n) setTimeout(win, 2200);
+    if (!n) setTimeout(campsDone, 2200);
   }
 }
 
@@ -908,6 +921,7 @@ function update(dt) {
   if (G.run.autoPot !== false && h.hp < h.max * .25 && G.run.potions > 0 && G.cd.pot <= 0) { drinkPotion(); pop(h.x, h.y - 64, 'Potion', '#ff8fb0', 1); }
   checkEncounters(); if (G.dlg) return;
   qTick(dt); if (G.dlg) return;
+  lairTick(); if (G.dlg) return;
   const anyFight = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 300);
   if (!anyFight) { h.hp = Math.min(h.max, h.hp + dt * 3); for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = Math.min(u.max, u.hp + u.max * .02 * dt); }
   G.camps.forEach((c, i) => {
@@ -1048,6 +1062,7 @@ function foeAI(u, dt, h) {
   const T = u.T;
   if (u.flee) { const a = Math.atan2(u.y - h.y, u.x - h.x); moveUnit(u, Math.cos(a) * 50, Math.sin(a) * 50, dt); if (Math.hypot(u.x - h.x, u.y - h.y) > 600) { u.dead = 1; u.deadT = 0; } return; }
   if (u.stun > 0) { u.mv = 0; return; }
+  if (u.boss && beastAI(u, dt)) return;
   // winding up a blow: the warning shows on the ground, then it lands where it was aimed
   if (u.wind > 0) {
     u.wind -= dt; u.mv = 0;
@@ -1117,6 +1132,7 @@ function drawCaptive() {
   if (Math.hypot(C.x - G.hero.x, C.y - G.hero.y) < 420) { cx.font = '700 11px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.55)'; rr(cx, -22, -66, 44, 17, 8); cx.fillStyle = '#ffe9b0'; cx.fillText('Help!', 0, -54); }
 }
 function drawWarnings() {
+  for (const u of G.units) if (u.boss && !u.dead) drawLungeWarn(u);
   for (const u of G.units) {
     if (u.side !== 1 || u.dead || !(u.wind > 0) || !onScreen(u.x, u.y, 200)) continue;
     const T = u.T, p = 1 - u.wind / T.wind, a = u.windA;
@@ -1152,7 +1168,7 @@ function draw() {
   for (const l of G.loot) if (onScreen(l.x, l.y, 30)) list.push({ y: l.y - 2, d: () => drawLoot(l) });
   if (G.captive && onScreen(G.captive.x, G.captive.y, 80 * Z)) list.push({ y: G.captive.y, d: drawCaptive });
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
-  qDraws(list);
+  qDraws(list); landDraws(list);
   list.sort((a, b) => a.y - b.y); for (const o of list) o.d();
   for (const u of G.units) {
     if (u.dead || u.hero || !onScreen(u.x, u.y, 60)) continue;
@@ -1192,7 +1208,7 @@ function drawHUD() {
   cx.fillStyle = 'rgba(0,0,0,.5)'; rr(cx, L + 12, T + 47, 176, 6, 3); cx.fillStyle = '#9f7aff'; rr(cx, L + 12, T + 47, 176 * clamp(R.xp / xpNeed(R.lvl), 0, 1), 6, 3);
   cx.fillStyle = 'rgba(10,16,10,.62)'; rr(cx, L, T + 72, 200, 26, 10);
   cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffd9a0'; cx.textAlign = 'left'; cx.fillText('Camps found ' + G.camps.filter(c => c.found).length + ' of 4 · burned ' + G.camps.filter(c => c.burnt).length, L + 12, T + 89);
-  qHud(L, T);
+  qHud(L, T); bossBar();
   // minimap
   const mm = Math.round(clamp(Math.min(W, H) * .24, 90, 140)), MX = W - SAFE.r - 12 - mm, MY = T, k = mm / MW;
   cx.fillStyle = 'rgba(20,36,18,.78)'; rr(cx, MX, MY, mm, mm, 10); drawMapAt(MX, MY, mm, 0); BTN.m = { x: MX, y: MY, w: mm, h: mm };
@@ -1753,6 +1769,183 @@ function qStart() {
   const m = Q.act; if (m) { if (m.steps[m.step] === 'guard') { m.gt = 0; m.w = 0; } qStepIn(m); }
 }
 
+// ---------- painted land: textures, trees, props and landmarks ----------
+const PR = {"oldwell":[0,0,392,420],"chapel":[394,0,420,364],"ruinwall":[0,422,420,351],"stones":[422,422,420,337],"oak":[0,775,236,260],"pine":[238,775,168,260],"birch":[408,775,171,260],"dead":[581,775,220,260],"reeds":[0,1037,252,260],"scare":[254,1037,162,230],"bush":[418,1037,260,226],"sign":[680,1037,139,220],"fbush":[0,1299,260,219],"hay":[262,1299,230,198],"gate":[494,1299,230,192],"barrels":[726,1299,220,188],"fence":[0,1520,230,187],"cart":[232,1520,220,183],"fire":[454,1520,220,165],"wheat":[676,1520,230,165],"log":[0,1709,260,164],"wheel":[262,1709,220,163],"boulder":[484,1709,220,161],"fcorner":[706,1709,230,160],"wall":[0,1875,230,159],"stump":[232,1875,220,144],"veg":[454,1875,230,134],"rocks":[686,1875,220,132]};
+const PIMG = new Image(); PIMG.onload = () => { PIMG.ok = 1; }; PIMG.src = 'art/props.webp';
+const TIMG = {}; let FPAT = null, FMASK = null, FMASKSEED = -1;
+const FC = document.createElement('canvas'), fcx = FC.getContext('2d');
+function loadTex() {
+  for (const [k, f] of [['grass', 't_grass'], ['road', 't_dirt'], ['water', 't_water'], ['forest', 't_forest']]) {
+    const im = new Image(); im.onload = () => { TIMG[k] = im; if (k === 'forest') FPAT = fcx.createPattern(im, 'repeat'); else TEX[k] = cx.createPattern(im, 'repeat'); }; im.src = 'art/' + f + '.webp';
+  }
+}
+// draw one painted prop with its feet at the current world spot
+function prop(k, x, y, w, flip, ay) {
+  const P = PR[k]; if (!P || !PIMG.ok) return false; const h = w * P[3] / P[2];
+  at(x, y); if (flip) cx.scale(-1, 1); cx.drawImage(PIMG, P[0], P[1], P[2], P[3], -w / 2, -h * (ay || .92), w, h); return true;
+}
+const hsh = (x, y) => ((Math.floor(x) * 73856093) ^ (Math.floor(y) * 19349663)) >>> 0;
+const TREEW = { oak: 100, pine: 74, birch: 78, dead: 88, bush: 60, fbush: 60 };
+function treeKind(t) {
+  if (t.kind) return t.kind; const h = hsh(t.x, t.y);
+  const scorched = (BURNED && Math.hypot(t.x - BURNED.x, t.y - BURNED.y) < 420) || (LAIR && Math.hypot(t.x - LAIR.x, t.y - LAIR.y) < 420 && h % 3 === 0);
+  if (t.rock) return t.kind = h % 2 ? 'boulder' : 'rocks';
+  if (scorched && h % 2) return t.kind = 'dead';
+  if (t.s < .95 && h % 5 < 2) return t.kind = h % 7 < 2 ? 'fbush' : 'bush';
+  return t.kind = ['oak', 'oak', 'pine', 'birch', 'oak', 'pine', 'pine'][h % 7];
+}
+function drawTreeArt(t) {
+  if (!PIMG.ok) return false; const k = treeKind(t), P = PR[k];
+  const w = (t.rock ? (k === 'boulder' ? 50 : 56) : TREEW[k]) * t.s, h = w * P[3] / P[2], H = G.hero;
+  at(t.x, t.y); cx.fillStyle = 'rgba(0,0,0,.2)'; ell(cx, 3, 1, w * .3, w * .1);
+  const behind = !t.rock && H.y < t.y - 4 && t.y - H.y < h * .8 && Math.abs(H.x - t.x) < w * .38;
+  if (behind) cx.globalAlpha = .5;
+  if (hsh(t.y, t.x) % 2) cx.scale(-1, 1);
+  cx.drawImage(PIMG, P[0], P[1], P[2], P[3], -w / 2, -h * .94, w, h); cx.globalAlpha = 1; return true;
+}
+// the dark forest floor under thick woods, from a soft mask built once per map
+function buildForestMask() {
+  const S = 20, n = Math.ceil(MW / S), c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
+  for (const t of TREES) { if (t.hide || t.rock || t.wall || t.x < 60 || t.y < 60 || t.x > MW - 60 || t.y > MH - 60) continue; const x = t.x / S, y = t.y / S, r = 3.4, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  const id = g.getImageData(0, 0, n, n); for (let i = 3; i < id.data.length; i += 4) id.data[i] = clamp((id.data[i] / 255 - .3) * 2.2, 0, .85) * 255;
+  g.putImageData(id, 0, 0); FMASK = c; FMASKSEED = WORLDSEED;
+}
+function drawForestFloor() {
+  if (!FPAT) return; if (FMASKSEED !== WORLDSEED) buildForestMask();
+  if (FC.width !== Math.ceil(W) || FC.height !== Math.ceil(H)) { FC.width = Math.ceil(W); FC.height = Math.ceil(H); }
+  fcx.setTransform(1, 0, 0, 1, 0, 0); fcx.globalCompositeOperation = 'source-over'; fcx.clearRect(0, 0, FC.width, FC.height);
+  fcx.setTransform(Z, 0, 0, Z, W / 2 - cam.x * Z, H / 2 - cam.y * Z);
+  const hw = W / 2 / Z + 40, hh = H / 2 / Z + 40; fcx.fillStyle = FPAT; fcx.fillRect(cam.x - hw, cam.y - hh, hw * 2, hh * 2);
+  fcx.globalCompositeOperation = 'destination-in'; fcx.imageSmoothingEnabled = true; fcx.drawImage(FMASK, 0, 0, MW, MH); fcx.globalCompositeOperation = 'source-over';
+  scr(); cx.drawImage(FC, 0, 0, W, H);
+}
+function drawFieldArt(f, i) {
+  if (!PIMG.ok || !TEX.road) return false; const w = f.w, h = f.h;
+  at(f.x, f.y); cx.fillStyle = 'rgba(60,40,15,.18)'; rr(cx, -w / 2 - 12, -h / 2 - 10, w + 24, h + 24, 22);
+  at(0, 0); cx.fillStyle = TEX.road; rr(cx, f.x - w / 2 - 8, f.y - h / 2 - 8, w + 16, h + 16, 18);
+  const k = i % 2 ? 'veg' : 'wheat', cols = Math.max(2, Math.round(w / 64)), rows = Math.max(2, Math.round(h / 44));
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) prop(k, f.x - w / 2 + (c + .5) * w / cols, f.y - h / 2 + (r + .78) * h / rows, w / cols * 1.18, (r + c) % 2, .78);
+  return true;
+}
+// landmarks and props, placed once per map from the world seed
+let LAND = [], LAIR = null;
+function placeLand(seed) {
+  LAND = []; let s = seed % 2147483646 + 7; const lr = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const free = (x, y, r) => x > 120 && y > 120 && x < MW - 120 && y < MH - 120 && !blocked(x, y, r, 0, 1) && !nearWater(x, y, 30);
+  const spot = (x, y, r0, r1, rad) => { for (let i = 0; i < 50; i++) { const a = lr() * TAU, d = r0 + lr() * (r1 - r0), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; if (free(px, py, rad)) return { x: px, y: py }; } return null; };
+  const add = (k, p, w, col, clr) => { if (!p) return; LAND.push({ k, x: Math.round(p.x), y: Math.round(p.y), w, f: lr() < .5 ? 1 : 0, col, clr }); };
+  // the Beast Master's wolf camp: deep in the woods, far from home and from the other camps
+  let best = null, bs = -1;
+  for (let y = 350; y < MH - 350; y += 100) for (let x = 350; x < MW - 350; x += 100) {
+    if (Math.abs(x - riverX(y)) < 300 || inLake(x, y, 120)) continue;
+    const dm = Math.min(Math.hypot(x - START.x, y - START.y) * .45, ...CAMPS.map(c => Math.hypot(c.x - x, c.y - y)), ...TOWERS.map(t => Math.hypot(t.x - x, t.y - y) * 1.3), SHRINE ? Math.hypot(SHRINE.x - x, SHRINE.y - y) : 1e4, BURNED ? Math.hypot(BURNED.x - x, BURNED.y - y) : 1e4, ...RUINS.map(r => Math.hypot(r.x - x, r.y - y) * 1.4), ...FARMS.map(f => Math.hypot(f.x - x, f.y - y) * 1.4), ...CHESTS.map(c => Math.hypot(c.x - x, c.y - y) * 2));
+    const sc = dm * (.75 + lr() * .5); if (sc > bs) { bs = sc; best = { x, y }; }
+  }
+  LAIR = best;
+  if (LAIR) { TREES = TREES.filter(t => t.hide || Math.hypot(t.x - LAIR.x, t.y - LAIR.y) > 230); add('kennel', { x: LAIR.x, y: LAIR.y - 40 }, 0, 50); add('fire', { x: LAIR.x - 110, y: LAIR.y + 40 }, 54); add('barrels', { x: LAIR.x + 120, y: LAIR.y - 10 }, 50); add('dead', { x: LAIR.x - 170, y: LAIR.y - 80 }, 90); }
+  // ruins get their chapel and broken wall, behind the walls that guard the chest
+  RUINS.forEach((r, i) => add(i ? 'ruinwall' : 'chapel', { x: r.x, y: r.y - 128 }, i ? 170 : 200, 46, 120));
+  if (BURNED) { add('oldwell', spot(BURNED.x, BURNED.y, 150, 260, 30), 96, 24, 60); add('wheel', spot(BURNED.x, BURNED.y, 90, 240, 16), 46); add('cart', spot(BURNED.x, BURNED.y, 120, 260, 24), 74); }
+  if (SHRINE) add('stones', spot(SHRINE.x, SHRINE.y, 170, 300, 70), 150, 0, 90);
+  add('barrels', spot(START.x, START.y, 110, 220, 20), 50); add('cart', spot(START.x, START.y, 120, 240, 26), 76); add('hay', spot(START.x, START.y, 140, 260, 22), 54); add('fire', spot(START.x, START.y, 90, 200, 20), 50);
+  FARMS.forEach(f => { add('scare', { x: f.x - f.w / 2 - 26, y: f.y + 8 }, 46); add('hay', { x: f.x + f.w / 2 + 34, y: f.y - f.h / 4 }, 56); add('fence', { x: f.x + f.w / 2 + 20, y: f.y + f.h / 2 + 22 }, 70); });
+  CAMPS.forEach(c => add('fire', { x: c.x + 90, y: c.y + 70 }, 50));
+  ROADS.forEach(r => { const p = r[Math.min(3, r.length - 1)]; add('sign', spot(p.x, p.y, 40, 70, 10), 36); });
+  for (let i = 0; i < 40; i++) { const x = 150 + lr() * (MW - 300), y = 150 + lr() * (MH - 300); if (free(x, y, 16)) add(lr() < .55 ? 'stump' : 'log', { x, y }, lr() < .5 ? 44 : 56); }
+  for (const l of LAND) { if (l.clr) TREES = TREES.filter(t => t.hide || Math.hypot(t.x - l.x, t.y - l.y) > l.clr); if (l.col) TREES.push({ x: l.x, y: l.y - 10, s: 1, r: l.col, hide: 1 }); }
+  buildGrid();
+}
+function landDraws(list) {
+  for (const l of LAND) if (onScreen(l.x, l.y, 200 * Z)) list.push({ y: l.y, d: () => { if (l.k === 'kennel') { at(l.x, l.y); nImg('kennel', l.f); } else prop(l.k, l.x, l.y, l.w, l.f); } });
+}
+// ---------- the Beast Master and his wolves ----------
+function lairUnits() {
+  const R = G.run; if (!LAIR || R.beast) return;
+  const lv = R.lvl || 1, home = { x: LAIR.x, y: LAIR.y + 30 };
+  const B = mkUnit('beast', LAIR.x, LAIR.y + 40, 1, { home, grp: 'bm', boss: 1, horns: [], lcd: 2 });
+  B.max = B.hp = 380 + lv * 45; G.units.push(B);
+  for (let j = 0; j < 3; j++) { const a = j / 3 * TAU + .5; G.units.push(mkUnit('wolf', LAIR.x + Math.cos(a) * 80, LAIR.y + 50 + Math.sin(a) * 50, 1, { home, grp: 'bm' })); }
+}
+const BEAST = () => G.units.find(u => u.t === 'beast' && !u.dead);
+function beastSummon(B, alpha) {
+  const n = 2 + (G.run.party.length > 2 ? 1 : 0);
+  for (let j = 0; j < n + (alpha ? 1 : 0); j++) {
+    const a = rnd(0, TAU); let x = B.x + Math.cos(a) * 230, y = B.y + Math.sin(a) * 170;
+    if (blocked(x, y, 10)) { x = B.x + Math.cos(a) * 60; y = B.y + Math.sin(a) * 45; }
+    const w = mkUnit(alpha && j === 0 ? 'alpha' : 'wolf', x, y, 1, { home: B.home, grp: 'bm', chase: 1, cd: .6 });
+    G.units.push(w); G.fx.push({ k: 'smoke', x, y, t: .8, m: .8, s: 14 });
+  }
+  SFX.howl(); if (alpha) say('A great grey wolf answers the horn. The pack leader.', 3);
+}
+// returns true while the Beast Master is busy with his horn or his lunge
+function beastAI(B, dt) {
+  if (B.horn > 0) { B.horn -= dt; B.mv = 0; B.atk = 0; if (B.horn <= 0) beastSummon(B, B.horns.length === 2); return true; }
+  if (B.lunge > 0) {
+    B.lunge -= dt; B.atk = .2; B.face = Math.cos(B.la) >= 0 ? 1 : -1;
+    const ox = B.x, oy = B.y; moveUnit(B, Math.cos(B.la) * 40, Math.sin(B.la) * 40, dt, 560 / B.T.spd);
+    for (const o of G.units) { if (o.side !== 0 || o.dead || o.down || B.lhit.has(o)) continue; if (Math.hypot(o.x - B.x, o.y - B.y) < 34 + o.T.r) { B.lhit.add(o); hurtPlayer(o, Math.round(B.T.dmg * 1.4)); } }
+    if (Math.hypot(B.x - ox, B.y - oy) < 1) B.lunge = 0; // ran into a tree
+    if (B.lunge <= 0) B.cd = 1.2;
+    return true;
+  }
+  if (B.lwind > 0) { B.lwind -= dt; B.mv = 0; if (B.lwind <= 0) { B.lunge = .36; B.lhit = new Set(); SFX.rush(); } return true; }
+  if (!G.met.bm) return false;
+  const f = B.hp / B.max;
+  for (const th of [.8, .55, .3]) if (f < th && !B.horns.includes(th)) { B.horns.push(th); B.horn = .9; B.wind = 0; SFX.horn(); cam.shake = .35; G.fx.push({ k: 'ring', x: B.x, y: B.y - 30, t: .9, m: .9, s: 150, c: '#e8c27a' }); if (B.horns.length === 1) say('He blows his horn. The wolves are coming.', 3); return true; }
+  B.lcd -= dt; const t = B.tgt;
+  if (t && B.lcd <= 0 && !(B.wind > 0)) { const d = Math.hypot(t.x - B.x, t.y - B.y); if (d > 80 && d < 250) { B.lwind = .8; B.la = Math.atan2(t.y - B.y, t.x - B.x); B.face = t.x >= B.x ? 1 : -1; B.lcd = rnd(4.5, 6.5); return true; } }
+  return false;
+}
+function drawLungeWarn(B) {
+  if (!(B.lwind > 0) || !onScreen(B.x, B.y, 300)) return;
+  const p = 1 - B.lwind / .8, L = 560 * .36 + 30;
+  at(B.x, B.y); cx.rotate(B.la);
+  cx.fillStyle = 'rgba(255,50,30,.16)'; cx.fillRect(0, -26, L, 52);
+  cx.fillStyle = 'rgba(255,50,30,.36)'; cx.fillRect(0, -26, L * p, 52);
+}
+function lairTick() {
+  const R = G.run, h = G.hero; if (!LAIR || R.beast) return;
+  const d = Math.hypot(LAIR.x - h.x, LAIR.y - h.y);
+  if (!R.lairKnown && d < 520) { R.lairKnown = 1; reveal(LAIR.x, LAIR.y, 300); saveRun(); talk([{ ...pal(['Sera', 'Kaida', 'Tomas', 'Mira']), text: 'Wolf tracks. Dozens of them, and bones picked clean. Something keeps a pack in these woods.' }]); return; }
+  if (!G.met.bm && d < 300) {
+    const H = HN();
+    talk([{ who: 'Beast Master', sp: 'beast', text: 'Far enough. My wolves have smelled you since the river.' },
+      { who: H, sp: HSP(), text: R.burnedSeen ? 'You set your packs on Harrow\'s Ford. Those people had nothing worth taking.' : 'So you are the one who feeds the raiders\' wolves.' },
+      { who: 'Beast Master', sp: 'beast', text: 'The Ash Band pays in meat and silver. You will pay another way. Hunt!' }],
+      null, () => { startFight('bm', 1); SFX.horn(); }, 's_lair');
+  }
+}
+function beastDown(B) {
+  const R = G.run; R.beast = 1; cam.shake = .7; SFX.win();
+  for (let i = 0; i < 7; i++) drop(B.x, B.y, 'gold', 8 + Math.floor(rnd(0, 8)));
+  drop(B.x, B.y, 'gear', rollGear(2)); drop(B.x, B.y, 'potion'); drop(B.x, B.y, 'potion');
+  for (const u of G.units) if (u.grp === 'bm' && !u.dead) u.flee = 1;
+  saveRun();
+  setTimeout(() => {
+    if (G.over) return;
+    const solo = !G.run.party.length;
+    talk((solo ? [{ who: HN(), sp: HSP(), text: 'He is done, and the wolves are scattering without him. There is something around his neck. A clay tablet pressed with a red hand.' }]
+      : [{ ...pal(['Tomas', 'Brann', 'Sera', 'Aldric', 'Mira', 'Kaida']), text: 'He is done. The wolves are scattering without him.' },
+      { ...pal(['Mira', 'Kaida', 'Sera', 'Tomas', 'Brann', 'Aldric']), text: 'Look, around his neck. A clay tablet pressed with a red hand.' }]).concat([
+      { who: HN(), sp: HSP(), text: 'Whoever leads the Ash Band trusted him with safe passage. So he was not their chief. Someone further east holds the leash.' }]),
+      null, () => { qClue('tablet'); const n = left(); if (!n) setTimeout(win, 1500); else say('The Beast Master is dead. ' + n + ' raider camp' + (n > 1 ? 's' : '') + ' still stand' + (n > 1 ? '' : 's') + '.', 4); }, 's_lair');
+  }, 1600);
+}
+// called when the last camp burns
+function campsDone() {
+  if (G.over) return;
+  if (G.run.beast || !LAIR) { win(); return; }
+  G.run.lairKnown = 1; reveal(LAIR.x, LAIR.y, 300); saveRun();
+  talk([{ ...pal(['Sera', 'Tomas', 'Mira', 'Kaida']), text: 'Listen. A horn, far off in the woods. Long and low.' },
+    { who: HN(), sp: HSP(), text: 'The Beast Master. His allies are ash and he knows it. He is waiting for us. I have marked his lair on the map.' }]);
+}
+function bossBar() {
+  const B = BEAST(); if (!B || !G.met.bm || Math.hypot(B.x - G.hero.x, B.y - G.hero.y) > 700) return;
+  scr(); const w = Math.min(300, W * .36), x = W / 2, y = H - SAFE.b - 30;
+  cx.font = '700 12px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#ffe9c2'; cx.fillText('THE BEAST MASTER', x, y - 6);
+  cx.fillStyle = 'rgba(0,0,0,.6)'; rr(cx, x - w / 2 - 2, y - 2, w + 4, 11, 5);
+  cx.fillStyle = '#b8321f'; rr(cx, x - w / 2, y, Math.max(0, w * B.hp / B.max), 7, 3);
+}
 // ---------- party, growth and the bag ----------
 const ALLYINFO = new Proxy({}, { get: (o, n) => n === HN() ? { role: HERO().title.replace('The ', ''), spec: HERO().style + ' Grows by fighting.' } : { role: (G.run.allies[n] || {}).role || 'Ally', spec: (G.run.allies[n] || {}).spec || '' } });
 const ATYPE = new Proxy({}, { get: (o, n) => (G.run.allies[n] || {}).type || 'sword' });
@@ -1911,13 +2104,14 @@ function unitAt(x, y) {
 function riverPath() { cx.beginPath(); RIVER.forEach((p, i) => i ? cx.lineTo(p.x, p.y) : cx.moveTo(p.x, p.y)); }
 function drawWater() {
   cx.lineCap = 'round'; cx.lineJoin = 'round';
-  cx.strokeStyle = '#b5a46c'; cx.lineWidth = RIVW + 22; riverPath(); cx.stroke();
-  cx.strokeStyle = '#3c7fae'; cx.lineWidth = RIVW; riverPath(); cx.stroke();
-  cx.strokeStyle = 'rgba(120,190,230,.45)'; cx.lineWidth = RIVW * .45; riverPath(); cx.stroke();
+  if (TEX.water) { cx.strokeStyle = TEX.road; cx.lineWidth = RIVW + 24; riverPath(); cx.stroke(); cx.strokeStyle = 'rgba(40,55,25,.3)'; cx.lineWidth = RIVW + 8; riverPath(); cx.stroke(); }
+  else { cx.strokeStyle = '#b5a46c'; cx.lineWidth = RIVW + 22; riverPath(); cx.stroke(); }
+  cx.strokeStyle = TEX.water || '#3c7fae'; cx.lineWidth = RIVW; riverPath(); cx.stroke();
+  if (!TEX.water) { cx.strokeStyle = 'rgba(120,190,230,.45)'; cx.lineWidth = RIVW * .45; riverPath(); cx.stroke(); }
   cx.strokeStyle = 'rgba(255,255,255,.28)'; cx.lineWidth = 1.5; cx.setLineDash([10, 46]); cx.lineDashOffset = -G.t * 26; riverPath(); cx.stroke(); cx.setLineDash([]);
   if (LAKE && onScreen(LAKE.x, LAKE.y, (LAKE.rx + 40) * Z)) {
-    cx.fillStyle = '#b5a46c'; ell(cx, LAKE.x, LAKE.y, LAKE.rx + 11, LAKE.ry + 11);
-    cx.fillStyle = '#3c7fae'; ell(cx, LAKE.x, LAKE.y, LAKE.rx, LAKE.ry);
+    cx.fillStyle = TEX.water ? TEX.road : '#b5a46c'; ell(cx, LAKE.x, LAKE.y, LAKE.rx + 11, LAKE.ry + 11);
+    cx.fillStyle = TEX.water || '#3c7fae'; ell(cx, LAKE.x, LAKE.y, LAKE.rx, LAKE.ry);
     cx.fillStyle = 'rgba(120,190,230,.4)'; ell(cx, LAKE.x - LAKE.rx * .15, LAKE.y - LAKE.ry * .15, LAKE.rx * .6, LAKE.ry * .55);
     cx.strokeStyle = 'rgba(255,255,255,.25)'; cx.lineWidth = 1.5; for (let i = 0; i < 4; i++) { const ph = (G.t * .3 + i * .25) % 1; cx.globalAlpha = 1 - ph; cx.beginPath(); cx.ellipse(LAKE.x + (i - 1.5) * 40, LAKE.y + (i % 2) * 30 - 15, 12 + ph * 20, 4 + ph * 6, 0, 0, TAU); cx.stroke(); } cx.globalAlpha = 1;
   }
@@ -1943,6 +2137,7 @@ function drawCrossings() {
 function drawFields() {
   for (const f of FARMS) {
     if (!onScreen(f.x, f.y, (f.w + 60) * Z)) continue;
+    if (drawFieldArt(f, FARMS.indexOf(f))) continue;
     at(f.x, f.y); const w = f.w, h = f.h;
     cx.fillStyle = '#a88a48'; cx.fillRect(-w / 2, -h / 2, w, h);
     cx.strokeStyle = '#d6b85e'; cx.lineWidth = 6; for (let y = -h / 2 + 8; y < h / 2; y += 14) { cx.beginPath(); cx.moveTo(-w / 2 + 6, y); cx.lineTo(w / 2 - 6, y); cx.stroke(); }
@@ -2014,6 +2209,7 @@ function drawMapAt(X, Y, S, full) {
   if (BURNED && seen(BURNED.x, BURNED.y)) mark(BURNED.x, BURNED.y, '#3a2a20', 4 * s, 'Harrow\'s Ford');
   RUINS.forEach(r => { if (seen(r.x, r.y)) mark(r.x, r.y, '#b8b0a0', 3 * s, 'Ruins', 'sq'); });
   qMapMarks(mark, full, s);
+  if (LAIR && G.run.lairKnown && !G.run.beast) mark(LAIR.x, LAIR.y, '#c0392b', 5 * s, 'Wolf lair');
   for (const c of G.chests) if (!c.open && seen(c.x, c.y) && Math.hypot(c.x - h.x, c.y - h.y) < 500) mark(c.x, c.y, '#ffd166', 2 * s, full ? 'Chest' : '', 'sq');
   G.camps.forEach(c => { if (c.found) mark(c.x, c.y, c.burnt ? '#666' : '#ff5a3a', (c.burnt ? 3 : 4.5) * s, c.burnt ? 'Burned camp' : 'Raider camp'); });
   cx.fillStyle = '#000'; circ(cx, X + h.x * k, Y + h.y * k, 4.5 * s); cx.fillStyle = '#fff'; circ(cx, X + h.x * k, Y + h.y * k, 3.3 * s);
@@ -2037,7 +2233,7 @@ function win() {
   if (G.over) return; saveRun(); G.over = 1; SFX.win();
   const R = G.run; SV.run = null; save();
   $('overTitle').textContent = 'The Marches are free';
-  $('overInfo').textContent = 'All four raider camps are ash. ' + HN() + ' reached level ' + R.lvl + ' and carries ' + R.gold + ' gold. This is as far as the test build goes for now.';
+  $('overInfo').textContent = 'All four raider camps are ash and the Beast Master is dead. ' + HN() + ' reached level ' + R.lvl + ' and carries ' + R.gold + ' gold. This is as far as the test build goes for now.';
   $('again').textContent = 'Choose a hero and play again';
   $('over').classList.add('on');
 }
@@ -2140,7 +2336,7 @@ $('voiceBtn').onclick = () => { SV.voice = SV.voice ? 0 : 1; save(); refreshMenu
 $('sndBtn').onclick = () => { SV.snd = SV.snd ? 0 : 1; save(); refreshMenu(); };
 try { localStorage.removeItem('bannersSave1'); } catch (e) {}
 
-resize(); TEX = { grass: noiseTex('#4f8a3c', 11, .5), road: noiseTex('#c9ad7a', 37, .3) }; refreshMenu();
+resize(); TEX = { grass: noiseTex('#4f8a3c', 11, .5), road: noiseTex('#c9ad7a', 37, .3) }; loadTex(); refreshMenu();
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 </script>
