@@ -267,7 +267,7 @@ const BA = {
   shrine: { z: 1.25, fr: [[0,0,166,203,83.1,169.9]] },
   rubble: { fr: [[0,0,124,55,62.2,29.5],[128,0,149,85,74.6,47.1],[281,0,183,105,91.6,58.0]] },
 };
-const NB = { cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, kennel: { w: 200, ay: .84 }, bridge: { w: 0, ay: .55 } };
+const NB = { cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, kennel: { w: 200, ay: .84 }, burnedcamp: { w: 330, ay: .56 }, bridge: { w: 0, ay: .55 } };
 for (const k in NB) { const B = NB[k]; B.img = new Image(); B.img.onload = () => { B.ok = 1; }; B.img.src = 'art/b_' + k + '.webp'; }
 const ICONS = new Image(); ICONS.onload = () => { ICONS.ok = 1; }; ICONS.src = 'art/icons.webp';
 const PARCH = new Image(); PARCH.onload = () => { PARCH.ok = 1; }; PARCH.src = 'art/parchment.webp';
@@ -1164,7 +1164,7 @@ function draw() {
   if (BURNED) for (const [ox, oy, f] of [[-40, 30, 2], [150, 40, 0]]) if (onScreen(BURNED.x + ox, BURNED.y + oy, 150 * Z)) list.push({ y: BURNED.y + oy, d: () => { at(BURNED.x + ox, BURNED.y + oy); bImg('rubble', f); } });
   for (const v of VILLAGE) if (onScreen(v.x, v.y, 200 * Z)) list.push({ y: v.y, d: () => { at(v.x, v.y); nImg(v.k, v.flip); } });
   for (const c of G.chests) if (onScreen(c.x, c.y, 40 * Z)) list.push({ y: c.y, d: () => drawChest(c) });
-  for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) bImg('rubble', 2); else { nImg('camp', Math.round(c.x) % 2) || bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
+  for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) nImg('burnedcamp', Math.round(c.x) % 2) || bImg('rubble', 2); else { nImg('camp', Math.round(c.x) % 2) || bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
   for (const l of G.loot) if (onScreen(l.x, l.y, 30)) list.push({ y: l.y - 2, d: () => drawLoot(l) });
   if (G.captive && onScreen(G.captive.x, G.captive.y, 80 * Z)) list.push({ y: G.captive.y, d: drawCaptive });
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
@@ -1642,7 +1642,7 @@ function qMeet(m) {
 function qReturn(m) {
   const G0 = { who: m.g.name, sp: vsp(m.g.name) }, L = (o, t) => Object.assign({}, o, { text: t });
   if (m.type === 'rescue') talk([L(G0, m.p + '! Oh, thank the river spirit. I thought I would never see you again.'), L({ who: m.p, sp: vsp(m.p) }, m.kind ? 'They gave me medicine for my leg, and walked me all the way home.' : 'They walked me all the way home. I owe them my life.'), L(G0, m.kind ? 'This was my father\'s. He would want it to go to someone kind.' : 'We do not have much, but please take this.')], null, () => { qPay(m, 1.3, !!m.kind); qDone(m); });
-  else if (m.type === 'healer') talk([L(G0, 'Nessa came. My ' + m.rel + ' opened their eyes this morning and asked for soup.'), L({ who: 'Nessa', sp: 'shaman' }, 'Take these remedies for your road. You will need them more than I do.')], null, () => { R_potion(2); qPay(m, 1); qR().nessa = 1; qDone(m); });
+  else if (m.type === 'healer') talk([L(G0, 'Nessa came. My ' + m.rel + ' opened their eyes this morning and asked for soup.'), L({ who: 'Nessa', sp: 'shaman' }, 'Take these remedies for your road. You will need them more than I do.')], null, () => { R_potion(2); qPay(m, 1); qR().nessa = 1; qDone(m); }, 's_farmhouse');
   else if (m.type === 'lost') talk([L(G0, pick(['You found it! I never thought I would see it again.', 'Oh. Oh, thank you. I had already said goodbye to it.'])), L(G0, 'Please, take something for your trouble.')], null, () => { qPay(m, 1, Math.random() < .5); qDone(m); });
   else if (m.type === 'bandits') talk([L(G0, 'They are gone? Then we eat this winter. I will tell everyone who did this.')], null, () => { qPay(m, 1.2, Math.random() < .4); qDone(m); });
   else if (m.type === 'guard') talk([L(G0, 'They gave up! Look at them run. Stay for supper. You have earned it.')], null, () => { qPay(m, 1.3, true); qDone(m); });
@@ -1700,8 +1700,12 @@ function qTick(dt) {
     if (Math.hypot(S.x - h.x, S.y - h.y) < 46 && !foes) m.sp = (m.sp || 0) + dt; else m.sp = Math.max(0, (m.sp || 0) - dt);
     if (m.sp >= 2) {
       m.sp = 0;
-      if (k === 'search') { const it = QLOST[m.item]; SFX.gear(); say('Found the ' + it.n + '. Take it back to ' + m.g.name + '.', 3.5); qNext(m); }
-      else { const i = m.f.findIndex(f => !f); m.f[i] = 1; const ck = ['cloth', 'letter', 'tablet'][i]; qClue(ck); if (m.f.every(Boolean)) qNext(m); else saveRun(); }
+      if (k === 'search') { const it = QLOST[m.item], sc = it.n === 'mill key' ? 's_storeroom' : /farm/.test(m.place || '') ? 's_farmhouse' : null; SFX.gear();
+        if (sc) talk([{ who: HN(), sp: HSP(), text: sc === 's_storeroom' ? 'Someone has torn this storeroom apart looking for it. But there, under a slashed sack of grain: the mill key.' : 'The house is empty and a chair lies on the floor. They left in a hurry. And there, by the chest: the ' + it.n + '.' }], null, () => { say('Found the ' + it.n + '. Take it back to ' + m.g.name + '.', 3.5); qNext(m); }, sc);
+        else { say('Found the ' + it.n + '. Take it back to ' + m.g.name + '.', 3.5); qNext(m); } }
+      else { const i = m.f.findIndex(f => !f); m.f[i] = 1; const ck = ['cloth', 'letter', 'tablet'][i];
+        const fl = { cloth: 'Caught on a nail by the door, a strip of fine blue cloth. Nobody in Harrow\'s Ford could afford cloth like this.', letter: 'Tucked behind the hearthstone, a letter. The fire only scorched its edges.', tablet: 'In the ash by the cradle, a clay tablet pressed with a red hand.' }[ck];
+        talk([{ who: HN(), sp: HSP(), text: fl }], null, () => { qClue(ck); if (m.f.every(Boolean)) qNext(m); else saveRun(); }, 's_burnhouse'); }
     }
   }
   else if (k === 'guard') {
@@ -1770,7 +1774,7 @@ function qStart() {
 }
 
 // ---------- painted land: textures, trees, props and landmarks ----------
-const PR = {"oldwell":[0,0,392,420],"chapel":[394,0,420,364],"ruinwall":[0,422,420,351],"stones":[422,422,420,337],"oak":[0,775,236,260],"pine":[238,775,168,260],"birch":[408,775,171,260],"dead":[581,775,220,260],"reeds":[0,1037,252,260],"scare":[254,1037,162,230],"bush":[418,1037,260,226],"sign":[680,1037,139,220],"fbush":[0,1299,260,219],"hay":[262,1299,230,198],"gate":[494,1299,230,192],"barrels":[726,1299,220,188],"fence":[0,1520,230,187],"cart":[232,1520,220,183],"fire":[454,1520,220,165],"wheat":[676,1520,230,165],"log":[0,1709,260,164],"wheel":[262,1709,220,163],"boulder":[484,1709,220,161],"fcorner":[706,1709,230,160],"wall":[0,1875,230,159],"stump":[232,1875,220,144],"veg":[454,1875,230,134],"rocks":[686,1875,220,132]};
+const PR = {"oldwell":[0,0,392,420],"chapel":[394,0,420,364],"ruinwall":[0,422,420,351],"stones":[422,422,420,337],"oak":[0,775,236,260],"pine":[238,775,168,260],"birch":[408,775,171,260],"dead":[581,775,220,260],"reeds":[0,1037,252,260],"banner":[254,1037,118,250],"lookout":[374,1037,249,250],"scare":[625,1037,162,230],"bush":[0,1299,260,226],"sign":[262,1299,139,220],"fbush":[403,1299,260,219],"cage":[665,1299,250,218],"rack":[0,1527,250,214],"hay":[252,1527,230,198],"bigtent":[484,1527,250,195],"gate":[736,1527,230,192],"wagon":[0,1743,250,189],"barrels":[252,1743,220,188],"fence":[474,1743,230,187],"cart":[706,1743,220,183],"tent":[0,1934,250,169],"fire":[252,1934,220,165],"wheat":[474,1934,230,165],"log":[706,1934,260,164],"wheel":[0,2105,220,163],"loot":[222,2105,250,162],"boulder":[474,2105,220,161],"fcorner":[696,2105,230,160],"wall":[0,2270,230,159],"stump":[232,2270,220,144],"veg":[454,2270,230,134],"rocks":[686,2270,220,132]};
 const PIMG = new Image(); PIMG.onload = () => { PIMG.ok = 1; }; PIMG.src = 'art/props.webp';
 const TIMG = {}; let FPAT = null, FMASK = null, FMASKSEED = -1;
 const FC = document.createElement('canvas'), fcx = FC.getContext('2d');
@@ -1849,14 +1853,19 @@ function placeLand(seed) {
   if (SHRINE) add('stones', spot(SHRINE.x, SHRINE.y, 170, 300, 70), 150, 0, 90);
   add('barrels', spot(START.x, START.y, 110, 220, 20), 50); add('cart', spot(START.x, START.y, 120, 240, 26), 76); add('hay', spot(START.x, START.y, 140, 260, 22), 54); add('fire', spot(START.x, START.y, 90, 200, 20), 50);
   FARMS.forEach(f => { add('scare', { x: f.x - f.w / 2 - 26, y: f.y + 8 }, 46); add('hay', { x: f.x + f.w / 2 + 34, y: f.y - f.h / 4 }, 56); add('fence', { x: f.x + f.w / 2 + 20, y: f.y + f.h / 2 + 22 }, 70); });
-  CAMPS.forEach(c => add('fire', { x: c.x + 90, y: c.y + 70 }, 50));
+  // each raider camp gets tents, a weapon rack, a wagon and a banner, plus one or two of a lookout, a cage and a loot pile
+  CAMPS.forEach((c, i) => {
+    const extra = [['lookout', 200, -40, 92, 20], ['cage', 195, 150, 74, 18], ['loot', 30, 185, 70, 0]];
+    const set = [['tent', -195, 20, 96, 22], ['bigtent', -20, -150, 130, 30], ['rack', 180, 55, 78, 0], ['wagon', -165, 155, 92, 22], ['banner', 135, -95, 52, 0]].concat(extra.filter((e, j) => j !== i % 3));
+    for (const [k, ox, oy, w, col] of set) { const x = c.x + ox, y = c.y + oy; if (x < 80 || y < 80 || x > MW - 80 || y > MH - 80 || nearWater(x, y, 20)) continue; LAND.push({ k, x, y, w, f: lr() < .5 ? 1 : 0, col, clr: 60, camp: i }); }
+  });
   ROADS.forEach(r => { const p = r[Math.min(3, r.length - 1)]; add('sign', spot(p.x, p.y, 40, 70, 10), 36); });
   for (let i = 0; i < 40; i++) { const x = 150 + lr() * (MW - 300), y = 150 + lr() * (MH - 300); if (free(x, y, 16)) add(lr() < .55 ? 'stump' : 'log', { x, y }, lr() < .5 ? 44 : 56); }
   for (const l of LAND) { if (l.clr) TREES = TREES.filter(t => t.hide || Math.hypot(t.x - l.x, t.y - l.y) > l.clr); if (l.col) TREES.push({ x: l.x, y: l.y - 10, s: 1, r: l.col, hide: 1 }); }
   buildGrid();
 }
 function landDraws(list) {
-  for (const l of LAND) if (onScreen(l.x, l.y, 200 * Z)) list.push({ y: l.y, d: () => { if (l.k === 'kennel') { at(l.x, l.y); nImg('kennel', l.f); } else prop(l.k, l.x, l.y, l.w, l.f); } });
+  for (const l of LAND) if (onScreen(l.x, l.y, 200 * Z) && !(l.camp !== undefined && G.camps[l.camp] && G.camps[l.camp].burnt)) list.push({ y: l.y, d: () => { if (l.k === 'kennel') { at(l.x, l.y); nImg('kennel', l.f); } else prop(l.k, l.x, l.y, l.w, l.f); } });
 }
 // ---------- the Beast Master and his wolves ----------
 function lairUnits() {
