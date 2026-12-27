@@ -48,6 +48,8 @@
   #dHint { font-size: 11.5px; opacity: .5; margin-top: 6px; text-align: right; }
   #dChoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
   #dChoices button { text-align: left; padding: 10px 12px; font-size: 15px; background: rgba(255,255,255,.1); border: 2px solid rgba(214,170,90,.35); }
+  #dChoices button.wi { display: flex; align-items: center; gap: 10px; text-align: left; }
+  #dChoices button .ic { flex: 0 0 40px; width: 40px; height: 40px; margin-left: -4px; background: url(art/icons.webp) 0 0 / 320px 80px no-repeat; }
   #dChoices button small { display: block; font-weight: 500; font-size: 12px; opacity: .75; margin-top: 2px; }
   #dChoices button.fight { border-color: rgba(230,80,60,.7); }
   #dChoices button:disabled { opacity: .4; }
@@ -231,6 +233,12 @@ const ART = {
   v_wynn: { sc: .12, fr: [[0,0,121,300,70.0,298.5],[125,0,140,299,69.0,297.5],[269,0,167,300,68.5,298.5],[440,0,137,227,68.5,163.4]] },
   v_bel: { sc: .12, fr: [[0,0,176,300,99.0,298.5],[180,0,188,299,93.5,297.5],[372,0,218,301,97.0,299.5],[594,0,178,231,89.0,166.3]] },
   v_odda: { sc: .12, fr: [[0,0,126,300,66.0,298.5],[130,0,149,298,75.0,296.5],[283,0,173,300,73.0,298.5],[460,0,137,220,68.5,158.4]] },
+  e_blood: { sc: .12, fr: [[0,0,251,300,97.5,298.5],[255,0,274,298,147.0,296.5],[533,0,259,305,84.0,303.5],[796,0,285,224,142.5,161.3]] },
+  e_horn: { sc: .12, fr: [[0,0,204,300,87.5,298.5],[208,0,258,261,105.0,259.5],[470,0,356,244,107.0,242.5],[830,0,275,212,137.5,152.6]] },
+  e_fire: { sc: .12, fr: [[0,0,198,300,72.5,298.5],[202,0,190,314,73.0,312.5],[396,0,289,288,144.0,286.5],[689,0,280,189,140.0,136.1]] },
+  e_iron: { sc: .12, fr: [[0,0,280,300,138.5,298.5],[284,0,275,310,135.5,308.5],[563,0,300,397,131.0,395.5],[867,0,313,255,156.5,183.6]] },
+  e_swift: { sc: .12, fr: [[0,0,224,300,77.0,298.5],[228,0,237,292,138.0,290.5],[469,0,253,300,83.5,298.5],[726,0,295,196,147.5,141.1]] },
+  v_harl: { sc: .12, fr: [[0,0,162,300,68.5,298.5],[166,0,179,303,91.0,301.5],[349,0,172,318,72.5,316.5],[525,0,183,258,91.5,185.8]] },
   beast: { sc: .12, fr: [[0,0,180,300,106.5,298.5],[184,0,216,283,115.0,281.5],[404,0,312,270,113.5,268.5],[720,0,264,140,132.0,100.8]] },
   wolf: { sc: .12, fr: [[0,0,296,300,148.0,298.5],[300,0,354,224,177.0,222.5],[658,0,357,275,178.5,273.5],[1019,0,389,164,194.5,118.1]] },
   alpha: { sc: .12, fr: [[0,0,333,300,166.5,298.5],[337,0,357,277,178.5,275.5],[698,0,397,303,198.5,301.5],[1099,0,425,198,212.5,142.6]] },
@@ -275,7 +283,7 @@ const BA = {
   shrine: { z: 1.25, fr: [[0,0,166,203,83.1,169.9]] },
   rubble: { fr: [[0,0,124,55,62.2,29.5],[128,0,149,85,74.6,47.1],[281,0,183,105,91.6,58.0]] },
 };
-const NB = { banner: { w: 0, ay: 0 }, banner_down: { w: 0, ay: 0 }, cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, kennel: { w: 200, ay: .84 }, burnedcamp: { w: 330, ay: .56 }, bridge: { w: 0, ay: .55 } };
+const NB = { board: { w: 120, ay: .9 }, idol: { w: 90, ay: .85 }, wagon: { w: 170, ay: .8 }, cart: { w: 190, ay: .8 }, banner: { w: 0, ay: 0 }, banner_down: { w: 0, ay: 0 }, cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, kennel: { w: 200, ay: .84 }, burnedcamp: { w: 330, ay: .56 }, bridge: { w: 0, ay: .55 } };
 for (const k in NB) { const B = NB[k]; B.img = new Image(); B.img.onload = () => { B.ok = 1; }; B.img.src = 'art/b_' + k + '.webp'; }
 const ICONS = new Image(); ICONS.onload = () => { ICONS.ok = 1; }; ICONS.src = 'art/icons.webp';
 const PARCH = new Image(); PARCH.onload = () => { PARCH.ok = 1; }; PARCH.src = 'art/parchment.webp';
@@ -606,13 +614,14 @@ const BOONS = {
   sk2: { n: () => SKN(1) + ' mastery', d: () => SKN(1) + ' recharges much faster', max: 2 },
   sk3: { n: () => SKN(2) + ' mastery', d: () => SKN(2) + ' recharges much faster', max: 2 },
 };
+const BOONIC = { sharp: 0, tough: 1, keen: 2, reflex: 3, riposte: 4, blood: 5, rally: 6, hunter: 7, frenzy: 8, laststand: 9, brew: 10, scav: 11, sk1: 12, sk2: 12, sk3: 12 };
 const bn = id => G && G.run && G.run.boons ? G.run.boons.filter(x => x === id).length : 0;
 function offerBoon() {
   G.pickQ--; const R = G.run; R.boons = R.boons || [];
   const av = Object.keys(BOONS).filter(k => bn(k) < BOONS[k].max).sort(() => Math.random() - .5).slice(0, 3);
   if (!av.length) return;
   const line = pick(['Every fight teaches something. What did this one teach me?', 'I am getting the measure of these raiders.', 'Stronger now. How do I want to fight?', 'The Marches are making me harder. Choose.']);
-  talk([{ who: HN(), sp: HSP(), text: 'Level ' + R.lvl + '. ' + line }], av.map(k => ({ label: BOONS[k].n() + (BOONS[k].max > 1 && bn(k) ? ' ' + ['', 'II', 'III'][bn(k)] : ''), sub: BOONS[k].d(), act: () => takeBoon(k) })));
+  talk([{ who: HN(), sp: HSP(), text: 'Level ' + R.lvl + '. ' + line }], av.map(k => ({ label: BOONS[k].n() + (BOONS[k].max > 1 && bn(k) ? ' ' + ['', 'II', 'III'][bn(k)] : ''), sub: BOONS[k].d(), ic: BOONIC[k], act: () => takeBoon(k) })));
 }
 function takeBoon(k) {
   const R = G.run; R.boons.push(k);
@@ -641,8 +650,8 @@ const EMOD = {
   horn: ['the Horn', 'calls for help when hurt'], blood: ['Bloodtooth', 'heals with every hit'],
 };
 function makeElite(u, mod) {
-  mod = mod || pick(Object.keys(EMOD)); u.elite = mod;
-  u.ename = pick(['Varn', 'Mok', 'Hessa', 'Brakk', 'Torva', 'Grell', 'Ulric', 'Sabine', 'Dace', 'Rook', 'Marra', 'Kell']) + ' ' + EMOD[mod][0];
+  mod = mod || (u.t === 'rarcher' ? 'fire' : pick(Object.keys(EMOD))); u.elite = mod; u.skin = 'e_' + mod;
+  u.ename = pick(mod === 'swift' || mod === 'horn' ? ['Hessa', 'Torva', 'Sabine', 'Marra', 'Ysolde', 'Grete'] : ['Varn', 'Mok', 'Brakk', 'Grell', 'Ulric', 'Dace', 'Rook', 'Kell']) + ' ' + EMOD[mod][0];
   u.max = u.hp = Math.round(u.max * 3.2); u.dmg = (u.dmg || u.T.dmg) * 1.4; u.sk = (u.sk || 1) * 1.22;
   if (mod === 'swift') { u.spdK = 1.45; u.cdK = .6; u.windK = .8; }
   return u;
@@ -1434,7 +1443,7 @@ function showLine() {
   const last = D.i === D.lines.length - 1, ch = $('dChoices'); ch.innerHTML = '';
   if (last && D.choices) {
     $('dHint').style.display = 'none';
-    for (const c of D.choices) { const b = document.createElement('button'); b.className = c.cls || ''; b.disabled = !!c.off; b.innerHTML = c.label + (c.sub ? '<small>' + c.sub + '</small>' : ''); b.onclick = e => { e.stopPropagation(); closeTalk(); c.act(); }; ch.appendChild(b); }
+    for (const c of D.choices) { const b = document.createElement('button'); b.className = c.cls || ''; b.disabled = !!c.off; const tx = c.label + (c.sub ? '<small>' + c.sub + '</small>' : ''); if (c.ic !== undefined) { b.classList.add('wi'); b.innerHTML = '<i class="ic" style="background-position:' + (-(c.ic % 8) * 40) + 'px ' + (-Math.floor(c.ic / 8) * 40) + 'px"></i><span>' + tx + '</span>'; } else b.innerHTML = tx; b.onclick = e => { e.stopPropagation(); closeTalk(); c.act(); }; ch.appendChild(b); }
   } else $('dHint').style.display = '';
 }
 function nextLine() {
