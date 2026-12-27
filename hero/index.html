@@ -226,6 +226,11 @@ const ART = {
   v_child: { sc: .12, fr: [[0,0,119,300,63.5,298.5],[123,0,175,297,85.0,295.5],[302,0,163,298,83.0,296.5],[469,0,168,245,74.5,243.5]] },
   v_merchant: { sc: .12, fr: [[0,0,205,300,91.0,298.5],[209,0,186,298,92.0,296.5],[399,0,241,300,119.0,298.5],[644,0,177,281,91.0,279.5]] },
   v_miller: { sc: .12, fr: [[0,0,156,300,91.0,298.5],[160,0,157,299,88.0,297.5],[321,0,188,300,93.0,298.5],[513,0,176,220,88.5,218.5]] },
+  v_ilse: { sc: .12, fr: [[0,0,160,300,96.5,298.5],[164,0,215,295,100.5,293.5],[383,0,219,298,102.0,296.5],[606,0,203,244,101.5,175.7]] },
+  v_corin: { sc: .12, fr: [[0,0,137,300,81.5,298.5],[141,0,166,298,93.0,296.5],[311,0,178,300,80.0,298.5],[493,0,189,231,94.5,166.3]] },
+  v_wynn: { sc: .12, fr: [[0,0,121,300,70.0,298.5],[125,0,140,299,69.0,297.5],[269,0,167,300,68.5,298.5],[440,0,137,227,68.5,163.4]] },
+  v_bel: { sc: .12, fr: [[0,0,176,300,99.0,298.5],[180,0,188,299,93.5,297.5],[372,0,218,301,97.0,299.5],[594,0,178,231,89.0,166.3]] },
+  v_odda: { sc: .12, fr: [[0,0,126,300,66.0,298.5],[130,0,149,298,75.0,296.5],[283,0,173,300,73.0,298.5],[460,0,137,220,68.5,158.4]] },
   beast: { sc: .12, fr: [[0,0,180,300,106.5,298.5],[184,0,216,283,115.0,281.5],[404,0,312,270,113.5,268.5],[720,0,264,140,132.0,100.8]] },
   wolf: { sc: .12, fr: [[0,0,296,300,148.0,298.5],[300,0,354,224,177.0,222.5],[658,0,357,275,178.5,273.5],[1019,0,389,164,194.5,118.1]] },
   alpha: { sc: .12, fr: [[0,0,333,300,166.5,298.5],[337,0,357,277,178.5,275.5],[698,0,397,303,198.5,301.5],[1099,0,425,198,212.5,142.6]] },
@@ -270,7 +275,7 @@ const BA = {
   shrine: { z: 1.25, fr: [[0,0,166,203,83.1,169.9]] },
   rubble: { fr: [[0,0,124,55,62.2,29.5],[128,0,149,85,74.6,47.1],[281,0,183,105,91.6,58.0]] },
 };
-const NB = { cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, kennel: { w: 200, ay: .84 }, burnedcamp: { w: 330, ay: .56 }, bridge: { w: 0, ay: .55 } };
+const NB = { banner: { w: 0, ay: 0 }, banner_down: { w: 0, ay: 0 }, cottage: { w: 240, ay: .8 }, burned: { w: 240, ay: .8 }, smithy: { w: 240, ay: .8 }, camp: { w: 290, ay: .6 }, tower: { w: 125, ay: .9 }, shrine: { w: 150, ay: .86 }, well: { w: 92, ay: .86 }, kennel: { w: 200, ay: .84 }, burnedcamp: { w: 330, ay: .56 }, bridge: { w: 0, ay: .55 } };
 for (const k in NB) { const B = NB[k]; B.img = new Image(); B.img.onload = () => { B.ok = 1; }; B.img.src = 'art/b_' + k + '.webp'; }
 const ICONS = new Image(); ICONS.onload = () => { ICONS.ok = 1; }; ICONS.src = 'art/icons.webp';
 const PARCH = new Image(); PARCH.onload = () => { PARCH.ok = 1; }; PARCH.src = 'art/parchment.webp';
@@ -1548,7 +1553,7 @@ function checkEncounters() {
 // ---------- villagers and their jobs ----------
 // a job is built from parts: a person, a need, a reason, a place and sometimes a twist
 const WNAMES = ['Nell', 'Bettany', 'Ivy', 'Marta', 'Rosamund', 'Ada', 'Tess', 'Elsbeth', 'Agnes', 'Hilde'], MNAMES = ['Hal', 'Osric', 'Garth', 'Corwin', 'Pell', 'Dunstan', 'Willem', 'Cobb', 'Rufus', 'Merrin'], VNAMES = WNAMES.concat(MNAMES);
-const VFEM = { v_woman: 1, v_elder: 1 }, VKIDS = { v_child: .78 };
+const VFEM = { v_woman: 1, v_elder: 1, v_odda: 1, v_wynn: 1, v_ilse: 1 }, VKIDS = { v_child: .78 };
 const QCLUES = {
   cloth: { n: 'Blue cloth', i: [6, 3], t: 'Torn from a fine blue cloak and caught on a nail at the headman\'s door. Nobody in Harrow\'s Ford could afford cloth like this.' },
   letter: { n: 'Sealed letter', i: [0, 3], t: 'Half burned. "...the east gate will stand open at the third bell..." The wax is royal red.' },
@@ -2154,11 +2159,11 @@ function bossBar() {
 }
 // ---------- the banners of the Marches ----------
 const BSITES = {
-  home: { keep: 'Odda', a: 'v_farmer', role: 'Blacksmith', perk: 'Odda the blacksmith can upgrade your gear.', hi: 'Odda again. They broke my forge, not my hammer. Bring me your gear.', menu: 'The forge is hot. What needs work?' },
-  ford: { keep: 'Bel', a: 'v_merchant', role: 'Trader', perk: 'Bel the trader sells potions and rare goods, and buys what you do not need.', hi: 'You drove them out. I am Bel. I trade along the river when the river is safe, and it is safe now. Come and see what I have.', menu: 'Bel spreads out the goods. Take a look.' },
-  farm0: { keep: 'Wynn', a: 'v_woman', role: 'Healer', perk: 'Wynn the healer tends your wounds. Rest at the west farm to heal fast.', hi: 'I am Wynn. I mend people. Bring me your wounded, and rest here whenever you need to.', menu: 'Sit. Let me see those wounds.' },
-  farm1: { keep: 'Corin', a: 'v_miller', role: 'Scouts', perk: 'Corin\'s scouts mark every raider camp on your map and warn you of raids much sooner.', hi: 'Corin. I run the scouts for the farms. My lads know every raider fire in these hills. I will mark them for you, and warn you when the Ash Band marches.', menu: 'The scouts are out. What do you need?' },
-  shrine: { keep: 'Ilse', a: 'v_elder', role: 'Keeper', perk: 'Ilse the keeper can send you to any raised banner in a moment.', hi: 'I am Ilse, keeper of the shrine. The old paths still answer me. Touch any raised banner, and I can send you to another.', menu: 'The old paths are open. Where shall I send you?' },
+  home: { keep: 'Odda', a: 'v_odda', role: 'Blacksmith', perk: 'Odda the blacksmith can upgrade your gear.', hi: 'Odda again. They broke my forge, not my hammer. Bring me your gear.', menu: 'The forge is hot. What needs work?' },
+  ford: { keep: 'Bel', a: 'v_bel', role: 'Trader', perk: 'Bel the trader sells potions and rare goods, and buys what you do not need.', hi: 'You drove them out. I am Bel. I trade along the river when the river is safe, and it is safe now. Come and see what I have.', menu: 'Bel spreads out the goods. Take a look.' },
+  farm0: { keep: 'Wynn', a: 'v_wynn', role: 'Healer', perk: 'Wynn the healer tends your wounds. Rest at the west farm to heal fast.', hi: 'I am Wynn. I mend people. Bring me your wounded, and rest here whenever you need to.', menu: 'Sit. Let me see those wounds.' },
+  farm1: { keep: 'Corin', a: 'v_corin', role: 'Scouts', perk: 'Corin\'s scouts mark every raider camp on your map and warn you of raids much sooner.', hi: 'Corin. I run the scouts for the farms. My lads know every raider fire in these hills. I will mark them for you, and warn you when the Ash Band marches.', menu: 'The scouts are out. What do you need?' },
+  shrine: { keep: 'Ilse', a: 'v_ilse', role: 'Keeper', perk: 'Ilse the keeper can send you to any raised banner in a moment.', hi: 'I am Ilse, keeper of the shrine. The old paths still answer me. Touch any raised banner, and I can send you to another.', menu: 'The old paths are open. Where shall I send you?' },
 };
 let BANNERS = [];
 const bannerOf = k => BANNERS.find(b => b.k === k);
@@ -2180,7 +2185,7 @@ function occupy(b) {
 }
 function bannerUnits() {
   const R = G.run; R.banners = R.banners || { home: 1 };
-  for (const k in BSITES) qLook(BSITES[k].keep, { a: BSITES[k].a });
+  for (const k in BSITES) qLook(BSITES[k].keep, { a: BSITES[k].a }).a = BSITES[k].a;
   if (R.war && R.war.raid) { R.war.raid = null; R.war.t = Math.max(R.war.t, 90); } // a raid in progress does not survive a reload
   for (const b of BANNERS) if (!R.banners[b.k]) occupy(b);
 }
@@ -2201,6 +2206,7 @@ function healParty() {
   for (const u of G.units) if (u.side === 0 && !u.hero) { u.down = 0; u.hp = u.max; u.hurtBack = 0; }
 }
 function upCost(g) { return Math.round((25 + g.tier * 15) * (1 + (g.up || 0) * .8)); }
+const BSCN = { home: 's_smithy', ford: 's_trader', farm0: 's_healer', farm1: 's_scouts', shrine: 's_shrine2' };
 function bannerMenu(b, note) {
   const R = G.run, S = BSITES[b.k], ch = [];
   if (b.k === 'home') for (const sl of ['weapon', 'armour', 'charm']) { const g = R.gear[sl]; if (!g) continue; const c = upCost(g), mx = (g.up || 0) >= 5, add = { weapon: '+1 attack', armour: '+8 health', charm: '+2% critical' }[sl];
@@ -2216,10 +2222,10 @@ function bannerMenu(b, note) {
   const dest = BANNERS.filter(x => x !== b && R.banners[x.k]);
   if (R.banners.shrine && dest.length) ch.push({ label: 'Travel', sub: 'Go to another raised banner', act: () => travelMenu(b, dest) });
   ch.push({ label: 'Leave', sub: '', act: () => {} });
-  talk([{ who: S.keep, sp: 'v:' + S.keep, text: note || S.menu }], ch.slice(0, 5));
+  talk([{ who: S.keep, sp: 'v:' + S.keep, text: note || S.menu }], ch.slice(0, 5), null, BSCN[b.k]);
 }
 function travelMenu(b, dest) {
-  talk([{ who: BSITES.shrine.keep, sp: 'v:' + BSITES.shrine.keep, text: 'Close your eyes. Where to?' }], dest.slice(0, 4).map(d => ({ label: d.n[0].toUpperCase() + d.n.slice(1), sub: BSITES[d.k].role, act: () => travelTo(d) })).concat([{ label: 'Stay here', sub: '', act: () => {} }]));
+  talk([{ who: BSITES.shrine.keep, sp: 'v:' + BSITES.shrine.keep, text: 'Close your eyes. Where to?' }], dest.slice(0, 4).map(d => ({ label: d.n[0].toUpperCase() + d.n.slice(1), sub: BSITES[d.k].role, act: () => travelTo(d) })).concat([{ label: 'Stay here', sub: '', act: () => {} }]), null, 's_shrine2');
 }
 function travelTo(d) {
   const h = G.hero; G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 50, c: '#9fe8ff' });
@@ -2281,7 +2287,13 @@ function drawBanner(b) {
   const up = bUp(b.k), t = G.t + b.x * .01;
   at(b.x, b.y); cx.fillStyle = 'rgba(0,0,0,.28)'; ell(cx, 0, 0, 14, 5);
   if (up && G.atBanner !== b.k) { cx.strokeStyle = 'rgba(255,214,110,' + (.35 + Math.sin(G.t * 3) * .15) + ')'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(0, 0, 24, 9, 0, 0, TAU); cx.stroke(); }
-  if (up) {
+  if (up && NB.banner.ok) {
+    const r = b.rise, B = NB.banner.img, s = .27, e = 1 - Math.pow(1 - r, 3);
+    cx.save(); cx.scale(1, .15 + .85 * e); cx.drawImage(B, -67 * s, -349 * s, B.width * s, B.height * s); cx.restore();
+    qPerson({ name: BSITES[b.k].keep }, b.x + 34, b.y + 8, null, h_face(b));
+  } else if (!up && NB.banner_down.ok) {
+    const B = NB.banner_down.img, s = .21; cx.drawImage(B, -210 * s, -150 * s, B.width * s, B.height * s);
+  } else if (up) {
     const r = b.rise, top = -80;
     cx.fillStyle = '#4a3420'; cx.fillRect(-2.5, top, 5, -top); cx.fillStyle = '#c9a24a'; circ(cx, 0, top - 2, 3.5);
     cx.fillStyle = '#4a3420'; cx.fillRect(-1, top + 4, 34, 3);
