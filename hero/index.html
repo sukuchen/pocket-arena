@@ -119,7 +119,8 @@
   <button class="big ghost" id="newBtn" style="display:none">New adventure</button>
   <div class="card"><h3>How to play</h3>
     <p class="how">Drag on the left side of the screen to move. Tap or hold Attack to fight. Each hero fights in their own way and has three skills of their own.</p>
-    <p class="how">A red or orange shape on the ground means a raider is about to strike there. Tap Dodge to roll out of it.</p>
+    <p class="how">A red or orange shape on the ground means a raider is about to strike there. Tap Dodge to roll out of it. Roll through a blow just as it lands for a perfect dodge: time slows and your next hits are critical.</p>
+    <p class="how">Health only comes back quickly when you rest: at home, at the shrine, or by the ashes of a camp you burned. Raiders with a gold glow and a name are elites. They are dangerous, and worth it.</p>
     <p class="how">You start alone. People join you as you help them: free a captured guardsman, search the burned village, rest at the shrine. Raiders you talk down may even ask to come with you.</p>
     <p class="how">Many raiders will talk before they fight. You can fight, pay them off, try to convince them or scare them away. Words that fail make them angry.</p>
     <p class="how">Raiders and hidden chests drop gold, potions and gear. Tap Bag, or tap your hero or an ally in the field, to see your party, equip gear on anyone, give potions and train your allies. Burn the four raider camps to free the Marches.</p>
@@ -580,10 +581,77 @@ function drawChest(c) {
 
 // ---------- hero numbers ----------
 const xpNeed = l => 20 + l * 18;
+const SKN = i => HERO().skills[i];
+const BOONS = {
+  sharp: { n: () => 'Sharper edge', d: () => '+12% attack', max: 3 },
+  tough: { n: () => 'Hardened', d: () => '+15% health', max: 3 },
+  keen: { n: () => 'Keen eye', d: () => '+7% chance of a critical hit', max: 3 },
+  reflex: { n: () => 'Quick feet', d: () => 'Dodge recharges almost twice as fast', max: 1 },
+  riposte: { n: () => 'Riposte', d: () => 'After a perfect dodge, critical hits do triple damage', max: 1 },
+  blood: { n: () => 'Blood price', d: () => 'Every critical hit heals you a little', max: 1 },
+  rally: { n: () => 'Shared courage', d: () => 'Your critical hits heal allies close to you', max: 1 },
+  hunter: { n: () => 'Giant slayer', d: () => '+40% damage to elite raiders and beasts', max: 1 },
+  frenzy: { n: () => 'Battle rhythm', d: () => 'Each kill makes you faster and stronger for a few seconds, up to three times', max: 1 },
+  laststand: { n: () => 'Last stand', d: () => 'Once, a killing blow leaves you standing. Recharges when you rest', max: 1 },
+  brew: { n: () => 'Herbalist', d: () => 'Potions heal far more, and you get one now', max: 1 },
+  scav: { n: () => 'Scavenger', d: () => 'Raiders drop 40% more gold', max: 1 },
+  sk1: { n: () => SKN(0) + ' mastery', d: () => SKN(0) + ' recharges much faster', max: 2 },
+  sk2: { n: () => SKN(1) + ' mastery', d: () => SKN(1) + ' recharges much faster', max: 2 },
+  sk3: { n: () => SKN(2) + ' mastery', d: () => SKN(2) + ' recharges much faster', max: 2 },
+};
+const bn = id => G && G.run && G.run.boons ? G.run.boons.filter(x => x === id).length : 0;
+function offerBoon() {
+  G.pickQ--; const R = G.run; R.boons = R.boons || [];
+  const av = Object.keys(BOONS).filter(k => bn(k) < BOONS[k].max).sort(() => Math.random() - .5).slice(0, 3);
+  if (!av.length) return;
+  const line = pick(['Every fight teaches something. What did this one teach me?', 'I am getting the measure of these raiders.', 'Stronger now. How do I want to fight?', 'The Marches are making me harder. Choose.']);
+  talk([{ who: HN(), sp: HSP(), text: 'Level ' + R.lvl + '. ' + line }], av.map(k => ({ label: BOONS[k].n() + (BOONS[k].max > 1 && bn(k) ? ' ' + ['', 'II', 'III'][bn(k)] : ''), sub: BOONS[k].d(), act: () => takeBoon(k) })));
+}
+function takeBoon(k) {
+  const R = G.run; R.boons.push(k);
+  if (k === 'brew') R.potions = Math.min(9, R.potions + 1);
+  const st = stats(), was = G.hero.max; G.hero.max = st.hp; G.hero.hp = Math.min(st.hp, G.hero.hp + Math.max(0, st.hp - was));
+  SFX.gear(); say(BOONS[k].n() + ' learned.', 2); saveRun();
+}
+// a perfect dodge: rolling through a blow as it lands slows time and makes the next hits critical
+function perfectDodge(h) {
+  if (G.perfCd > 0) return; G.perfCd = 1; G.slowT = .55; G.critT = bn('riposte') ? 2.2 : 1.8;
+  SFX.crit(); pop(h.x, h.y - 70, 'Perfect dodge!', '#9fe8ff', 1);
+  G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 70, c: '#9fe8ff' });
+  if (!G.run.pdSeen) { G.run.pdSeen = 1; say('Perfect dodge. Time slows and your next blows are critical hits.', 3.5); }
+}
+// rest: health only returns quickly at home, the shrine, or the ashes of a burned camp
+function atRest(h) {
+  if (Math.hypot(h.x - START.x, h.y - START.y) < 280) return 1;
+  if (SHRINE && Math.hypot(h.x - SHRINE.x, h.y - SHRINE.y) < 220) return 1;
+  return G.camps.some(c => c.burnt && Math.hypot(h.x - c.x, h.y - c.y) < 150);
+}
+// elite raiders: named, tougher, each with a twist, and worth a real reward
+const ELT = ['grunt', 'runner', 'shield', 'rarcher'];
+const EMOD = {
+  swift: ['the Quick', 'fast and relentless'], iron: ['Ironhide', 'shrugs off blows'], fire: ['the Firebrand', 'leaves the ground burning'],
+  horn: ['the Horn', 'calls for help when hurt'], blood: ['Bloodtooth', 'heals with every hit'],
+};
+function makeElite(u, mod) {
+  mod = mod || pick(Object.keys(EMOD)); u.elite = mod;
+  u.ename = pick(['Varn', 'Mok', 'Hessa', 'Brakk', 'Torva', 'Grell', 'Ulric', 'Sabine', 'Dace', 'Rook', 'Marra', 'Kell']) + ' ' + EMOD[mod][0];
+  u.max = u.hp = Math.round(u.max * 3.2); u.dmg = (u.dmg || u.T.dmg) * 1.4; u.sk = (u.sk || 1) * 1.22;
+  if (mod === 'swift') { u.spdK = 1.45; u.cdK = .6; u.windK = .8; }
+  return u;
+}
+function eliteDown(o) {
+  for (let i = 0; i < 5; i++) drop(o.x, o.y, 'gold', 6 + Math.floor(rnd(0, 6) + G.run.lvl));
+  drop(o.x, o.y, 'gear', rollGear(2)); if (Math.random() < .6) drop(o.x, o.y, 'potion');
+  say(o.ename + ' is down.', 2.5); cam.shake = Math.max(cam.shake, .4); G.stop = .12;
+}
+function foeScale(u) { // raiders keep pace with the hero
+  const L = (SV.run && SV.run.lvl) || 1; u.dmg = u.T.dmg * 1.8 * (1 + (L - 1) * .08); u.max = u.hp = Math.round(u.T.hp * 1.25 * (1 + (L - 1) * .1));
+}
 function stats(gear) {
   const R = G.run, gg = gear || R.gear, gw = gg.weapon, ga = gg.armour, gc = gg.charm;
   const H = HEROES[R.heroId] || HEROES.ren;
-  return { dmg: H.dmg + (R.lvl - 1) * .8 + (gw ? gw.v : 0), hp: H.hp + (R.lvl - 1) * Math.round(H.hp * .12) + (ga ? ga.v : 0), crit: 5 + (H.crit || 0) + (gc ? gc.v : 0) };
+  const B = R.boons || [], c = k => B.filter(x => x === k).length;
+  return { dmg: Math.round((H.dmg + (R.lvl - 1) * .8 + (gw ? gw.v : 0)) * (1 + c('sharp') * .12) * 10) / 10, hp: Math.round((H.hp + (R.lvl - 1) * Math.round(H.hp * .12) + (ga ? ga.v : 0)) * (1 + c('tough') * .15)), crit: 5 + (H.crit || 0) + (gc ? gc.v : 0) + c('keen') * 7 };
 }
 
 // ---------- game state ----------
@@ -592,6 +660,7 @@ const keys = {}, inp = { id: -1, on: 0, sx: 0, sy: 0, x: 0, y: 0 };
 function mkUnit(t, x, y, side, extra) {
   const T = UT[t], u = Object.assign({ t, T, x, y, side, hp: T.hp, max: T.hp, cd: rnd(.4, 1.2), face: 1, aim: 0, mv: 0, atk: 0, dead: 0, hit: 0, vx: 0, vy: 0, stun: 0 }, extra || {});
   if (side === 1 && SKINS[t]) { const k = pick(SKINS[t]); u.skin = k; u.rname = SKIN[k][0]; u.sk = SKIN[k][1]; }
+  if (side === 1 && T.dmg) foeScale(u);
   return u;
 }
 function newRun(heroId) { const sd = Math.floor(Math.random() * 2e9) + 1; makeWorld(sd); return { heroId: heroId || 'ren', comp: pickComp(heroId || 'ren'), party: [], seed: sd, hero: { x: START.x, y: START.y + 40, hp: 100 }, camps: [0, 0, 0, 0], found: [0, 0, 0, 0], towers: [0, 0, 0], fog: '', chests: CHESTS.map(() => 0), lvl: 1, xp: 0, gold: 0, gear: { weapon: null, armour: null, charm: null }, potions: 2, met: {}, bag: [], allies: {}, t: 0 }; }
@@ -613,7 +682,7 @@ function start(fresh, heroId) {
   if (!R.seed) { const nr = newRun(R.heroId); for (const k of ['seed', 'hero', 'camps', 'found', 'towers', 'fog', 'chests', 'met']) R[k] = nr[k]; R.burnedSeen = 0; R.shrineSeen = 0; redrawn = 1; } // saves from before the new map keep the party, not the old world
   makeWorld(R.seed); loadFog(R.fog);
   G = { t: 0, run: R, units: [], shots: [], fx: [], texts: [], loot: [], over: 0, paused: 0, stop: 0, saveT: 0, msg: null, msgT: 0, kills: 0, cd: { whirl: 0, rush: 0, cry: 0, roll: 0, pot: 0 }, cryT: 0, atkHeld: 0, atkQ: 0 };
-  G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 140, max: 140, v: (i * 2 + 1) % 5, burnt: R.camps[i], found: R.camps[i] || (R.found && R.found[i]), spawn: 8 }));
+  G.camps = CAMPS.map((c, i) => ({ x: c.x, y: c.y, hp: 240 + i * 110, max: 240 + i * 110, v: (i * 2 + 1) % 5, burnt: R.camps[i], found: R.camps[i] || (R.found && R.found[i]), spawn: 8 }));
   G.lastRev = { x: -999, y: -999 };
   G.chests = CHESTS.map((c, i) => ({ x: c.x, y: c.y, open: R.chests[i] }));
   const st = stats();
@@ -629,6 +698,8 @@ function start(fresh, heroId) {
   G.met = R.met || (R.met = {}); G.grpPos = {};
   G.camps.forEach((c, i) => { if (!c.burnt) guards(c, i); });
   PATROLS.forEach(({ x, y }, i) => { const id = 'p' + i; if (G.met[id] >= 2) return; G.grpPos[id] = 1; for (let j = 0; j < 3 + (i % 2); j++) G.units.push(mkUnit(j === 0 && i > 2 ? 'shield' : (j === 3 && i >= 4 ? 'bomber' : ['grunt', 'runner', 'grunt', 'rarcher'][j % 4]), x + rnd(-40, 40), y + rnd(-40, 40), 1, { home: { x, y }, roam: 1, grp: id })); });
+  G.camps.forEach((c, i) => { if (c.burnt || (i === 0 && Math.random() < .5)) return; const pool = G.units.filter(o => o.camp === i && ELT.includes(o.t)); if (pool.length) makeElite(pick(pool)); });
+  let pe = 0; PATROLS.forEach((q, i) => { if (i < 2 || pe >= 2 || Math.random() > .3) return; pe++; const pool = G.units.filter(o => o.grp === 'p' + i && ELT.includes(o.t)); if (pool.length) makeElite(pick(pool)); });
   qStart(); lairUnits(); campClear();
   cam.x = G.hero.x; cam.y = G.hero.y;
   ['menu', 'pause', 'over', 'pick'].forEach(id => $(id).classList.remove('on'));
@@ -666,7 +737,7 @@ function rollGear(bonus) {
 }
 function pickUp(l) {
   const R = G.run;
-  if (l.k === 'gold') { R.gold += l.v; SFX.coin(); pop(G.hero.x, G.hero.y - 52, '+' + l.v + ' gold', '#ffd166'); }
+  if (l.k === 'gold') { if (bn('scav')) l.v = Math.ceil(l.v * 1.4); R.gold += l.v; SFX.coin(); pop(G.hero.x, G.hero.y - 52, '+' + l.v + ' gold', '#ffd166'); }
   if (l.k === 'potion') { if (R.potions < 9) { R.potions++; SFX.potion(); pop(G.hero.x, G.hero.y - 52, 'Potion', '#ff8fb0'); } else { G.hero.hp = Math.min(G.hero.max, G.hero.hp + 25); SFX.potion(); } }
   if (l.k === 'gear') {
     const g = l.v, cur = R.gear[g.slot];
@@ -681,7 +752,7 @@ function gainXp(n) {
   while (R.xp >= xpNeed(R.lvl)) {
     R.xp -= xpNeed(R.lvl); R.lvl++;
     const st = stats(); G.hero.max = st.hp; G.hero.hp = st.hp;
-    SFX.level(); say('Level ' + R.lvl + '! ' + HN() + ' grows stronger.', 3);
+    SFX.level(); say('Level ' + R.lvl + '! ' + HN() + ' grows stronger.', 3); G.pickQ = (G.pickQ || 0) + 1;
     G.fx.push({ k: 'ring', x: G.hero.x, y: G.hero.y, t: .8, m: .8, s: 90, c: '#ffd166' });
     for (let i = 0; i < 18; i++) G.fx.push({ k: 'spark', x: G.hero.x + rnd(-20, 20), y: G.hero.y - rnd(0, 40), vy: -rnd(30, 90), t: rnd(.6, 1.2), m: 1.2, c: '#ffe08a' });
   }
@@ -701,23 +772,30 @@ function hurtFoe(o, d, ang, kb, fromHero, by) {
   if (o.dead) return;
   if (o.grp && !G.met[o.grp]) startFight(o.grp, 0);
   if (o.T.guard && !o.stun && ang !== undefined && Math.abs(angDiff(ang + Math.PI, o.aim)) < .9 && !kb) { d = Math.ceil(d * .3); pop(o.x, o.y - 44, 'Blocked', '#cfd7e2'); SFX.block(); }
-  let crit = 0; if (fromHero && (G.vanishT > 0 || Math.random() * 100 < stats().crit)) { d *= 2; crit = 1; }
+  let crit = 0; if (fromHero && (G.vanishT > 0 || G.critT > 0 || Math.random() * 100 < stats().crit)) { d *= G.critT > 0 && bn('riposte') ? 3 : 2; crit = 1; }
+  if (fromHero && bn('hunter') && (o.elite || o.boss || o.t === 'alpha' || o.t === 'brute')) d *= 1.4;
+  if (fromHero && G.frenzy && G.frenzy.t > 0) d *= 1 + G.frenzy.n * .1;
+  if (o.elite === 'iron') { d *= .55; kb = (kb || 70) / 4; }
+  if (fromHero && crit) { const h = G.hero; if (bn('blood')) h.hp = Math.min(h.max, h.hp + h.max * .03); if (bn('rally')) for (const a of G.units) if (a.side === 0 && !a.hero && !a.down && Math.hypot(a.x - h.x, a.y - h.y) < 200) a.hp = Math.min(a.max, a.hp + a.max * .05); }
   if (fromHero && G.cryT > 0) d *= 1.3;
   d = Math.round(d); o.hp -= d; o.hit = .12;
   pop(o.x, o.y - 40 * o.T.k * (o.T.ds || 1), crit ? d + '!' : '' + d, crit ? '#ffb13b' : '#fff3c4', crit);
   if (crit) SFX.crit(); else SFX.hit();
   if (ang !== undefined) { const p = (kb || 70) / (o.T.slam || o.T.heavy ? 4 : 1); o.vx += Math.cos(ang) * p; o.vy += Math.sin(ang) * p; }
-  if (kb > 150 && o.wind > 0 && !o.T.slam) o.wind = 0; // a heavy hit interrupts their swing
-  if (o.hp <= 0) { o.dead = 1; o.deadT = 1.4; G.kills++; gainXp(o.T.xp); dropsFor(o); if (o.boss) beastDown(o); if (by && by.name && !by.hero) allyXp(by.name, o.T.xp); if (o.grp && o.grp[0] === 'p' && !groupOf(o.grp).length) meet(o.grp, 3); }
+  if (kb > 150 && o.wind > 0 && !o.T.slam && o.elite !== 'iron') o.wind = 0; // a heavy hit interrupts their swing
+  if (o.elite === 'horn' && !o.horned && o.hp > 0 && o.hp < o.max * .6) { o.horned = 1; SFX.horn(); say(o.ename + ' calls for help!', 2);
+    for (let k = 0; k < 2; k++) G.units.push(mkUnit(pick(['grunt', 'runner']), o.x + rnd(-60, 60), o.y + rnd(-40, 40), 1, { home: o.home, camp: o.camp, grp: o.grp, chase: 1 })); }
+  if (o.hp <= 0) { o.dead = 1; o.deadT = 1.4; G.kills++; gainXp(o.T.xp * (o.elite ? 5 : 1)); dropsFor(o); if (o.elite) eliteDown(o); if (fromHero && bn('frenzy')) G.frenzy = { n: Math.min(3, ((G.frenzy && G.frenzy.t > 0) ? G.frenzy.n : 0) + 1), t: 4 }; if (o.boss) beastDown(o); if (by && by.name && !by.hero) allyXp(by.name, o.T.xp); if (o.grp && o.grp[0] === 'p' && !groupOf(o.grp).length) meet(o.grp, 3); }
 }
-function hurtPlayer(o, d) {
+function hurtPlayer(o, d, env) {
   if (o.dead || o.down) return;
-  if (o.hero) { if (o.inv > 0 || o.roll > 0) { pop(o.x, o.y - 56, 'Dodged', '#9fe8ff'); return; } o.inv = .45; SFX.hurt(); cam.shake = .3; G.flash = .25; }
+  if (o.hero) { if (o.inv > 0 || o.roll > 0) { if (env) return; if (o.roll > 0) perfectDodge(o); else pop(o.x, o.y - 56, 'Dodged', '#9fe8ff'); return; } o.inv = .45; SFX.hurt(); cam.shake = .3; G.flash = .25; }
   if (o.hero && G.guardT > 0) { d = Math.max(1, Math.round(d / 3)); pop(o.x - 20, o.y - 70, 'Blocked', '#c8d0d8'); }
   o.hp -= d; o.hit = .15;
   pop(o.x, o.y - 40 * o.T.k, '' + d, '#ff7a6a');
   if (o.hp <= 0) {
-    if (o.hero) { o.hp = 0; lose(); }
+    if (o.hero && bn('laststand') && !G.run.lsUsed) { G.run.lsUsed = 1; o.hp = 1; o.inv = 1.5; pop(o.x, o.y - 70, 'Last stand!', '#ffd166', 1); SFX.cry(); cam.shake = .5; }
+    else if (o.hero) { o.hp = 0; lose(); }
     else { o.down = 1; o.downT = 25; o.hp = 0; say(o.name + ' has fallen. They will get back up once the fight moves on.'); }
   }
 }
@@ -789,7 +867,7 @@ function swingLands() {
 function roll() {
   const h = G.hero; if (!G || G.over || G.cd.roll > 0 || h.roll > 0 || h.rushT > 0) return;
   const m = inp.on && Math.hypot(inp.x, inp.y) > .2 ? Math.atan2(inp.y, inp.x) : (keys.ArrowLeft || keys.KeyA || keys.ArrowRight || keys.KeyD || keys.ArrowUp || keys.KeyW || keys.ArrowDown || keys.KeyS) ? Math.atan2((keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0), (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)) : h.aim;
-  h.roll = .3; h.rollA = m; h.swing = 0; G.atkQ = 0; G.cd.roll = .8; h.face = Math.cos(m) >= 0 ? 1 : -1; SFX.roll();
+  h.roll = .3; h.rollA = m; h.swing = 0; G.atkQ = 0; G.cd.roll = bn('reflex') ? .45 : .8; h.face = Math.cos(m) >= 0 ? 1 : -1; SFX.roll();
 }
 function whirlwind() {
   const h = G.hero; if (!G || G.over || G.cd.whirl > 0 || h.roll > 0) return;
@@ -867,7 +945,7 @@ function battleCry() {
 }
 function drinkPotion() {
   const R = G.run, h = G.hero; if (!G || G.over || R.potions <= 0 || G.cd.pot > 0 || h.hp >= h.max) return;
-  R.potions--; G.cd.pot = 1; h.hp = Math.min(h.max, h.hp + h.max * .45); SFX.potion();
+  R.potions--; G.cd.pot = 1; h.hp = Math.min(h.max, h.hp + h.max * (bn('brew') ? .75 : .45)); SFX.potion();
   G.fx.push({ k: 'ring', x: h.x, y: h.y, t: .5, m: .5, s: 50, c: '#ff8fb0' });
 }
 
@@ -908,7 +986,7 @@ function step(u, nx, ny) {
 }
 function moveUnit(u, dx, dy, dt, k) {
   const d = Math.hypot(dx, dy); if (d < 1e-3) { u.mv = 0; return; }
-  const sp = u.T.spd * (u.flee ? 1.2 : 1) * (k || 1) * (FORD && Math.hypot(u.x - FORD.x, u.y - FORD.y) < 62 ? .55 : 1), m = Math.min(1, d / 12);
+  const sp = u.T.spd * (u.flee ? 1.2 : 1) * (k || 1) * (u.spdK || 1) * (u.hero && G.frenzy && G.frenzy.t > 0 ? 1 + G.frenzy.n * .08 : 1) * (FORD && Math.hypot(u.x - FORD.x, u.y - FORD.y) < 62 ? .55 : 1), m = Math.min(1, d / 12);
   u.mv = 1; if (Math.abs(dx) > 2) u.face = dx > 0 ? 1 : -1;
   const nx = u.x + dx / d * sp * dt * m, ny = u.y + dy / d * sp * dt * m;
   const before = u.x + u.y; step(u, nx, ny);
@@ -917,21 +995,34 @@ function moveUnit(u, dx, dy, dt, k) {
 function update(dt) {
   if (G.stop > 0) { G.stop -= dt; return; } // hit stop: a tiny freeze that makes blows feel solid
   G.t += dt; G.msgT -= dt; G.flash = Math.max(0, (G.flash || 0) - dt); cam.shake = Math.max(0, cam.shake - dt); G.cryT = Math.max(0, G.cryT - dt); G.guardT = Math.max(0, (G.guardT || 0) - dt); G.vanishT = Math.max(0, (G.vanishT || 0) - dt);
-  for (const k in G.cd) G.cd[k] = Math.max(0, G.cd[k] - dt);
+  G.critT = Math.max(0, (G.critT || 0) - dt); G.perfCd = Math.max(0, (G.perfCd || 0) - dt); if (G.frenzy) G.frenzy.t -= dt;
+  const cdr = { whirl: 1 + bn('sk1') * .55, rush: 1 + bn('sk2') * .55, cry: 1 + bn('sk3') * .55 };
+  for (const k in G.cd) G.cd[k] = Math.max(0, G.cd[k] - dt * (cdr[k] || 1));
   G.saveT += dt; if (G.saveT > 5) { G.saveT = 0; saveRun(); }
   const h = G.hero;
   updateHero(h, dt);
   worldTick(); if (G.dlg) return;
+  if (G.pickQ > 0) { offerBoon(); if (G.dlg) return; }
   if (G.run.autoPot !== false && h.hp < h.max * .25 && G.run.potions > 0 && G.cd.pot <= 0) { drinkPotion(); pop(h.x, h.y - 64, 'Potion', '#ff8fb0', 1); }
   checkEncounters(); if (G.dlg) return;
   qTick(dt); if (G.dlg) return;
   lairTick(); if (G.dlg) return;
   const anyFight = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 300);
-  if (!anyFight) { h.hp = Math.min(h.max, h.hp + dt * 3); for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = Math.min(u.max, u.hp + u.max * .02 * dt); }
+  if (!anyFight) {
+    const rest = atRest(h);
+    if (rest) { if (h.hp < h.max && !G.restSaid) { G.restSaid = 1; say('Resting. Health returns quickly here.', 2.5); } h.hp = Math.min(h.max, h.hp + h.max * .12 * dt); G.run.lsUsed = 0; }
+    else { G.restSaid = 0; if (h.hp < h.max * .4) h.hp = Math.min(h.max * .4, h.hp + dt * 1.2); }
+    for (const u of G.units) if (u.side === 0 && !u.hero && !u.down) u.hp = Math.min(u.max, u.hp + u.max * (rest ? .1 : .012) * dt);
+  }
+  G.haz = (G.haz || []).filter(z => (z.t -= dt) > 0);
+  for (const z of G.haz) if (Math.hypot(h.x - z.x, (h.y - z.y) * 1.4) < z.r + 6) { hurtPlayer(h, Math.round(3 + G.run.lvl * .6), 1); break; }
+  for (const u of G.units) { if (!u.elite || u.dead) continue;
+    if (!u.seen && Math.hypot(u.x - h.x, u.y - h.y) < 320 && (!u.grp || G.met[u.grp])) { u.seen = 1; say(u.ename + ': ' + EMOD[u.elite][1] + '.', 3); SFX.horn(); }
+    if (u.elite === 'fire' && u.chase && u.mv) { u.fireT = (u.fireT || 0) - dt; if (u.fireT <= 0) { u.fireT = .4; G.haz.push({ x: u.x, y: u.y, t: 3.5, m: 3.5, r: 20 }); } } }
   G.camps.forEach((c, i) => {
     if (c.burnt) return; c.hit = Math.max(0, (c.hit || 0) - dt);
     const mine = G.units.filter(o => o.camp === i && !o.dead).length;
-    c.spawn -= dt; if (c.spawn <= 0) { c.spawn = 15 - i; if (mine < 4 + i) G.units.push(mkUnit(['grunt', 'runner', 'rarcher', 'shield'][Math.floor(rnd(0, i + 1.99)) % 4], c.x + rnd(-30, 30), c.y + 34, 1, { home: { x: c.x, y: c.y + 40 }, camp: i, grp: 'c' + i })); }
+    c.spawn -= dt; if (c.spawn <= 0) { c.spawn = 15 - i; if (mine < 4 + i) G.units.push(mkUnit(['grunt', 'runner', 'rarcher', 'shield'][Math.floor(rnd(0, i + 1.99)) % 4], c.x + rnd(-30, 30), c.y + 34, 1, { home: { x: c.x, y: c.y + 40 }, camp: i, grp: 'c' + i })); if (mine < 4 + i && Math.random() < .1 && !G.units.some(o => o.camp === i && o.elite && !o.dead)) { const nu = G.units[G.units.length - 1]; if (ELT.includes(nu.t)) makeElite(nu); } }
   });
   // only a few raiders swing at Ren at once, so fights stay readable and fair
   G.tokens = G.units.filter(o => o.side === 1 && !o.dead && o.wind > 0 && o.tgt === h).length;
@@ -1070,7 +1161,7 @@ function foeAI(u, dt, h) {
   // winding up a blow: the warning shows on the ground, then it lands where it was aimed
   if (u.wind > 0) {
     u.wind -= dt; u.mv = 0;
-    if (u.wind <= 0) { u.atk = .3; u.cd = T.cd + rnd(0, .6); foeStrike(u); }
+    if (u.wind <= 0) { u.atk = .3; u.cd = (T.cd + rnd(0, .6)) * (u.cdK || 1); foeStrike(u); }
     return;
   }
   if (u.grp && !G.met[u.grp]) u.chase = 0; // waiting to talk
@@ -1083,7 +1174,7 @@ function foeAI(u, dt, h) {
     const d = Math.hypot(f.x - u.x, f.y - u.y), a = Math.atan2(f.y - u.y, f.x - u.x), want = T.reach + f.T.r - 4;
     u.face = f.x >= u.x ? 1 : -1; u.aim = a;
     const busy = f.hero && !T.shot && G.tokens >= 3;
-    if (d <= want + 2 && u.cd <= 0 && !busy) { u.wind = T.wind; u.windA = a; u.windX = u.x; u.windY = u.y; if (T.lob) { u.lobX = f.x + rnd(-14, 14); u.lobY = f.y + rnd(-10, 10); } if (f.hero) G.tokens++; return; }
+    if (d <= want + 2 && u.cd <= 0 && !busy) { u.wind = T.wind * (u.windK || 1); u.windA = a; u.windX = u.x; u.windY = u.y; if (T.lob) { u.lobX = f.x + rnd(-14, 14); u.lobY = f.y + rnd(-10, 10); } if (f.hero) G.tokens++; return; }
     if (T.shot && d < 90) { moveUnit(u, -Math.cos(a) * 30, -Math.sin(a) * 30, dt, .8); return; } // archers keep their distance
     if (busy && d < 70) { const s = a + Math.PI / 2 * (u.x % 2 > 1 ? 1 : -1); moveUnit(u, Math.cos(s) * 20 - Math.cos(a) * 10, Math.sin(s) * 20 - Math.sin(a) * 10, dt, .5); return; } // circle and wait for a gap
     if (d > want) moveUnit(u, f.x - u.x, f.y - u.y, dt); else u.mv = 0;
@@ -1095,14 +1186,14 @@ function foeAI(u, dt, h) {
 }
 function foeStrike(u) {
   const T = u.T, a = u.windA;
-  if (T.lob) { G.shots.push({ side: 1, lob: 1, sx: u.x, sy: u.y - 22, x: u.x, y: u.y - 22, tx: u.lobX, ty: u.lobY, t: 0, dur: .6, dmg: T.dmg, splash: T.splash, life: 2 }); SFX.swing(); return; }
-  if (T.shot) { const s = 300; G.shots.push({ x: u.x, y: u.y - 16, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a, side: 1, dmg: T.dmg, life: T.reach / s + .25 }); SFX.arrow(); return; }
+  if (T.lob) { G.shots.push({ side: 1, lob: 1, sx: u.x, sy: u.y - 22, x: u.x, y: u.y - 22, tx: u.lobX, ty: u.lobY, t: 0, dur: .6, dmg: u.dmg || T.dmg, splash: T.splash, life: 2 }); SFX.swing(); return; }
+  if (T.shot) { const s = 300; G.shots.push({ x: u.x, y: u.y - 16, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a, side: 1, dmg: u.dmg || T.dmg, life: T.reach / s + .25 }); SFX.arrow(); return; }
   if (T.slam) { cam.shake = Math.max(cam.shake, .4); G.fx.push({ k: 'ring', x: u.x + Math.cos(a) * 26, y: u.y + Math.sin(a) * 26, t: .35, m: .35, s: T.reach, c: '#ff9a6a' }); }
   for (const o of G.units) {
     if (o.side !== 0 || o.dead || o.down) continue;
     const dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) - o.T.r;
-    if (T.slam) { if (Math.hypot(o.x - (u.x + Math.cos(a) * 26), o.y - (u.y + Math.sin(a) * 26)) < T.reach + o.T.r) hurtPlayer(o, T.dmg); continue; }
-    if (d <= T.reach + 4 && Math.abs(angDiff(Math.atan2(dy, dx), a)) < 1.0) hurtPlayer(o, T.dmg);
+    if (T.slam) { if (Math.hypot(o.x - (u.x + Math.cos(a) * 26), o.y - (u.y + Math.sin(a) * 26)) < T.reach + o.T.r) hurtPlayer(o, u.dmg || T.dmg); continue; }
+    if (d <= T.reach + 4 && Math.abs(angDiff(Math.atan2(dy, dx), a)) < 1.0) { const hpWas = o.hp; hurtPlayer(o, u.dmg || T.dmg); if (u.elite === 'blood' && o.hp < hpWas) u.hp = Math.min(u.max, u.hp + (hpWas - o.hp) * 1.5); }
   }
 }
 
@@ -1114,6 +1205,8 @@ function drawSprite(u) {
   const [x, y, w, hh, fx, fy] = A.fr[fr], g = A.sc * u.T.k * (u.T.ds || 1) * (u.sk || 1);
   at(u.x, u.y);
   cx.fillStyle = 'rgba(0,0,0,.25)'; ell(cx, 0, 0, 11 * u.T.k, 4 * u.T.k);
+  if (u.elite && !u.dead) { cx.fillStyle = 'rgba(255,170,40,' + (.3 + Math.sin(G.t * 5) * .12) + ')'; ell(cx, 0, 0, 17 * u.T.k, 6.5 * u.T.k); }
+  if (u.hero && G.critT > 0) { cx.strokeStyle = 'rgba(159,232,255,.8)'; cx.lineWidth = 2; cx.beginPath(); cx.ellipse(0, 0, 16, 6, 0, 0, TAU); cx.stroke(); }
   if (u.dead) cx.globalAlpha = clamp(u.deadT, 0, 1) * .8;
   if (u.hero && G.vanishT > 0) cx.globalAlpha = .35;
   else if (u.hero && u.inv > 0 && !u.roll && Math.floor(G.t * 20) % 2) cx.globalAlpha = .5;
@@ -1171,6 +1264,7 @@ function draw() {
   for (const c of G.camps) if (onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y, d: () => { at(c.x, c.y); if (c.burnt) { if (!NB.burnedcamp.ok) bImg('rubble', 2); } else { nImg('camp', Math.round(c.x) % 2) || bImg('camp', c.v); if (c.hit > 0) { cx.globalAlpha = .22; cx.fillStyle = '#fff'; ell(cx, 0, -30, 70, 50); cx.globalAlpha = 1; } } } });
   for (const l of G.loot) if (onScreen(l.x, l.y, 30)) list.push({ y: l.y - 2, d: () => drawLoot(l) });
   if (G.captive && onScreen(G.captive.x, G.captive.y, 80 * Z)) list.push({ y: G.captive.y, d: drawCaptive });
+  for (const z of G.haz || []) if (onScreen(z.x, z.y, 40)) { at(z.x, z.y); const a = Math.min(1, z.t / 1, (z.m - z.t) / .3); cx.globalAlpha = a * .85; cx.fillStyle = 'rgba(60,20,8,.5)'; ell(cx, 0, 0, z.r, z.r * .55); cx.fillStyle = Math.floor(G.t * 12 + z.x) % 2 ? '#ff7a1a' : '#ffb12a'; ell(cx, 0, -1, z.r * .62, z.r * .3); cx.fillStyle = '#ffe07a'; for (let k = 0; k < 3; k++) { const fx = Math.sin(z.x + k * 2.1) * z.r * .5, fh = 6 + Math.sin(G.t * 14 + k + z.y) * 3; cx.beginPath(); cx.moveTo(fx - 3, -1); cx.lineTo(fx, -1 - fh); cx.lineTo(fx + 3, -1); cx.fill(); } cx.globalAlpha = 1; }
   for (const u of G.units) if (onScreen(u.x, u.y, 80 * Z)) list.push({ y: u.y - (u.dead || u.down ? 1000 : 0), d: () => drawSprite(u) });
   qDraws(list); landDraws(list);
   for (const c of G.camps) if (c.burnt && onScreen(c.x, c.y, 220 * Z)) list.push({ y: c.y + 70, d: () => burnedCampFront(c) });
@@ -1179,6 +1273,7 @@ function draw() {
     if (u.dead || u.hero || !onScreen(u.x, u.y, 60)) continue;
     const X = sx(u.x), Y = sy(u.y) - 44 * u.T.k * Z * (u.T.ds || 1);
     if (u.side === 0) { hpBar(X, Y, 26 * Z, u.hp / u.max, u.down ? '#777' : '#6fd36f'); cx.font = '600 ' + Math.round(8 * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = u.down ? '#bbb' : '#e9f7e0'; cx.fillText(u.name + (u.down ? '' : u.hurtBack ? ' · hurt' : (G.run.allies[u.name] || {}).order === 'back' ? ' · back' : ''), X, Y - 3); }
+    else if (u.elite) { hpBar(X, Y, 40 * Z, u.hp / u.max, '#ffb13b'); cx.font = '700 ' + Math.round(8.5 * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#ffd27a'; cx.fillText(u.ename, X, Y - 3); }
     else if (u.hp < u.max) hpBar(X, Y, (u.T.k > 1.5 ? 44 : 22) * Z, u.hp / u.max, '#ff6b5a');
   }
   for (const c of G.camps) if (!c.burnt && c.hp < c.max && onScreen(c.x, c.y, 100)) hpBar(sx(c.x), sy(c.y) - 110 * Z, 70 * Z, c.hp / c.max, '#ff9a3a');
@@ -2103,6 +2198,7 @@ function renderBag() {
     h += '<div class="srow"><span>Level ' + lvl + '</span><span>' + xp + ' / ' + need + ' experience</span></div>' + bar(xp / need, '#9f7aff');
     h += '<div class="srow"><span>Health</span><span>' + (u ? Math.ceil(u.hp) : 0) + ' / ' + s.hp + (u && u.down ? ' · fallen' : '') + '</span></div>' + bar(u ? u.hp / u.max : 0, u && u.down ? '#777' : '#5fd35f');
     h += '<div class="stats"><div><b>' + fmt(s.dmg) + '</b><span>Attack</span></div><div><b>' + s.hp + '</b><span>Health</span></div><div><b>' + s.crit + '%</b><span>Critical</span></div></div>';
+    if (isRen && (R.boons || []).length) { const cnt = {}; R.boons.forEach(k => cnt[k] = (cnt[k] || 0) + 1); h += '<div class="grp">Learned</div>' + Object.keys(cnt).map(k => '<div class="srow"><span>' + BOONS[k].n() + (cnt[k] > 1 ? ' x' + cnt[k] : '') + '</span><span>' + BOONS[k].d() + '</span></div>').join(''); }
     if (!isRen) {
       const back = A.order === 'back', rt = A.retreat !== false;
       h += '<div class="grp">Orders</div><div class="acts"><button class="ord' + (!back ? ' on' : '') + '" data-ord="fight"><b>Fight</b><small>Joins every fight near ' + HN() + '</small></button><button class="ord' + (back ? ' on' : '') + '" data-ord="back"><b>Stay behind me</b><small>Keeps out of fights and heals</small></button></div>';
@@ -2304,8 +2400,8 @@ function win() {
 function lose() {
   if (G.over) return; saveRun(); G.over = 1; SFX.lose();
   const R = SV.run; R.hero = { x: START.x, y: START.y + 40, hp: stats().hp }; R.gold = Math.floor(R.gold * .8); save();
-  $('overTitle').textContent = 'Ren has fallen';
-  $('overInfo').textContent = 'His band carries him back to the village. He keeps his level and gear, but drops some gold. Camps you burned stay burned.';
+  $('overTitle').textContent = HN() + ' has fallen';
+  $('overInfo').textContent = 'Friends carry ' + HN() + ' back to the village. Level, gear and lessons learned are kept, but some gold is lost. Camps you burned stay burned.';
   $('again').textContent = 'Carry on from the village';
   $('over').classList.add('on');
 }
@@ -2316,8 +2412,9 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (!G) return;
-  if (!G.paused && !G.over && !G.dlg) update(dt);
+  if (!G.paused && !G.over && !G.dlg) { const sl = G.slowT > 0; if (sl) G.slowT -= dt; update(dt * (sl ? .3 : 1)); }
   draw();
+  if (G.slowT > 0) { cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = 'rgba(120,190,255,.1)'; cx.fillRect(0, 0, cv.width, cv.height); cx.restore(); }
   if (G.mapOpen) drawFullMap();
 }
 
