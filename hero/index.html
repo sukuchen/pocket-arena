@@ -692,6 +692,7 @@ function start(fresh, heroId) {
     R.party = Object.keys(R.allies);
   }
   R.party = R.party || [];
+  if (R.tut === undefined) R.tut = R.t ? 0 : 1; R.tips = R.tips || {}; R.mem = R.mem || { spared: [], saved: [], used: {}, mercy: 0, blood: 0 };
   if (!R.comp) R.comp = COMPANIONS[R.heroId];
   R.towers = R.towers || [0, 0, 0]; R.found = R.found || [0, 0, 0, 0]; R.camps = R.camps || [0, 0, 0, 0]; R.chests = R.chests || [];
   for (const n of R.party) R.allies[n] = Object.assign({}, ALLYDEF[n] || {}, R.allies[n]);
@@ -809,7 +810,7 @@ function hurtFoe(o, d, ang, kb, fromHero, by) {
 }
 function hurtPlayer(o, d, env, src) {
   if (o.dead || o.down) return; d = Math.max(1, Math.round(d));
-  if (o.hero) { if (o.inv > 0 || o.roll > 0) { if (env) return; if (o.roll > 0) perfectDodge(o); else pop(o.x, o.y - 56, 'Dodged', '#9fe8ff'); return; } o.inv = .45; SFX.hurt(); cam.shake = .3; G.flash = .25; }
+  if (o.hero) { if (o.inv > 0 || o.roll > 0) { if (env) return; if (o.roll > 0) perfectDodge(o); else pop(o.x, o.y - 56, 'Dodged', '#9fe8ff'); return; } o.inv = .45; SFX.hurt(); cam.shake = .3; if (o.hp - d < o.max * .5 && G.run.potions) tip('heal', 'Hurt? Tap Heal to drink a potion. Resting in a village heals you for free.', 5); G.flash = .25; }
   if (o.hero && G.guardT > 0) { d = Math.max(1, Math.round(d / 3)); pop(o.x - 20, o.y - 70, 'Blocked', '#c8d0d8'); }
   o.hp -= d; o.hit = .15;
   pop(o.x, o.y - 40 * o.T.k, '' + d, '#ff7a6a');
@@ -1034,6 +1035,7 @@ function update(dt) {
   qTick(dt); if (G.dlg) return;
   lairTick(); if (G.dlg) return;
   bannerTick(dt); if (G.dlg) return;
+  memTick(); if (G.dlg) return;
   const anyFight = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 300);
   if (!anyFight) {
     const rest = atRest(h);
@@ -1229,7 +1231,7 @@ function foeAI(u, dt, h) {
     const d = Math.hypot(f.x - u.x, f.y - u.y), a = Math.atan2(f.y - u.y, f.x - u.x), want = T.reach + f.T.r - 4;
     u.face = f.x >= u.x ? 1 : -1; u.aim = a;
     const busy = f.hero && !T.shot && G.tokens >= 3;
-    if (d <= want + 2 && u.cd <= 0 && !busy) { u.wind = T.wind * (u.windK || 1); u.windA = a; u.windX = u.x; u.windY = u.y; if (T.lob) { u.lobX = f.x + rnd(-14, 14); u.lobY = f.y + rnd(-10, 10); } if (f.hero) G.tokens++; return; }
+    if (d <= want + 2 && u.cd <= 0 && !busy) { u.wind = T.wind * (u.windK || 1); if (f.hero && (!u.grp || G.met[u.grp])) tip('dodge', 'A red flash means a hit is coming. Tap Dodge to roll out of the way.'); u.windA = a; u.windX = u.x; u.windY = u.y; if (T.lob) { u.lobX = f.x + rnd(-14, 14); u.lobY = f.y + rnd(-10, 10); } if (f.hero) G.tokens++; return; }
     if (T.shot && d < 90) { moveUnit(u, -Math.cos(a) * 30, -Math.sin(a) * 30, dt, .8); return; } // archers keep their distance
     if (busy && d < 70) { const s = a + Math.PI / 2 * (u.x % 2 > 1 ? 1 : -1); moveUnit(u, Math.cos(s) * 20 - Math.cos(a) * 10, Math.sin(s) * 20 - Math.sin(a) * 10, dt, .5); return; } // circle and wait for a gap
     if (d > want && f.hero && (u.t === 'runner' || u.t === 'wolf') && d < 150) { const bx = f.x - Math.cos(f.aim) * (want + 4), by = f.y - Math.sin(f.aim) * (want + 4); moveUnit(u, bx - u.x, by - u.y, dt, 1.1); return; }
@@ -1483,9 +1485,9 @@ function raiderTalk(id) {
     if (asides.length && Math.random() < .5 && !camp) opener.push(pick(asides)); }
   const fail = (txt) => () => talk([{ who, sp, text: txt }], null, () => startFight(id, 1));
   const choices = [
-    { label: 'Fight', sub: 'Draw steel', cls: 'fight', act: () => startFight(id, 0) },
+    { label: 'Fight', sub: 'Draw steel', cls: 'fight', act: () => { MEM().blood++; startFight(id, 0); } },
     { label: 'Convince', sub: 'Talk them down · ' + conv + '% chance', act: () => Math.random() * 100 < conv
-      ? talk([{ who: HN(), sp: HSP(), text: pick(HL('conv', ['Vorhak pays you in promises. The winter will not wait for him. Go home to your families.', 'You are not soldiers, you are farmers with spears. Put them down while you still can.'])) }, { who, sp, text: pick(['...Maybe you are right. We are done here, lads.', 'Hah. Fine. The warlord is not paying enough for this.']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .6)); const cand = Math.random() < .5 ? g.find(o => o.t !== 'brute' && o.skin && !o.dead) : null; bandLeaves(id); if (!tellCamp()) say('Talked down. No blood spilt.'); if (cand) setTimeout(() => offerJoin(cand), 300); })
+      ? talk([{ who: HN(), sp: HSP(), text: pick(HL('conv', ['Vorhak pays you in promises. The winter will not wait for him. Go home to your families.', 'You are not soldiers, you are farmers with spears. Put them down while you still can.'])) }, { who, sp, text: pick(['...Maybe you are right. We are done here, lads.', 'Hah. Fine. The warlord is not paying enough for this.']) }], null, () => { MEM().mercy++; gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .6)); const cand = Math.random() < .5 ? g.find(o => o.t !== 'brute' && o.skin && !o.dead) : null; bandLeaves(id); if (!tellCamp()) say('Talked down. No blood spilt.'); if (cand) setTimeout(() => offerJoin(cand), 300); })
       : fail(pick(['Pretty words. Let us see if you bleed as nicely.', 'Enough talk! Take them!'])) },
     { label: 'Intimidate', sub: 'Scare them off · ' + scare + '% chance', act: () => Math.random() * 100 < scare
       ? talk([{ who: HN(), sp: HSP(), text: pick(HL('scare', ['I was a captain of the royal guard. I have cut down better men than you before breakfast.', 'Look at my blade, then look at your friends. Count again.'])) }, { who, sp, text: pick(['Run! Leave the loot, just run!', 'This is not worth it. Back, back!']) }], null, () => { gainXp(Math.round(g.reduce((s, o) => s + o.T.xp, 0) * .4)); say('They fled and dropped their purse.'); bandLeaves(id, 3 + R.lvl); })
@@ -1509,7 +1511,7 @@ function offerJoin(c) {
   const type = c.t === 'rarcher' || c.t === 'bomber' ? 'archer' : 'sword';
   talk([{ who: c.rname, sp: c.skin, text: pick(['Wait. I am done with the Ash Band. Will you take me with you?', 'They never paid me anyway. I would rather fight for someone who talks before they swing. Can I come?', 'You could have cut us down and you did not. If you will have me, I will follow you.']) }],
     [{ label: 'Welcome them', sub: c.rname + ' joins your party', act: () => { closeTalk(); recruit(c.rname, { type, skin: c.skin, role: 'Former raider', spec: type === 'archer' ? 'Shoots from range. Left the Ash Band after you talked them down.' : 'Fights up close. Left the Ash Band after you talked them down.' }); } },
-     { label: 'Send them home', sub: 'Go back to your family', act: () => { closeTalk(); say(c.rname + ' heads home.', 2); } }]);
+     { label: 'Send them home', sub: 'Go back to your family', act: () => { closeTalk(); MEM().spared.push({ n: c.rname, sp: c.skin, t: playT() }); saveRun(); say(c.rname + ' heads home. You may see them again.', 3); } }]);
 }
 function openingScene() {
   const H = HN(), sp = HSP(), L = {
@@ -1731,6 +1733,68 @@ function qVis(P) { // on screen and not hidden under the top panels
   if (!P || P.x < 0 || !onScreen(P.x, P.y, -50)) return false; const X = sx(P.x), Y = sy(P.y);
   return Y > SAFE.t + 115 && !(X > W - SAFE.r - 190 && Y < SAFE.t + 200) && !(X < SAFE.l + 220 && Y < SAFE.t + 175);
 }
+const dirFrom = (a, b) => DIRS[((Math.round(Math.atan2(b.y - a.y, b.x - a.x) / (Math.PI / 4)) % 8) + 8) % 8];
+function tip(k, txt, s) { const R = G.run; if (!R.tut && !R.newb || R.tips[k] || G.dlg) return; R.tips[k] = 1; say(txt, s || 4.5); }
+// the guided opening: a first goal at a time until the first banner flies
+function tutStep() {
+  const R = G.run; if (!R.tut) return 0;
+  let s = 1; if (!G.captive) s = 2; if (s === 2 && qR().done > 0) s = 3; if (s === 3 && BANNERS.filter(b => R.banners[b.k]).length > 1) s = 4;
+  if (s !== R.tut) {
+    R.newb = 1; R.tut = s;
+    if (s === 2) setTimeout(() => say('Villagers with a gold mark need help. Helping them earns gold and trust.', 5), 2500);
+    if (s === 4) { R.tut = 0; setTimeout(() => say('You know the basics now. Find and burn the four raider camps. Tap the map any time.', 6), 7000); saveRun(); return 0; }
+    saveRun();
+  }
+  return s;
+}
+function tutInfo() {
+  const s = tutStep(), h = G.hero, R = G.run; if (!s) return null;
+  if (s === 1) {
+    const C = G.captive, g = groupOf(C.id), d = Math.hypot(C.x - h.x, C.y - h.y);
+    return { t: 'Free the captured guardsman', P: C, d, h: !g.length || G.met[C.id] >= 2 ? 'Walk up to him to untie him' : G.met[C.id] ? 'Beat the raiders guarding him (' + g.length + ' left)' : d < 330 ? 'Walk up to the raiders. Fight, pay or talk them down' : 'Drag on the left side to walk. Follow the gold arrow' };
+  }
+  if (s === 2) {
+    const Q = qR(); if (Q.act) return null; let o = null, bd = 1e9; for (const f of Q.offers) { const d = Math.hypot(f.g.x - h.x, f.g.y - h.y); if (d < bd) { bd = d; o = f; } }
+    if (!o) return { t: 'Help a villager', h: 'Someone will ask for help soon. Explore a little', P: null };
+    return { t: 'Help ' + o.g.name, P: o.g, d: bd, h: bd < 330 ? 'Walk up to ' + o.g.name + '. Look for the gold mark' : 'Follow the gold arrow to ' + o.g.name };
+  }
+  let b = null, bd = 1e9; for (const x of BANNERS) { if (R.banners[x.k]) continue; const d = Math.hypot(x.x - h.x, x.y - h.y); if (d < bd) { bd = d; b = x; } }
+  if (!b || qR().act) return null;
+  const g = groupOf('o' + b.k);
+  return { t: 'Raise the banner at ' + b.n, P: b, d: bd, h: g.length ? (bd < 330 ? 'Drive off the raiders here (' + g.length + ' left)' : 'Raiders hold it. Follow the gold arrow') : 'Stand by the banner pole to raise it' };
+}
+// choices that come back later
+const MEM = () => G.run.mem, playT = () => G.t + (G.run.t || 0) - (G.savedT || 0);
+function memTick() {
+  const R = G.run, M = MEM(), h = G.hero; if (G.dlg || G.qf || (R.war && R.war.raid)) return;
+  if (G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 450)) return;
+  G.memT = (G.memT || 0) + 1; if (G.memT % 30) return; // about twice a second, not every frame
+  // a raider you spared comes back with a favour
+  const sp = M.spared.find(s => !s.back && playT() - s.t > 150);
+  if (sp && Math.hypot(h.x - START.x, h.y - START.y) > 500) {
+    sp.back = 1; const i = G.camps.findIndex(c => !c.found && !c.burnt), S = { who: sp.n, sp: sp.sp };
+    if (i >= 0) { const c = G.camps[i];
+      talk([{ ...S, text: 'Remember me? You let me walk home when you could have cut me down.' }, { ...S, text: 'My old band still camps to the ' + dirFrom(h, c) + ' of here. I marked it on your map. Do not tell them who sent you.' }],
+        null, () => { c.found = 1; reveal(c.x, c.y, 260); saveRun(); say('A raider camp is marked on your map.', 3.5); });
+    } else talk([{ ...S, text: 'Remember me? You let me walk home. My wife made you these. She says thank you.' }], null, () => { R_potion(2); saveRun(); });
+    return;
+  }
+  // people you rescued greet you when you pass their village
+  for (const v of M.saved) {
+    if (Math.hypot(v.x - h.x, v.y - h.y) > 230) { if (G.greet) G.greet[v.n] = 0; continue; }
+    G.greet = G.greet || {}; if (G.greet[v.n]) continue; G.greet[v.n] = 1;
+    if (!v.gift) { v.gift = 1; talk([{ who: v.n, sp: vsp(v.g), text: pick([HN() + '! I hoped you would pass this way. I am walking on my own again, look.', 'There you are, ' + HN() + '. I tell everyone who will listen how you brought me home.']) }, { who: v.n, sp: vsp(v.g), text: 'It is not much, but I kept these for you.' }], null, () => { R_potion(1); saveRun(); }); return; }
+    say(v.n + ': ' + pick(['Good to see you, ' + HN() + '.', 'Stay safe out there, ' + HN() + '.', 'The children still talk about you.', 'Come back for supper one day.']), 3); return;
+  }
+}
+function memLine() { // for the end screen: what you chose along the way
+  const M = MEM(), out = [];
+  if (M.mercy > M.blood) out.push('You talked down more raiders than you fought.'); else if (M.blood) out.push('You met most raiders with steel.');
+  if (M.saved.length) out.push(M.saved.map(v => v.n).join(', ') + (M.saved.length > 1 ? ' are' : ' is') + ' home because of you.');
+  if (M.thief) out.push(M.thief.n + ' never stole again.');
+  if (M.blades) out.push('The blades you broke never reached the raiders.');
+  return out.join(' ');
+}
 function qHint(m) {
   const k = m.steps[m.step], P = qWhere(m), h = G.hero, d = P && P.x > 0 ? Math.hypot(P.x - h.x, P.y - h.y) : 0, far = d > 320 || !qVis(P);
   if (k === 'band') { const n = groupOf('q' + m.id).length; return far ? 'A raider band waits there. Follow the gold arrow' : G.met['q' + m.id] ? 'Beat the raiders here (' + n + ' left)' : 'Walk up to the raiders. Fight, pay or talk them down'; }
@@ -1825,12 +1889,13 @@ function qMeet(m) {
         qPay(m, .5);
         if (G.run.party.length < 6 && !inParty(m.pn)) talk([L(T, 'You would do that? Nobody has been kind to us since the gates fell.'), L(T, 'I can fight a little. If you will have me, I would rather follow you than steal.')], [
           { label: 'Welcome them', sub: m.pn + ' joins your party', act: () => { recruit(m.pn, { type: 'sword', skin: m.p, role: 'Village thief', spec: 'Quick on their feet. Joined after you let them keep the purse.' }); qDone(m, false); } },
-          { label: 'Send them home', sub: 'Feed your children', act: () => qDone(m) }]);
-        else qDone(m);
+          { label: 'Send them home', sub: 'Feed your children', act: () => { MEM().thief = { n: m.pn, sp: m.p }; qDone(m); } }]);
+        else { MEM().thief = { n: m.pn, sp: m.p }; qDone(m); }
       } }]);
   }
 }
 function qReturn(m) {
+  if (m.type === 'rescue' && !MEM().saved.some(v => v.n === m.p)) MEM().saved.push({ n: m.p, g: m.p, x: m.g.x, y: m.g.y });
   const G0 = { who: m.g.name, sp: vsp(m.g.name) }, L = (o, t) => Object.assign({}, o, { text: t });
   if (m.type === 'rescue') talk([L(G0, m.p + '! Oh, thank the river spirit. I thought I would never see you again.'), L({ who: m.p, sp: vsp(m.p) }, m.kind ? 'They gave me medicine for my leg, and walked me all the way home.' : 'They walked me all the way home. I owe them my life.'), L(G0, m.kind ? 'This was my father\'s. He would want it to go to someone kind.' : 'We do not have much, but please take this.')], null, () => { qPay(m, 1.3, !!m.kind); qDone(m); });
   else if (m.type === 'healer') talk([L(G0, 'Nessa came. My ' + m.rel + ' opened their eyes this morning and asked for soup.'), L({ who: 'Nessa', sp: 'shaman' }, 'Take these remedies for your road. You will need them more than I do.')], null, () => { R_potion(2); qPay(m, 1); qR().nessa = 1; qDone(m); }, 's_farmhouse');
@@ -1880,7 +1945,7 @@ function qTick(dt) {
         m.g.x = Math.round(F.x); m.g.y = Math.round(F.y); G.qf = null;
         if (m.tw) talk([L('Here we are, safe and sound. Let me just check the load.'), { ...pal(['Kaida', 'Brann', 'Tomas', 'Sera']), text: 'Under the salt sacks. Those are Ash Band blades, fresh from a forge.' }, L('Blades sell, friend. Raiders pay in good silver. Take your share and forget you saw them.')], [
           { label: 'Take the silver', sub: 'Double pay', act: () => { qPay(m, 2); qDone(m); } },
-          { label: 'Break the blades', sub: 'No pay. Fewer blades for the raiders', act: () => { gainXp(Math.round((14 + 7 * G.run.lvl) * 2)); qClue('ledger'); say('You break every blade. Tucked under them is a page from a raider ledger.', 4); qDone(m, false); } }]);
+          { label: 'Break the blades', sub: 'No pay. Fewer blades for the raiders', act: () => { MEM().blades = 1; gainXp(Math.round((14 + 7 * G.run.lvl) * 2)); qClue('ledger'); say('You break every blade. Tucked under them is a page from a raider ledger.', 4); qDone(m, false); } }]);
         else talk([L('Here we are, safe and sound. You earned every coin.')], null, () => { qPay(m, 1.4, true); qDone(m); });
       } else { G.qf = null; m.step = m.steps.length; qReturn(m); }
     }
@@ -1917,7 +1982,7 @@ function qBeacon(x, y) {
 function qDraws(list) {
   const Q = qR(), on = (x, y) => onScreen(x, y, 90 * Z);
   for (const o of Q.offers) if (on(o.g.x, o.g.y)) list.push({ y: o.g.y, d: () => qPerson({ name: o.g.name }, o.g.x, o.g.y, '!') });
-  const m = Q.act; if (!m) return; const k = m.steps[m.step];
+  const m = Q.act; if (!m) { const tu = G.run.tut && tutInfo(); if (tu && tu.P && on(tu.P.x, tu.P.y)) list.push({ y: tu.P.y - 1, d: () => qBeacon(tu.P.x, tu.P.y) }); return; } const k = m.steps[m.step];
   if (m.g.x > 0 && on(m.g.x, m.g.y)) list.push({ y: m.g.y, d: () => qPerson({ name: m.g.name }, m.g.x, m.g.y, k === 'return' ? '?' : '') });
   if (m.type === 'healer' && m.nb && k === 'return' && on(m.g.x + 34, m.g.y)) list.push({ y: m.g.y + 4, d: () => qPerson({ atlas: 'shaman' }, m.g.x + 34, m.g.y + 4, '', -1) });
   if (m.type === 'rescue' && (k === 'band' || k === 'free') && on(m.tx + 30, m.ty - 14)) list.push({ y: m.ty - 14, d: () => {
@@ -1937,13 +2002,13 @@ function qDraws(list) {
 }
 // the objective line on screen, with an arrow when the target is off screen
 function qHud(L, T) {
-  const m = qR().act; BTN.q = null; if (!m) return;
-  const dd = qDist(m), txt = qObj(m) + (dd ? '  ·  ' + dd : ''), hint = qHint(m); cx.font = '600 12px -apple-system, sans-serif'; const tw1 = cx.measureText(txt).width; cx.font = '500 11px -apple-system, sans-serif'; const tw2 = cx.measureText(hint).width;
+  const m = qR().act; BTN.q = null; const tu = m ? null : tutInfo(); if (!m && !tu) return;
+  const dd = m ? qDist(m) : tu.P ? (tu.d < 120 ? 'here' : Math.round(tu.d / 10) + ' steps') : '', txt = (m ? qObj(m) : tu.t) + (dd ? '  ·  ' + dd : ''), hint = m ? qHint(m) : tu.h; cx.font = '600 12px -apple-system, sans-serif'; const tw1 = cx.measureText(txt).width; cx.font = '500 11px -apple-system, sans-serif'; const tw2 = cx.measureText(hint).width;
   const room = W - (L + 212) - (W - Math.max(W - SAFE.r - 12 - Math.round(clamp(Math.min(W, H) * .24, 90, 140)), 0)) - 12, w = Math.min(room, Math.max(tw1, tw2) + 24), bx = L + 212 + (room - w) / 2;
   cx.fillStyle = 'rgba(40,28,8,.78)'; rr(cx, bx, T, w, 40, 10); cx.textAlign = 'center';
   cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffe08a'; cx.fillText(txt, bx + w / 2, T + 16, w - 16);
   cx.font = '500 11px -apple-system, sans-serif'; cx.fillStyle = '#f2e6cc'; cx.fillText(hint, bx + w / 2, T + 32, w - 16); BTN.q = { x: bx, y: T, w, h: 40 };
-  const P = qWhere(m); if (!P || P.x < 0) return;
+  const P = m ? qWhere(m) : tu.P; if (!P || P.x < 0) return;
   const X = sx(P.x), Y = sy(P.y);
   if (qVis(P)) return;
   const cxm = W / 2, cym = H / 2, a = Math.atan2(Y - cym, X - cxm), ex = clamp(cxm + Math.cos(a) * W, SAFE.l + 70, W - SAFE.r - 175), ey = clamp(cym + Math.sin(a) * H, SAFE.t + 120, H - SAFE.b - 50);
@@ -2176,6 +2241,8 @@ function lairTick() {
     const H = HN();
     talk([{ who: 'Beast Master', sp: 'beast', text: 'Far enough. My wolves have smelled you since the river.' },
       { who: H, sp: HSP(), text: R.burnedSeen ? 'You set your packs on Harrow\'s Ford. Those people had nothing worth taking.' : 'So you are the one who feeds the raiders\' wolves.' },
+      ...(MEM().mercy > MEM().blood ? [{ who: 'Beast Master', sp: 'beast', text: 'They say you let my brothers walk home. Soft hearts make easy prey.' }, { ...pal(['Mira', 'Tomas', 'Sera', 'Brann']), text: 'Every raider we spared is one less blade the Ash Band can send. He knows it, too.' }]
+        : MEM().blood > 2 ? [{ who: 'Beast Master', sp: 'beast', text: 'You leave my brothers in the dirt on every road. Good. My wolves prefer a fighter.' }] : []),
       { who: 'Beast Master', sp: 'beast', text: 'The Ash Band pays in meat and silver. You will pay another way. Hunt!' }],
       null, () => { startFight('bm', 1); SFX.horn(); }, 's_lair');
   }
@@ -2297,11 +2364,14 @@ function startRaid() {
   const b = pick(pool); let c = null, bd = 1e9; for (const cc of G.camps) { if (cc.burnt) continue; const d = Math.hypot(cc.x - b.x, cc.y - b.y); if (d < bd) { bd = d; c = cc; } }
   const a0 = c ? Math.atan2(c.y - b.y, c.x - b.x) : rnd(0, TAU); let sx = b.x + Math.cos(a0) * 650, sy = b.y + Math.sin(a0) * 650;
   for (let i = 0; i < 40; i++) { const a = a0 + rnd(-.8, .8), d = rnd(550, 750), x = clamp(b.x + Math.cos(a) * d, 120, MW - 120), y = clamp(b.y + Math.sin(a) * d, 120, MH - 120); if (!blocked(x, y, 20, 0, 1)) { sx = x; sy = y; break; } }
-  W0.n = (W0.n || 0) + 1; const grp = 'r' + W0.n, n = Math.min(7, 3 + Math.floor(R.lvl / 2)), kinds = ['grunt', 'grunt', 'runner', 'rarcher', 'shield', 'grunt', 'bomber'];
+  W0.n = (W0.n || 0) + 1; const M = MEM(), dull = M.blades && !M.used.blades, grp = 'r' + W0.n, n = Math.min(7, 3 + Math.floor(R.lvl / 2)) - (dull ? 1 : 0), kinds = ['grunt', 'grunt', 'runner', 'rarcher', 'shield', 'grunt', 'bomber'];
   for (let i = 0; i < n; i++) { const u = mkUnit(kinds[i], sx + rnd(-40, 40), sy + rnd(-30, 30), 1, { home: { x: b.x, y: b.y + 30 }, grp, raid: 1, roam: 1 }); G.units.push(u); if (i === 1 && Math.random() < .35) makeElite(u); }
   G.met[grp] = 1; G.grpPos[grp] = 1;
   W0.raid = { k: b.k, t: 75 + (R.banners.farm1 ? 40 : 0), grp };
   SFX.horn(); cam.shake = .3; say('War horns! Raiders are marching on ' + b.n + '. Get there before they do.', 4.5);
+  if (M.thief && !M.used.thief) { M.used.thief = 1; W0.raid.t += 30; const T = { who: M.thief.n, sp: M.thief.sp };
+    setTimeout(() => { if (G && !G.over) talk([{ ...T, text: 'Wait! It is me, ' + M.thief.n + '. You let me keep the purse, remember?' }, { ...T, text: 'I saw them on the road. They are coming at ' + b.n + ' from the ' + dirFrom(b, { x: sx, y: sy }) + '. I ran to warn you. You have a little more time.' }]); }, 600); }
+  else if (dull) { M.used.blades = 1; setTimeout(() => { if (G && !G.dlg) talk([{ ...pal(['Kaida', 'Brann', 'Tomas', 'Sera']), text: 'Look at them. Half are carrying clubs. Those blades we broke were meant for this band.' }]); }, 1500); }
 }
 function raidTick(dt) {
   const R = G.run, W0 = R.war, rd = W0.raid, b = bannerOf(rd.k), h = G.hero, alive = groupOf(rd.grp);
@@ -2665,7 +2735,7 @@ function win() {
   if (G.over) return; saveRun(); G.over = 1; SFX.win();
   const R = G.run; SV.run = null; save();
   $('overTitle').textContent = 'The Marches are free';
-  $('overInfo').textContent = 'All four raider camps are ash and the Beast Master is dead. ' + HN() + ' reached level ' + R.lvl + ' and carries ' + R.gold + ' gold. This is as far as the test build goes for now.';
+  $('overInfo').textContent = 'All four raider camps are ash and the Beast Master is dead. ' + HN() + ' reached level ' + R.lvl + ' and carries ' + R.gold + ' gold. ' + (R.mem && memLine() ? memLine() + ' ' : '') + 'This is as far as the test build goes for now.';
   $('again').textContent = 'Choose a hero and play again';
   $('over').classList.add('on');
 }
