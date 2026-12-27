@@ -493,8 +493,8 @@ function makeWorld(seed) {
 let MMAP = null;
 function makeMiniMap() {
   const n = 360, k = n / MW, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
-  g.fillStyle = '#4c7a3a'; g.fillRect(0, 0, n, n);
-  g.fillStyle = '#2f5a2a'; for (const t of TREES) if (!t.rock && !t.wall && !t.hide) { g.beginPath(); g.arc(t.x * k, t.y * k, 2.2, 0, TAU); g.fill(); }
+  g.fillStyle = '#5f6a3a'; g.fillRect(0, 0, n, n);
+  g.fillStyle = '#3c4a2a'; for (const t of TREES) if (!t.rock && !t.wall && !t.hide) { g.beginPath(); g.arc(t.x * k, t.y * k, 2.2, 0, TAU); g.fill(); }
   g.fillStyle = '#8d877c'; for (const t of TREES) if (t.rock || t.wall) g.fillRect(t.x * k - 1.2, t.y * k - 1.2, 2.4, 2.4);
   g.fillStyle = '#c9b56a'; for (const f of FARMS) g.fillRect((f.x - f.w / 2) * k, (f.y - f.h / 2) * k, f.w * k, f.h * k);
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -523,10 +523,10 @@ function reveal(x, y, r) {
 }
 const seen = (x, y) => { const cs = MW / FOGN, gx = clamp(Math.floor(x / cs), 0, FOGN - 1), gy = clamp(Math.floor(y / cs), 0, FOGN - 1); return FOG[gy * FOGN + gx]; };
 function drawGround() {
-  scr(); cx.fillStyle = '#3e6a32'; cx.fillRect(0, 0, W, H);
+  scr(); cx.fillStyle = '#58602f'; cx.fillRect(0, 0, W, H);
   const hw = W / 2 / Z + 60, hh = H / 2 / Z + 60;
   at(0, 0); cx.fillStyle = TEX.grass; cx.fillRect(cam.x - hw, cam.y - hh, hw * 2, hh * 2);
-  drawForestFloor(); at(0, 0);
+  drawForestFloor(); at(0, 0); drawScorch(); at(0, 0);
   drawWater(); at(0, 0);
   cx.lineCap = 'round'; cx.lineJoin = 'round';
   const rp = r => { cx.beginPath(); r.forEach((q, i) => i ? cx.lineTo(q.x, q.y) : cx.moveTo(q.x, q.y)); };
@@ -542,6 +542,7 @@ function drawGround() {
     at(d.x, d.y); cx.scale(d.s, d.s);
     if (d.k === 2 && PIMG.ok) { if (hsh(d.x, d.y) % 3 === 0) prop('reeds', d.x, d.y, 30 * d.s); continue; }
     if (d.k < .55 && TIMG.grass) continue;
+    if (d.k >= .8 && TIMG.grass) { if (d.hm === undefined) d.hm = Math.hypot(d.x - START.x, d.y - START.y) < 650 || (SHRINE && Math.hypot(d.x - SHRINE.x, d.y - SHRINE.y) < 260) ? 1 : 0; if (!d.hm) continue; }
     if (d.k === 2) { cx.strokeStyle = '#5d7a34'; cx.lineWidth = 1.6; cx.beginPath(); cx.moveTo(-4, 0); cx.quadraticCurveTo(-6, -8, -3, -16); cx.moveTo(0, 0); cx.lineTo(1, -18); cx.moveTo(4, 0); cx.quadraticCurveTo(6, -9, 5, -14); cx.stroke(); cx.fillStyle = '#6b4a2b'; ell(cx, 1, -18, 1.6, 3.5); }
     else if (d.k < .55) { cx.strokeStyle = 'rgba(40,80,25,.55)'; cx.lineWidth = 1.2; cx.beginPath(); cx.moveTo(-3, 0); cx.lineTo(-4, -6); cx.moveTo(0, 0); cx.lineTo(0, -8); cx.moveTo(3, 0); cx.lineTo(4, -6); cx.stroke(); }
     else if (d.k < .8) { cx.fillStyle = 'rgba(0,0,0,.12)'; ell(cx, 1, 1.5, 4.5, 2.2); cx.fillStyle = '#9e978a'; ell(cx, 0, 0, 4, 2.6); }
@@ -1192,6 +1193,7 @@ function draw() {
     else if (f.k === 'spark') { cx.globalAlpha = 1 - p; cx.fillStyle = f.c; circ(cx, 0, 0, 2); cx.globalAlpha = 1; }
     else { cx.globalAlpha = (1 - p) * .5; cx.fillStyle = p < .25 ? '#ff9a3a' : '#555'; circ(cx, 0, -p * 90, f.s * (1 + p)); cx.globalAlpha = 1; }
   }
+  moodWash();
   for (const t of G.texts) { scr(); cx.globalAlpha = clamp(t.t * 2, 0, 1); cx.font = '800 ' + Math.round((t.big ? 13 : 9.5) * Z) + 'px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.55)'; cx.fillText(t.v, sx(t.x) + 1, sy(t.y) + 1); cx.fillStyle = t.c; cx.fillText(t.v, sx(t.x), sy(t.y)); cx.globalAlpha = 1; }
   if (G.flash > 0) { scr(); cx.fillStyle = 'rgba(200,0,0,' + G.flash * .5 + ')'; cx.fillRect(0, 0, W, H); }
   drawHUD();
@@ -1792,11 +1794,12 @@ const hsh = (x, y) => ((Math.floor(x) * 73856093) ^ (Math.floor(y) * 19349663)) 
 const TREEW = { oak: 100, pine: 74, birch: 78, dead: 88, bush: 60, fbush: 60 };
 function treeKind(t) {
   if (t.kind) return t.kind; const h = hsh(t.x, t.y);
-  const scorched = (BURNED && Math.hypot(t.x - BURNED.x, t.y - BURNED.y) < 420) || (LAIR && Math.hypot(t.x - LAIR.x, t.y - LAIR.y) < 420 && h % 3 === 0);
+  const scorched = (BURNED && Math.hypot(t.x - BURNED.x, t.y - BURNED.y) < 420) || (LAIR && Math.hypot(t.x - LAIR.x, t.y - LAIR.y) < 420 && h % 3 === 0) || (h % 3 === 0 && CAMPS.some(c => Math.hypot(t.x - c.x, t.y - c.y) < 340));
   if (t.rock) return t.kind = h % 2 ? 'boulder' : 'rocks';
   if (scorched && h % 2) return t.kind = 'dead';
-  if (t.s < .95 && h % 5 < 2) return t.kind = h % 7 < 2 ? 'fbush' : 'bush';
-  return t.kind = ['oak', 'oak', 'pine', 'birch', 'oak', 'pine', 'pine'][h % 7];
+  if (t.s < .95 && h % 5 < 2) return t.kind = h % 13 === 0 && Math.hypot(t.x - START.x, t.y - START.y) < 900 ? 'fbush' : 'bush';
+  if (h % 19 === 0) return t.kind = 'dead';
+  return t.kind = ['pine', 'oak', 'pine', 'birch', 'pine', 'oak', 'pine'][h % 7];
 }
 function drawTreeArt(t) {
   if (!PIMG.ok) return false; const k = treeKind(t), P = PR[k];
@@ -1806,6 +1809,43 @@ function drawTreeArt(t) {
   if (behind) cx.globalAlpha = .5;
   if (hsh(t.y, t.x) % 2) cx.scale(-1, 1);
   cx.drawImage(PIMG, P[0], P[1], P[2], P[3], -w / 2, -h * .94, w, h); cx.globalAlpha = 1; return true;
+}
+// war damage: ash and scorched dirt where raiders have been, trampled earth round their camps
+function scorchZones() {
+  const Z0 = [];
+  if (BURNED) Z0.push({ x: BURNED.x, y: BURNED.y + 10, r: 330, a: 1 });
+  G.camps.forEach(c => Z0.push({ x: c.x, y: c.y + 20, r: c.burnt ? 250 : 210, a: c.burnt ? 1 : .45 }));
+  if (LAIR) Z0.push({ x: LAIR.x, y: LAIR.y, r: 250, a: .7 });
+  return Z0;
+}
+let SMASK = null, SMK = '', DPAT = null;
+function buildScorchMask(zs) {
+  const S = 20, n = Math.ceil(MW / S), c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d');
+  for (const z of zs) for (let i = 0; i < 9; i++) {
+    const h = hsh(z.x * 7 + i * 131, z.y * 3 + i * 17), an = (h % 628) / 100, d = i ? z.r * (.25 + (h % 50) / 100) : 0, x = (z.x + Math.cos(an) * d) / S, y = (z.y + Math.sin(an) * d * .7) / S, r = z.r * (i ? .4 + (h % 30) / 100 : .75) / S;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,' + (.75 * z.a) + ')'); gr.addColorStop(.55, 'rgba(255,255,255,' + (.45 * z.a) + ')'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.save(); g.translate(x, y); g.scale(1, .7); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); g.restore();
+  }
+  SMASK = c;
+}
+function drawScorch() {
+  if (!TIMG.road) return; if (!DPAT) DPAT = fcx.createPattern(TIMG.road, 'repeat');
+  const zs = scorchZones(), key = WORLDSEED + ':' + zs.map(z => z.a).join(',');
+  if (key !== SMK) { buildScorchMask(zs); SMK = key; }
+  if (!zs.some(z => onScreen(z.x, z.y, (z.r + 80) * Z))) return;
+  if (FC.width !== Math.ceil(W) || FC.height !== Math.ceil(H)) { FC.width = Math.ceil(W); FC.height = Math.ceil(H); }
+  fcx.setTransform(1, 0, 0, 1, 0, 0); fcx.globalCompositeOperation = 'source-over'; fcx.clearRect(0, 0, FC.width, FC.height);
+  fcx.setTransform(Z, 0, 0, Z, W / 2 - cam.x * Z, H / 2 - cam.y * Z);
+  const hw = W / 2 / Z + 40, hh = H / 2 / Z + 40; fcx.fillStyle = DPAT; fcx.fillRect(cam.x - hw, cam.y - hh, hw * 2, hh * 2);
+  fcx.fillStyle = 'rgba(38,31,25,.38)'; fcx.fillRect(cam.x - hw, cam.y - hh, hw * 2, hh * 2); // ash darkens the earth
+  fcx.globalCompositeOperation = 'destination-in'; fcx.drawImage(SMASK, 0, 0, MW, MH); fcx.globalCompositeOperation = 'source-over';
+  scr(); cx.drawImage(FC, 0, 0, W, H);
+}
+let VIG = null, VIGK = '';
+function moodWash() {
+  scr(); cx.globalCompositeOperation = 'multiply'; cx.fillStyle = '#dcd9cf'; cx.fillRect(0, 0, W, H); cx.globalCompositeOperation = 'source-over';
+  if (VIGK !== W + 'x' + H) { VIGK = W + 'x' + H; VIG = cx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75); VIG.addColorStop(0, 'rgba(20,22,30,0)'); VIG.addColorStop(1, 'rgba(20,22,30,.32)'); }
+  cx.fillStyle = VIG; cx.fillRect(0, 0, W, H);
 }
 // the dark forest floor under thick woods, from a soft mask built once per map
 function buildForestMask() {
@@ -2131,8 +2171,8 @@ function drawCrossings() {
     if (NB.bridge.ok && Math.abs(Math.sin(b.a)) < .5) { at(b.x, b.y); const B = NB.bridge, w = (RIVW + 70) * 1.35, hh = B.img.height * w / B.img.width; cx.drawImage(B.img, -w / 2, -hh * B.ay, w, hh); continue; }
     at(b.x, b.y); cx.rotate(b.a); const L = RIVW + 70;
     cx.fillStyle = 'rgba(0,0,0,.25)'; cx.fillRect(-L / 2, -24, L, 56);
-    cx.fillStyle = '#86562a'; cx.fillRect(-L / 2, -28, L, 56);
-    cx.strokeStyle = '#5e3a1c'; cx.lineWidth = 1.5; for (let x = -L / 2 + 7; x < L / 2; x += 9) { cx.beginPath(); cx.moveTo(x, -28); cx.lineTo(x, 28); cx.stroke(); }
+    cx.fillStyle = '#6b5034'; cx.fillRect(-L / 2, -28, L, 56);
+    cx.strokeStyle = '#4a3520'; cx.lineWidth = 1.5; for (let x = -L / 2 + 7; x < L / 2; x += 9) { cx.beginPath(); cx.moveTo(x, -28); cx.lineTo(x, 28); cx.stroke(); }
     cx.fillStyle = '#4a2c14'; cx.fillRect(-L / 2, -31, L, 5); cx.fillRect(-L / 2, 26, L, 5);
     for (const s of [-1, 1]) for (const e of [-1, 1]) { cx.fillStyle = '#3a220f'; cx.fillRect(e * L / 2 - 4, s * 30 - 4, 8, 8); }
   }
@@ -2153,7 +2193,6 @@ function drawFields() {
     cx.strokeStyle = '#7a5a30'; cx.lineWidth = 2.5; cx.strokeRect(-w / 2 - 6, -h / 2 - 6, w + 12, h + 12);
     cx.fillStyle = '#5e3e1e'; for (let x = -w / 2 - 6; x <= w / 2 + 6; x += 22) { cx.fillRect(x - 2, -h / 2 - 12, 4, 10); cx.fillRect(x - 2, h / 2 + 2, 4, 10); }
   }
-  if (BURNED && onScreen(BURNED.x, BURNED.y, 300 * Z)) { at(BURNED.x, BURNED.y); cx.fillStyle = 'rgba(40,30,22,.45)'; ell(cx, 0, 10, 230, 150); cx.fillStyle = 'rgba(30,22,16,.35)'; ell(cx, -60, -10, 90, 50); ell(cx, 80, 30, 80, 46); }
 }
 // ---------- places to find ----------
 function worldTick() {
@@ -2345,7 +2384,7 @@ $('voiceBtn').onclick = () => { SV.voice = SV.voice ? 0 : 1; save(); refreshMenu
 $('sndBtn').onclick = () => { SV.snd = SV.snd ? 0 : 1; save(); refreshMenu(); };
 try { localStorage.removeItem('bannersSave1'); } catch (e) {}
 
-resize(); TEX = { grass: noiseTex('#4f8a3c', 11, .5), road: noiseTex('#c9ad7a', 37, .3) }; loadTex(); refreshMenu();
+resize(); TEX = { grass: noiseTex('#6b7440', 11, .5), road: noiseTex('#c9ad7a', 37, .3) }; loadTex(); refreshMenu();
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 </script>
