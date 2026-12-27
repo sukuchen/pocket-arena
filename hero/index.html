@@ -1397,8 +1397,8 @@ function drawHUD() {
   if (inp.on) { cx.globalAlpha = .3; cx.fillStyle = '#fff'; circ(cx, inp.sx, inp.sy, 50); cx.globalAlpha = .7; circ(cx, inp.sx + inp.x * 50, inp.sy + inp.y * 50, 22); cx.globalAlpha = 1; }
   else if (G.t < 8) { cx.globalAlpha = .25 * clamp(8 - G.t, 0, 1); cx.strokeStyle = '#fff'; cx.lineWidth = 2; cx.beginPath(); cx.arc(SAFE.l + 90, H - SAFE.b - 100, 50, 0, TAU); cx.stroke(); cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#fff'; cx.fillText('drag here to move', SAFE.l + 90, H - SAFE.b - 96); cx.globalAlpha = 1; }
   if (G.msgT > 0 && G.msg) {
-    cx.globalAlpha = clamp(G.msgT, 0, 1); cx.font = '600 14px -apple-system, sans-serif'; const tw = Math.min(cx.measureText(G.msg).width, W - 40);
-    cx.fillStyle = 'rgba(10,16,10,.75)'; rr(cx, W / 2 - tw / 2 - 14, H * .2 - 21, tw + 28, 32, 12); cx.fillStyle = '#fff6dc'; cx.textAlign = 'center'; cx.fillText(G.msg, W / 2, H * .2, W - 40);
+    cx.globalAlpha = clamp(G.msgT, 0, 1); cx.font = '600 14px -apple-system, sans-serif'; const tw = Math.min(cx.measureText(G.msg).width, W - 40), RW = G.run && G.run.war, my = BTN.q ? Math.max(H * .2, BTN.q.y + BTN.q.h + 30 + (RW && (RW.raid || (G.run.banners && G.run.banners.farm1)) ? 32 : 0)) : H * .2;
+    cx.fillStyle = 'rgba(10,16,10,.75)'; rr(cx, W / 2 - tw / 2 - 14, my - 21, tw + 28, 32, 12); cx.fillStyle = '#fff6dc'; cx.textAlign = 'center'; cx.fillText(G.msg, W / 2, my, W - 40);
     cx.globalAlpha = 1;
   }
 }
@@ -1640,12 +1640,19 @@ function qStations() {
   if (SHRINE) s.push({ k: 'shrine', x: SHRINE.x, y: SHRINE.y, n: 'the shrine' });
   return s;
 }
+const DIRS = ['east', 'south east', 'south', 'south west', 'west', 'north west', 'north', 'north east'];
+const dirOf = p => DIRS[((Math.round(Math.atan2(p.y - START.y, p.x - START.x) / (Math.PI / 4)) % 8) + 8) % 8];
+function uniqNames(list, noun) { // give repeated places their own name: the east watchtower, the south watchtower
+  const ns = list.map(p => 'the ' + dirOf(p) + ' ' + noun);
+  ns.forEach((n, i) => { const same = ns.map((m, j) => m === n ? j : -1).filter(j => j >= 0); if (same.length > 1) same.sort((a, b) => Math.hypot(list[a].x - START.x, list[a].y - START.y) - Math.hypot(list[b].x - START.x, list[b].y - START.y)).forEach((j, r) => { if (r) ns[j] = n.replace('the ', r > 1 ? 'the farthest ' : 'the far '); }); });
+  return ns;
+}
 function qPlaces(from) {
   const P = [];
   RUINS.forEach((r, i) => P.push({ n: i ? 'the old ruins' : 'the chapel ruins', x: r.x, y: r.y }));
   FARMS.forEach((f, i) => P.push({ n: i ? 'the river farm' : 'the west farm', x: f.x, y: f.y, farm: 1 }));
-  TOWERS.forEach(t => P.push({ n: 'the watchtower', x: t.x, y: t.y }));
-  BRIDGES.forEach(b => { const L = (RIVW + 120) / 2 + 60, sd = Math.random() < .5 ? 1 : -1; P.push({ n: 'the river crossing', x: b.x + Math.cos(b.a) * L * sd, y: b.y + Math.sin(b.a) * L * sd }); });
+  const tn = uniqNames(TOWERS, 'watchtower'); TOWERS.forEach((t, i) => P.push({ n: tn[i], x: t.x, y: t.y }));
+  const bnm = uniqNames(BRIDGES, 'bridge'); BRIDGES.forEach((b, i) => { const L = (RIVW + 120) / 2 + 60, sd = Math.random() < .5 ? 1 : -1; P.push({ n: bnm[i], x: b.x + Math.cos(b.a) * L * sd, y: b.y + Math.sin(b.a) * L * sd }); });
   if (BURNED) P.push({ n: 'Harrow\'s Ford', x: BURNED.x, y: BURNED.y + 140 });
   if (SHRINE) P.push({ n: 'the shrine', x: SHRINE.x, y: SHRINE.y });
   return P.filter(p => Math.hypot(p.x - from.x, p.y - from.y) > 500 && !G.camps.some(c => !c.burnt && Math.hypot(c.x - p.x, c.y - p.y) < 450));
@@ -1709,7 +1716,7 @@ function qTitle(m) {
 }
 function qObj(m) {
   const k = m.steps[m.step];
-  if (k === 'band') return m.type === 'rescue' ? 'Free ' + m.p + ' from the raiders near ' + m.place : m.type === 'lost' ? 'Raiders are camped where the ' + QLOST[m.item].n + ' was lost' : 'Drive the raiders away from ' + m.place;
+  if (k === 'band') return m.type === 'rescue' ? 'Free ' + m.p + ' from the raiders near ' + m.place : m.type === 'lost' ? 'Raiders are camped by ' + m.place + ', where the ' + QLOST[m.item].n + ' was lost' : 'Drive the raiders away from ' + m.place;
   if (k === 'free') return 'Untie ' + m.p;
   if (k === 'escort') return m.type === 'escort' ? 'Walk with ' + m.g.name + ' to ' + m.place : 'Bring ' + (m.type === 'healer' ? 'Nessa' : m.p) + ' back to ' + m.g.name;
   if (k === 'meet') return m.type === 'healer' ? 'Find Nessa near ' + m.place : m.type === 'deliver' ? 'Take the bread to ' + m.place : 'Catch the thief near ' + m.place;
@@ -1719,6 +1726,29 @@ function qObj(m) {
   if (k === 'scout') return 'Find the raider camp in the hills';
   if (k === 'return') return 'Go back to ' + m.g.name;
   return '';
+}
+function qVis(P) { // on screen and not hidden under the top panels
+  if (!P || P.x < 0 || !onScreen(P.x, P.y, -50)) return false; const X = sx(P.x), Y = sy(P.y);
+  return Y > SAFE.t + 115 && !(X > W - SAFE.r - 190 && Y < SAFE.t + 200) && !(X < SAFE.l + 220 && Y < SAFE.t + 175);
+}
+function qHint(m) {
+  const k = m.steps[m.step], P = qWhere(m), h = G.hero, d = P && P.x > 0 ? Math.hypot(P.x - h.x, P.y - h.y) : 0, far = d > 320 || !qVis(P);
+  if (k === 'band') { const n = groupOf('q' + m.id).length; return far ? 'A raider band waits there. Follow the gold arrow' : G.met['q' + m.id] ? 'Beat the raiders here (' + n + ' left)' : 'Walk up to the raiders. Fight, pay or talk them down'; }
+  if (k === 'free') return 'Walk up to ' + m.p + ' to untie them';
+  if (k === 'escort') return (G.qf ? G.qf.name : 'They') + ' follows you. Stay close and fight off anyone who attacks';
+  if (k === 'meet') return far ? 'Follow the gold arrow' : m.type === 'thief' ? 'Walk up to the thief' : 'Walk up to ' + (m.type === 'healer' ? 'Nessa' : m.p);
+  if (k === 'search' || k === 'search3') return far ? 'Follow the gold arrow' : 'Stand still on the gold ring to search';
+  if (k === 'guard') return far ? 'Follow the gold arrow' : 'Stay inside the gold circle until the raiders give up';
+  if (k === 'scout') return 'Head for the gold marker. The camp shows on your map once you see it';
+  if (k === 'return') return 'Walk up to ' + m.g.name + '. Look for the blue ? mark';
+  return '';
+}
+function qDist(m) { const P = qWhere(m); if (!P || P.x < 0) return ''; const d = Math.hypot(P.x - G.hero.x, P.y - G.hero.y); return d < 120 ? 'here' : Math.round(d / 10) * 10 / 10 + ' steps'; }
+function qArrive(m) { // a word from the hero the first time they reach each step's spot
+  const k = m.steps[m.step], P = qWhere(m); if (!P || P.x < 0 || m.nud === m.step + ':' + (m.f ? m.f.filter(Boolean).length : 0)) return;
+  if (Math.hypot(P.x - G.hero.x, P.y - G.hero.y) > 260 || !qVis(P)) return; m.nud = m.step + ':' + (m.f ? m.f.filter(Boolean).length : 0);
+  const line = { band: 'These must be the raiders ' + m.g.name + ' meant.', meet: m.type === 'thief' ? 'There is the thief.' : 'That must be ' + (m.type === 'healer' ? 'Nessa' : m.p) + '.', search: 'This is the place. Let me look around.', search3: 'One of the burned houses. Let me look around.', guard: 'This is the spot. Now we wait for them.', scout: 'The smoke is close. Keep going.' }[k];
+  if (line) say(HN() + ': ' + line, 3.5);
 }
 function qWhere(m) {
   const k = m.steps[m.step];
@@ -1830,7 +1860,7 @@ function qTick(dt) {
   for (const o of Q.offers) { const d = Math.hypot(o.g.x - h.x, o.g.y - h.y); if (d < 60) { if (!G.qNear[o.id]) { G.qNear[o.id] = 1; qOffer(o); return; } } else if (d > 150) G.qNear[o.id] = 0; }
   qFill();
   const m = Q.act; if (!m) return;
-  const k = m.steps[m.step], foes = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 230);
+  const k = m.steps[m.step], foes = G.units.some(o => o.side === 1 && !o.dead && Math.hypot(o.x - h.x, o.y - h.y) < 230); qArrive(m);
   if (k === 'band') { qBand(m); const id = 'q' + m.id; if (G.met[id] >= 2 || !groupOf(id).length) { if (m.type === 'rescue') say(m.p + ' is still tied up. Untie them.'); qNext(m); } }
   else if (k === 'free') {
     if (Math.hypot(m.tx + 30 - h.x, m.ty - 14 - h.y) < 55) {
@@ -1878,6 +1908,12 @@ function qTick(dt) {
   else if (k === 'scout') { if (G.camps[m.ci].found || G.camps[m.ci].burnt) { say('Camp found. Go back and tell ' + m.g.name + '.', 3.5); qNext(m); } }
   else if (k === 'return') { if (Math.hypot(m.g.x - h.x, m.g.y - h.y) < 62) qReturn(m); }
 }
+function qBeacon(x, y) {
+  at(x, y); const p = .5 + .5 * Math.sin(G.t * 3);
+  const g = cx.createLinearGradient(0, -150, 0, 0); g.addColorStop(0, 'rgba(255,214,110,0)'); g.addColorStop(1, 'rgba(255,214,110,' + (.18 + p * .12) + ')');
+  cx.fillStyle = g; cx.fillRect(-14, -150, 28, 150);
+  cx.strokeStyle = 'rgba(255,214,110,' + (.55 + p * .35) + ')'; cx.lineWidth = 3; cx.beginPath(); cx.ellipse(0, 0, 30 + p * 6, 12 + p * 2.5, 0, 0, TAU); cx.stroke();
+}
 function qDraws(list) {
   const Q = qR(), on = (x, y) => onScreen(x, y, 90 * Z);
   for (const o of Q.offers) if (on(o.g.x, o.g.y)) list.push({ y: o.g.y, d: () => qPerson({ name: o.g.name }, o.g.x, o.g.y, '!') });
@@ -1888,6 +1924,7 @@ function qDraws(list) {
     const x = m.tx + 30, y = m.ty - 14; at(x, y); cx.fillStyle = '#6b4a2b'; cx.fillRect(-14, -46, 4, 46); qPerson({ name: m.p, tied: 1 }, x, y, '', 1);
     at(x, y);
     if (Math.hypot(x - G.hero.x, y - G.hero.y) < 420) { cx.font = '700 11px -apple-system, sans-serif'; cx.textAlign = 'center'; cx.fillStyle = 'rgba(0,0,0,.55)'; rr(cx, -22, -70, 44, 17, 8); cx.fillStyle = '#ffe9b0'; cx.fillText('Help!', 0, -58); } } });
+  { const P = qWhere(m); if (P && P.x > 0 && ['band', 'meet', 'free', 'scout', 'return', 'escort'].includes(k) && on(P.x, P.y)) { const E = k === 'escort' ? { x: m.dx, y: m.dy } : P; if (E.x !== undefined && on(E.x, E.y)) list.push({ y: E.y - 300, d: () => qBeacon(E.x, E.y) }); } }
   if (k === 'meet' && on(m.tx, m.ty)) list.push({ y: m.ty, d: () => qPerson(m.type === 'healer' ? { atlas: 'shaman' } : m.type === 'thief' ? { atlas: m.p } : { name: m.p }, m.tx, m.ty, m.type === 'thief' ? '' : '?') });
   if (G.qf && on(G.qf.x, G.qf.y)) list.push({ y: G.qf.y, d: () => qPerson(G.qf, G.qf.x, G.qf.y, '', G.qf.face) });
   if (k === 'search' || k === 'search3') { const S = k === 'search' ? { x: m.tx, y: m.ty } : qWhere(m); if (on(S.x, S.y)) list.push({ y: S.y - 30, d: () => {
@@ -1900,12 +1937,15 @@ function qDraws(list) {
 }
 // the objective line on screen, with an arrow when the target is off screen
 function qHud(L, T) {
-  const m = qR().act; if (!m) return;
-  const txt = qObj(m); cx.font = '600 12px -apple-system, sans-serif'; const room = W - (L + 212) - (W - Math.max(W - SAFE.r - 12 - Math.round(clamp(Math.min(W, H) * .24, 90, 140)), 0)) - 12, w = Math.min(room, cx.measureText(txt).width + 24), bx = L + 212 + (room - w) / 2;
-  cx.fillStyle = 'rgba(40,28,8,.72)'; rr(cx, bx, T, w, 26, 10); cx.fillStyle = '#ffe08a'; cx.textAlign = 'center'; cx.fillText(txt, bx + w / 2, T + 17, w - 16);
+  const m = qR().act; BTN.q = null; if (!m) return;
+  const dd = qDist(m), txt = qObj(m) + (dd ? '  ·  ' + dd : ''), hint = qHint(m); cx.font = '600 12px -apple-system, sans-serif'; const tw1 = cx.measureText(txt).width; cx.font = '500 11px -apple-system, sans-serif'; const tw2 = cx.measureText(hint).width;
+  const room = W - (L + 212) - (W - Math.max(W - SAFE.r - 12 - Math.round(clamp(Math.min(W, H) * .24, 90, 140)), 0)) - 12, w = Math.min(room, Math.max(tw1, tw2) + 24), bx = L + 212 + (room - w) / 2;
+  cx.fillStyle = 'rgba(40,28,8,.78)'; rr(cx, bx, T, w, 40, 10); cx.textAlign = 'center';
+  cx.font = '600 12px -apple-system, sans-serif'; cx.fillStyle = '#ffe08a'; cx.fillText(txt, bx + w / 2, T + 16, w - 16);
+  cx.font = '500 11px -apple-system, sans-serif'; cx.fillStyle = '#f2e6cc'; cx.fillText(hint, bx + w / 2, T + 32, w - 16); BTN.q = { x: bx, y: T, w, h: 40 };
   const P = qWhere(m); if (!P || P.x < 0) return;
   const X = sx(P.x), Y = sy(P.y);
-  if (X > 30 && X < W - 30 && Y > 30 && Y < H - 30) return;
+  if (qVis(P)) return;
   const cxm = W / 2, cym = H / 2, a = Math.atan2(Y - cym, X - cxm), ex = clamp(cxm + Math.cos(a) * W, SAFE.l + 70, W - SAFE.r - 175), ey = clamp(cym + Math.sin(a) * H, SAFE.t + 120, H - SAFE.b - 50);
   cx.save(); cx.translate(ex, ey); cx.rotate(a); cx.fillStyle = 'rgba(0,0,0,.4)'; cx.beginPath(); cx.moveTo(17, 1); cx.lineTo(-7, -11); cx.lineTo(-7, 13); cx.closePath(); cx.fill();
   cx.fillStyle = '#ffd166'; cx.beginPath(); cx.moveTo(16, 0); cx.lineTo(-8, -12); cx.lineTo(-3, 0); cx.lineTo(-8, 12); cx.closePath(); cx.fill(); cx.restore();
@@ -1918,7 +1958,7 @@ function qMapMarks(mark, full, s) {
 function qJournal() {
   const Q = qR(), m = Q.act; let h = '';
   h += '<div class="grp">Current job</div>';
-  if (m) h += '<div class="item"><b style="color:#ffd166">' + qTitle(m) + '</b><small>' + qObj(m) + '. Asked by ' + m.g.name + '.</small><div class="acts" style="margin-top:8px"><button data-qdrop="1">Set this job aside<small>' + m.g.name + ' will ask again later</small></button></div></div>';
+  if (m) h += '<div class="item"><b style="color:#ffd166">' + qTitle(m) + '</b><small>' + qObj(m) + '. ' + qHint(m) + '. Asked by ' + m.g.name + '. Tap the gold line at the top of the screen to see the spot on your map.</small><div class="acts" style="margin-top:8px"><button data-qdrop="1">Set this job aside<small>' + m.g.name + ' will ask again later</small></button></div></div>';
   else h += '<div class="empty">No job right now. Villagers who need help have a gold mark above their head, and on your map.</div>';
   if (Q.offers.length) h += '<div class="grp">People who asked for help</div>' + Q.offers.map(o => '<div class="item"><b>' + o.g.name + '</b><small>' + qTitle(o) + '</small></div>').join('');
   h += '<div class="srow"><span>Jobs done: ' + Q.done + '</span></div>';
@@ -1928,8 +1968,13 @@ function qJournal() {
   return h;
 }
 function qDrop() { const Q = qR(), m = Q.act; if (!m) return; m.step = 0; m.gt = 0; m.w = 0; m.amb = 0; if (m.g.ox !== undefined) { m.g.x = m.g.ox; m.g.y = m.g.oy; } Q.act = null; G.qf = null; Q.offers.push(m); G.qNear[m.id] = 1; saveRun(); }
+function qRename(m) {
+  if (!m || !/^the (watchtower|river crossing)$/.test(m.place || '') || m.tx === undefined) return;
+  const tw = /watch/.test(m.place), L = tw ? TOWERS : BRIDGES; if (!L.length) return; const ns = uniqNames(L, tw ? 'watchtower' : 'bridge');
+  let bi = 0, bd = 1e9; L.forEach((p, i) => { const d = Math.hypot(p.x - m.tx, p.y - m.ty); if (d < bd) { bd = d; bi = i; } }); m.place = ns[bi];
+}
 function qStart() {
-  const Q = qR(); G.qSp = {}; G.qNear = {}; G.qf = null; G.qFillT = 0;
+  const Q = qR(); G.qSp = {}; G.qNear = {}; G.qf = null; G.qFillT = 0; qRename(Q.act); Q.offers.forEach(qRename);
   for (const o of Q.offers) if (Math.hypot(o.g.x - G.hero.x, o.g.y - G.hero.y) < 150) G.qNear[o.id] = 1;
   const m = Q.act; if (m) { if (m.steps[m.step] === 'guard') { m.gt = 0; m.w = 0; } qStepIn(m); }
 }
@@ -2326,7 +2371,7 @@ function warHud() {
   if (W0.raid) { const b = bannerOf(W0.raid.k), t = W0.raid.t; txt = t > 0 ? 'Raiders marching on ' + b.n + '   ' + fmtT(Math.ceil(t)) : 'Fight for ' + b.n + '!'; red = t < 20 ? 2 : 1; }
   else if (R.banners && R.banners.farm1) txt = 'Scouts: next raid in ' + fmtT(Math.ceil(W0.t));
   if (!txt) return;
-  scr(); cx.font = '700 12px -apple-system, sans-serif'; const w = cx.measureText(txt).width + 28, x = W / 2 - w / 2, y = SAFE.t + 8;
+  scr(); cx.font = '700 12px -apple-system, sans-serif'; const w = cx.measureText(txt).width + 28, x = W / 2 - w / 2, y = SAFE.t + 8 + (qR().act ? 48 : 0);
   cx.fillStyle = red === 2 && Math.floor(G.t * 3) % 2 ? 'rgba(170,36,24,.92)' : red ? 'rgba(110,24,16,.88)' : 'rgba(10,16,10,.62)'; rr(cx, x, y, w, 24, 12);
   cx.fillStyle = '#fff0dc'; cx.textAlign = 'center'; cx.fillText(txt, W / 2, y + 16.5);
 }
@@ -2655,7 +2700,7 @@ cv.addEventListener('pointerdown', e => {
   if (!G || G.over || G.paused || G.dlg) return;
   const x = e.clientX, y = e.clientY;
   if (inBox(BTN.p, x, y)) { pause(); return; }
-  if (inBox(BTN.m, x, y)) { openMap(); return; }
+  if (inBox(BTN.m, x, y) || inBox(BTN.q, x, y)) { openMap(); return; }
   if (inBox(BTN.b, x, y)) { openBag('party'); return; }
   if (inCirc(BTN.atk, x, y, 14)) { atkId = e.pointerId; G.atkHeld = 1; attack(); return; }
   if (inCirc(BTN.roll, x, y)) { roll(); return; }
