@@ -49,7 +49,7 @@
   #dChoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
   #dChoices button { text-align: left; padding: 10px 12px; font-size: 15px; background: rgba(255,255,255,.1); border: 2px solid rgba(214,170,90,.35); }
   #dChoices button.wi { display: flex; align-items: center; gap: 10px; text-align: left; }
-  #dChoices button .ic { flex: 0 0 40px; width: 40px; height: 40px; margin-left: -4px; background: url(art/icons.webp) 0 0 / 320px 80px no-repeat; }
+  #dChoices button .ic { flex: 0 0 40px; width: 40px; height: 40px; margin-left: -4px; background: url(art/boons.webp) 0 0 / 320px 80px no-repeat; }
   #dChoices button small { display: block; font-weight: 500; font-size: 12px; opacity: .75; margin-top: 2px; }
   #dChoices button.fight { border-color: rgba(230,80,60,.7); }
   #dChoices button:disabled { opacity: .4; }
@@ -781,13 +781,14 @@ function pop(x, y, v, c, big) { G.texts.push({ x: x + rnd(-6, 6), y, v, t: .8, c
 function foesNear(x, y, rad) { return G.units.filter(o => o.side === 1 && !o.dead && Math.hypot(o.x - x, o.y - y) < rad); }
 function nearestFoe(u, rad) {
   let best = null, bd = rad * rad;
-  for (const o of G.units) { if (o.side === u.side || o.dead || o.down || (o.grp && !G.met[o.grp])) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d < bd) { bd = d; best = o; } }
+  for (const o of G.units) { if (o.side === u.side || o.dead || o.down || (o.grp && !G.met[o.grp]) || cbKey(o)) continue; const d = (o.x - u.x) ** 2 + (o.y - u.y) ** 2; if (d < bd) { bd = d; best = o; } }
   return best;
 }
 function nearestCamp(u, rad) { let best = null, bd = rad; for (const c of G.camps) { if (c.burnt) continue; const d = Math.hypot(c.x - u.x, c.y - u.y); if (d < bd) { bd = d; best = c; } } return best; }
 // damage to a raider from Ren or an ally. ang = direction of the blow, for shields and knockback
 function hurtFoe(o, d, ang, kb, fromHero, by) {
   if (o.dead) return;
+  if (!o.flee && cbKey(o)) { cbStart(cbKey(o)); return; }
   if (o.grp && !G.met[o.grp]) startFight(o.grp, 0);
   if (o.T.guard && !o.stun && ang !== undefined && Math.abs(angDiff(ang + Math.PI, o.aim)) < .9) {
     if ((kb || 0) > 150) { o.stun = 1.3; o.wind = 0; pop(o.x, o.y - 50, 'Guard broken!', '#ffd27a', 1); SFX.crit(); G.stop = .08; }
@@ -986,7 +987,7 @@ function blocked(x, y, r, solidOnly, noCamps) {
   return null;
 }
 function step(u, nx, ny) {
-  const r = u.T.r * .8, dx = nx - u.x, dy = ny - u.y, d = Math.hypot(dx, dy);
+  const r = u.T.r * (u.hero ? .4 : .8), dx = nx - u.x, dy = ny - u.y, d = Math.hypot(dx, dy);
   if (d < 1e-4) return;
   // already overlapping something (a knockback or a spawn): let them walk out freely
   if (blocked(u.x, u.y, r * .6)) { u.x = clamp(nx, 40, MW - 40); u.y = clamp(ny, 40, MH - 40); return; }
@@ -1016,7 +1017,12 @@ function moveUnit(u, dx, dy, dt, k) {
   const sp = u.T.spd * (u.flee ? 1.2 : 1) * (k || 1) * (u.spdK || 1) * (u.hero && G.frenzy && G.frenzy.t > 0 ? 1 + G.frenzy.n * .08 : 1) * (FORD && Math.hypot(u.x - FORD.x, u.y - FORD.y) < 62 ? .55 : 1), m = Math.min(1, d / 12);
   u.mv = 1; if (Math.abs(dx) > 2) u.face = dx > 0 ? 1 : -1;
   const nx = u.x + dx / d * sp * dt * m, ny = u.y + dy / d * sp * dt * m;
-  const before = u.x + u.y; step(u, nx, ny);
+  const before = u.x + u.y, ox = u.x, oy = u.y; step(u, nx, ny);
+  if (u.hero) { // never stay pinned on a tree: after a moment of pushing, slip past it
+    const got = Math.hypot(u.x - ox, u.y - oy), want = Math.hypot(nx - ox, ny - oy);
+    u.stuckT = got < want * .35 ? (u.stuckT || 0) + dt : 0;
+    if (u.stuckT > .18) { const b = blocked(nx, ny, 2); if (!b || (b !== WATERB && b.r !== 50)) { u.x = clamp(nx, 40, MW - 40); u.y = clamp(ny, 40, MH - 40); } }
+  }
   if (u.x + u.y === before && !u.hero) { const a = Math.atan2(dy, dx) + (u.side ? 1.3 : -1.3); step(u, u.x + Math.cos(a) * sp * dt, u.y + Math.sin(a) * sp * dt); }
 }
 function update(dt) {
@@ -1198,6 +1204,7 @@ function foeDied(o) {
 }
 function foeAI(u, dt, h) {
   const T = u.T;
+  if (!u.flee && cbKey(u) && cbMapAI(u, dt, h)) return;
   u.bark = Math.max(0, (u.bark || 0) - dt); u.alertT = Math.max(0, (u.alertT || 0) - dt);
   if (u.rout > 0 && !u.flee) { u.rout -= dt; const a = Math.atan2(u.y - h.y, u.x - h.x); moveUnit(u, Math.cos(a) * 50, Math.sin(a) * 50, dt, 1.1); return; }
   // badly hurt raiders limp back to their fire to bind their wounds
@@ -1457,7 +1464,7 @@ function closeTalk() { G.dlg = null; $('dlg').classList.remove('on'); $('scene')
 $('dlg').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); nextLine(); });
 
 function meet(id, how) { G.met[id] = how || 1; G.run.met = G.met; }
-function startFight(id, angry) { meet(id, 1); for (const o of groupOf(id)) { o.chase = 1; if (angry) o.cd = 0; } }
+function startFight(id, angry) { if (/^[pqo]/.test(id) && groupOf(id).some(o => cbKey(o))) { meet(id, 1); cbStart(id); return; } meet(id, 1); for (const o of groupOf(id)) { o.chase = 1; if (angry) o.cd = 0; } }
 function bandLeaves(id, gold) {
   meet(id, 2); const g = groupOf(id);
   for (const o of g) { o.flee = 1; o.camp = undefined; }
@@ -2754,6 +2761,7 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (t - last) / 1000 || 0); last = t;
   if (!G) return;
+  if (G.cb) { if (!G.paused && !G.dlg) cbUpdate(dt); cbDraw(); return; }
   if (!G.paused && !G.over && !G.dlg) { const sl = G.slowT > 0; if (sl) G.slowT -= dt; update(dt * (sl ? .3 : 1)); }
   draw();
   if (G.slowT > 0) { cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = 'rgba(120,190,255,.1)'; cx.fillRect(0, 0, cv.width, cv.height); cx.restore(); }
@@ -2768,6 +2776,7 @@ cv.addEventListener('pointerdown', e => {
   e.preventDefault(); if (AC && AC.state === 'suspended') AC.resume();
   if (G && G.mapOpen) { closeMap(); return; }
   if (!G || G.over || G.paused || G.dlg) return;
+  if (G.cb) { cbDown(e); return; }
   const x = e.clientX, y = e.clientY;
   if (inBox(BTN.p, x, y)) { pause(); return; }
   if (inBox(BTN.m, x, y) || inBox(BTN.q, x, y)) { openMap(); return; }
@@ -2782,13 +2791,14 @@ cv.addEventListener('pointerdown', e => {
   if (inp.id === -1) { inp.id = e.pointerId; inp.on = 1; inp.sx = x; inp.sy = y; inp.x = inp.y = 0; inp.t0 = performance.now(); inp.x0 = x; inp.y0 = y; inp.moved = 0; }
 });
 cv.addEventListener('pointermove', e => {
+  if (G && G.cb) { cbMove(e); return; }
   if (e.pointerId !== inp.id) return;
   if (Math.hypot(e.clientX - inp.x0, e.clientY - inp.y0) > 10) inp.moved = 1;
   let dx = e.clientX - inp.sx, dy = e.clientY - inp.sy; const d = Math.hypot(dx, dy), max = 50;
   if (d > max) { inp.sx += dx / d * (d - max); inp.sy += dy / d * (d - max); dx = dx / d * max; dy = dy / d * max; }
   const m = Math.min(1, d / max), n = Math.max(1, Math.hypot(dx, dy)); inp.x = d > 4 ? dx / n * m : 0; inp.y = d > 4 ? dy / n * m : 0;
 });
-const endPtr = e => { if (e.pointerId === inp.id) { if (e.type === 'pointerup' && !inp.moved && performance.now() - inp.t0 < 350 && G && !G.paused && !G.dlg) { const hu = unitAt(inp.x0, inp.y0); if (hu) setTimeout(() => openBag('party', hu.name), 0); } inp.id = -1; inp.on = 0; inp.x = inp.y = 0; } if (e.pointerId === atkId) { atkId = -1; if (G) G.atkHeld = 0; } };
+const endPtr = e => { if (G && G.cb) cbUp(e); if (e.pointerId === inp.id) { if (e.type === 'pointerup' && !inp.moved && performance.now() - inp.t0 < 350 && G && !G.paused && !G.dlg) { const hu = unitAt(inp.x0, inp.y0); if (hu) setTimeout(() => openBag('party', hu.name), 0); } inp.id = -1; inp.on = 0; inp.x = inp.y = 0; } if (e.pointerId === atkId) { atkId = -1; if (G) G.atkHeld = 0; } };
 cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
 addEventListener('keydown', e => {
   keys[e.code] = 1; if (!G || e.repeat) return;
@@ -2843,5 +2853,6 @@ resize(); TEX = { grass: noiseTex('#6b7440', 11, .5), road: noiseTex('#c9ad7a', 
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
 </script>
+<script src="cards.js"></script>
 </body>
 </html>
